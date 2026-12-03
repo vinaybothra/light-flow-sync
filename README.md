@@ -90,7 +90,8 @@ flowchart LR
 
 ### Install
 
-[Build the package](#build-from-source), then install it.
+Download `LightFlowSync-<version>.wgt` from the [latest release](https://github.com/vinaybothra/light-flow-sync/releases/latest),
+or [build it yourself](#build-from-source). Then install it.
 
 The package is sideloaded with
 [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free installer for
