@@ -39,7 +39,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 
 ## Why Light Flow Sync
 
-| | |
+| Feature | What it means for you |
 | --- | --- |
 | 📺 **Runs on the TV** | No HDMI sync box between your sources and the TV, and no camera pointed at the screen |
 | 🎮 **Every source** | Built-in apps, HDMI inputs and protected streaming video all drive the lights |
@@ -307,7 +307,7 @@ Mode instead.
 
 Bug reports, TV compatibility reports and pull requests are welcome.
 
-| | |
+| If you have | Go here |
 | --- | --- |
 | 🐞 Something broken | [Open a bug report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=bug_report.yml) |
 | 📺 Tried it on your TV | [Send a compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
