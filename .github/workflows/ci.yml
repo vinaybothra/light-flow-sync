@@ -35,7 +35,7 @@ jobs:
           echo "HUESYNC_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
       - name: Reference tests
         working-directory: hue
-        run: "$HUESYNC_PYTHON" -m unittest discover -s tests -t .
+        run: $HUESYNC_PYTHON -m unittest discover -s tests -t .
       - name: Engine tests
         run: dotnet test tv/core.tests/Core.Tests.csproj -c Release --nologo
       - name: Service build
