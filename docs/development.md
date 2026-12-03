@@ -9,19 +9,20 @@ Toolchain, conventions and how to run things.
 
 ## Layout
 
-```
-docs/                  design and development notes
-hue/                   Python reference of the protocol; mock bridge for the tests
-tools/bridge-probe/    command-line check of a bridge (Python)
-tv/core/               portable engine (netstandard2.0)
-tv/service/            background service for the TV (tizen50)
-tv/shared/             launcher and service protocol
-tv/core.tests/         engine tests (net6.0, run on a computer)
-tv/build/              shared MSBuild targets
-tv/licenses/           license texts that ship in the package
-tv/app/                web launcher (React, TypeScript, Vite)
-tv/packaging/          builds launcher and service into one .wgt
-```
+| Path | What it holds |
+| --- | --- |
+| `docs/` | Design and development notes |
+| `hue/` | Python reference of the protocol; mock bridge for the tests |
+| `tools/bridge-probe/` | Command-line check of a bridge (Python) |
+| `tv/core/` | Portable engine (`netstandard2.0`) |
+| `tv/service/` | Background service for the TV (`tizen50`) |
+| `tv/shared/` | Launcher and service protocol |
+| `tv/core.tests/` | Engine tests (`net6.0`, run on a computer) |
+| `tv/build/` | Shared MSBuild targets |
+| `tv/licenses/` | License texts that ship in the package |
+| `tv/app/` | Web launcher (React, TypeScript, Vite) |
+| `tv/packaging/` | Builds launcher and service into one `.wgt` |
+| `.github/` | CI workflow, issue forms and pull request template |
 
 Each tool and app keeps its own README next to its code. The top-level README stays
 short and links down.
@@ -104,11 +105,12 @@ python3 -m venv .venv
 > [!CAUTION]
 > `.gitignore` covers the usual file names. Check `git status` before each commit anyway.
 
-Working notes that do contain device details live in `notes/`, which is gitignored.
+Keep working notes with device details in `notes/`, which is gitignored.
 
 ## Conventions
 
-- Branch from `main` (`feature/…`, `fix/…`, `chore/…`) and open a pull request.
+- Branch from `main` (`feature/…`, `fix/…`, `chore/…`) and open a pull request. CI runs
+  the engine tests, the service build and the launcher build on every pull request.
 - Small commits with a message that says what changed and why.
 - Update the README or the relevant document in the same pull request when behaviour,
   setup or structure changes.

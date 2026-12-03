@@ -1,0 +1,54 @@
+name: TV compatibility report
+description: Tell us whether Light Flow Sync works on your TV. Reports that it works are just as useful.
+title: "[TV]: "
+labels: ["tv compatibility", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The colour sampler is not a public interface, so every model report helps.
+        Leave out the serial number and any addresses.
+  - type: input
+    id: tv
+    attributes:
+      label: TV model and year
+      placeholder: Q60D, 2024
+    validations:
+      required: true
+  - type: input
+    id: tizen
+    attributes:
+      label: Tizen version
+      placeholder: "9.0"
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: Settings → Support → Software Update.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works
+        - Works with problems
+        - Installs but sync does not start
+        - Does not install
+    validations:
+      required: true
+  - type: checkboxes
+    id: sources
+    attributes:
+      label: Sources tried
+      options:
+        - label: Built-in streaming app
+        - label: HDMI input
+        - label: Game console in Game Mode
+        - label: Live TV
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything that stood out, such as delay, flicker or a source that stays dark.

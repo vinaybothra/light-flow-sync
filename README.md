@@ -8,18 +8,21 @@
 An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.</p>
 
 <p>
+<a href="https://github.com/vinaybothra/light-flow-sync/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/vinaybothra/light-flow-sync/ci.yml?branch=main&label=CI"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22c55e"></a>
 <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-f59e0b">
 <img alt="Runs on Tizen 9" src="https://img.shields.io/badge/Tizen-9.0-1428a0">
 <img alt="Hue Entertainment API" src="https://img.shields.io/badge/Hue-Entertainment%20API-7c3aed">
-<img alt="Engine license: MIT" src="https://img.shields.io/badge/engine-MIT-22c55e">
 </p>
 
 <p>
+<a href="#why-light-flow-sync">Why</a> ·
 <a href="#how-it-works">How it works</a> ·
-<a href="#how-to-use">How to use</a> ·
 <a href="#install-on-a-tv">Install</a> ·
+<a href="#how-to-use">How to use</a> ·
 <a href="#build-from-source">Build</a> ·
-<a href="docs/architecture.md">Architecture</a>
+<a href="#faq">FAQ</a> ·
+<a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <picture>
@@ -31,7 +34,19 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 
 > [!NOTE]
 > **Early development.** The engine and the launcher build into one installable package,
-> and it has run on one 2024 TV. Expect rough edges.
+> and it has run on one 2024 TV. Expect rough edges, and
+> [tell us how it goes on yours](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml).
+
+## Why Light Flow Sync
+
+| Feature | What it means for you |
+| --- | --- |
+| 📺 **Runs on the TV** | No HDMI sync box between your sources and the TV, and no camera pointed at the screen |
+| 🎮 **Every source** | Built-in apps, HDMI inputs and protected streaming video all drive the lights |
+| 🏠 **Stays at home** | The TV talks to the bridge on your network. No account, no cloud, no subscription |
+| 🔐 **Careful with your bridge** | Checks the bridge's identity before it sends the pairing key, and restores your lights when sync stops |
+| 🎛️ **Made for the remote** | Setup, settings and diagnostics are all driven with the arrows, **OK** and **Back** |
+| 🔓 **Open source** | MIT licensed, with tests that run against a mock bridge on any computer |
 
 ## How it works
 
@@ -62,6 +77,34 @@ flowchart LR
 > [a session step by step](docs/architecture.md#a-session-step-by-step),
 > [what happens when you press Start](docs/architecture.md#the-menu-holds-the-lights) and
 > [how pairing keys are protected](docs/architecture.md#trust-and-secrets).
+
+## Install on a TV
+
+### You need
+
+| | Requirement | Tested with |
+| --- | --- | --- |
+| 📺 | A Samsung TV whose video processor exposes the colour sampler, with Developer Mode on | 2024 Q60D, Tizen 9.0 |
+| 🌉 | A Hue Bridge with an entertainment area created in the Hue app | Hue Bridge Pro (`BSB003`) |
+| 💻 | A computer on the same network to install the package | macOS |
+
+### Install
+
+Download `LightFlowSync-<version>.wgt` from the [latest release](https://github.com/vinaybothra/light-flow-sync/releases/latest),
+or [build it yourself](#build-from-source). Then install it.
+
+The package is sideloaded with
+[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free installer for
+Samsung TVs in Developer Mode. It creates the signing certificate for your TV, signs the
+package and installs it, from its desktop app or from its command line:
+
+```bash
+apps2samsung-cli install dist/LightFlowSync-<version>.wgt --tv <ip>
+```
+
+> [!TIP]
+> The TV's debug port serves one client at a time. If the command line cannot reach the
+> TV, close the Apps2Samsung desktop app and try again.
 
 ## How to use
 
@@ -116,28 +159,6 @@ Open the app again and choose **Stop sync**. The lights return to how they were 
 
 <sub>The pictures come from the launcher running in a browser against its built-in mock of
 the service, so the lights and area names are made up.</sub>
-
-## Install on a TV
-
-**You need**
-
-- A Samsung TV whose video processor exposes the colour sampler, with Developer Mode on.
-  The development target is a 2024 Q60D on Tizen 9.0.
-- A Hue Bridge with an entertainment area created in the Hue app. Tested with a Hue
-  Bridge Pro (`BSB003`).
-
-The package is sideloaded with
-[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free installer for
-Samsung TVs in Developer Mode. It creates the signing certificate for your TV, signs the
-package and installs it, from its desktop app or from its command line:
-
-```bash
-apps2samsung-cli install dist/LightFlowSync-<version>.wgt --tv <ip>
-```
-
-> [!TIP]
-> The TV's debug port serves one client at a time. If the command line cannot reach the
-> TV, close the Apps2Samsung desktop app and try again.
 
 ## Build from source
 
@@ -204,6 +225,7 @@ them. Every command and safety check is described in
 | [`docs/architecture.md`](docs/architecture.md) | How the system is designed and why |
 | [`docs/development.md`](docs/development.md) | Toolchain, conventions and how to run things |
 | [`tv/THIRD_PARTY_NOTICES.md`](tv/THIRD_PARTY_NOTICES.md) | Third-party code in the engine and its licenses |
+| [`.github/`](.github) | CI, issue forms and the pull request template |
 
 ## Configuration
 
@@ -226,6 +248,81 @@ them. Every command and safety check is described in
 - **The sampler is not a public interface.** A TV firmware update could remove it.
 - **Sideloading only.** Installing needs Developer Mode and a signing certificate bound
   to that TV.
+
+## FAQ
+
+<details>
+<summary><b>Does it work with Netflix, HDMI inputs and game consoles?</b></summary>
+
+<br>
+
+The colours come from the TV's video processor after the picture is decoded, so built-in
+apps, HDMI inputs and protected streaming video all work. With Game Mode on, the TV
+settles more slowly and the app waits a little longer between readings.
+
+</details>
+
+<details>
+<summary><b>Can I use it at the same time as the official Hue Sync app?</b></summary>
+
+<br>
+
+No. A Hue entertainment area takes one stream at a time, so the two apps take turns.
+Stop one before you start the other.
+
+</details>
+
+<details>
+<summary><b>Does anything leave my home network?</b></summary>
+
+<br>
+
+No. The TV talks only to your Hue Bridge, over your local network. There is no account,
+no analytics and no cloud service.
+
+</details>
+
+<details>
+<summary><b>Will it work on my TV?</b></summary>
+
+<br>
+
+If your Samsung TV runs Tizen and its video processor exposes the colour sampler, it
+should. It has been tested on one 2024 model so far. Try it and
+[file a compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml),
+whether it works or not.
+
+</details>
+
+<details>
+<summary><b>Why is it not in the Samsung app store?</b></summary>
+
+<br>
+
+It relies on a TV interface that is not public, so for now it is installed in Developer
+Mode instead.
+
+</details>
+
+## Contributing
+
+Bug reports, TV compatibility reports and pull requests are welcome.
+
+| If you have | Go here |
+| --- | --- |
+| 🐞 Something broken | [Open a bug report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=bug_report.yml) |
+| 📺 Tried it on your TV | [Send a compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
+| 💡 An idea | [Suggest a feature](https://github.com/vinaybothra/light-flow-sync/issues/new?template=feature_request.yml) |
+| 💬 A question | [Start a discussion](https://github.com/vinaybothra/light-flow-sync/discussions) |
+| 🔒 A security problem | [Report it privately](SECURITY.md) |
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first pull request. Everyone taking
+part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+Light Flow Sync is released under the [MIT License](LICENSE). Third-party components keep
+their own licenses, listed in [tv/THIRD_PARTY_NOTICES.md](tv/THIRD_PARTY_NOTICES.md).
 
 ## Acknowledgements
 
