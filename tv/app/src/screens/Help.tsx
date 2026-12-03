@@ -4,6 +4,7 @@ import { engineVersion } from '../platform';
 import type { ServiceClient, Snapshot } from '../service/client';
 import type { Status } from '../service/protocol';
 import type { Route, Theme } from '../App';
+import { TV_OFF } from './labels';
 
 
 const THEME_LABEL: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
@@ -28,6 +29,13 @@ export function Help({ status, go, calm, setCalm, theme, setTheme }: {
               <span className="option-desc" style={{ display: 'block' }}>Connection, capture and messages from the engine.</span>
             </span>
             <Icon name="chevron" className="chevron" />
+          </Focusable>
+          <Focusable focusId="tvoff" className="option" onClick={() => go('tvoff')}>
+            <span className="option-text">
+              <span className="option-title">When the TV turns off</span>
+              <span className="option-desc" style={{ display: 'block' }}>Restore your lights, or turn them off with the TV.</span>
+            </span>
+            <span className="chip plain">{(TV_OFF[status.whenTvOff] || TV_OFF.restore).short}</span>
           </Focusable>
           <Focusable focusId="theme" className="option" onClick={() => setTheme(NEXT_THEME[theme])}>
             <span className="option-text">

@@ -63,6 +63,7 @@ namespace LightFlowSync.Core
         public string AreaId { get { lock (_gate) return _config.Area.Id; } }
         public string AreasJson { get { return _areasJson; } }
         public string AreasError { get { return _areasError; } }
+        public string WhenTvOff { get { lock (_gate) return _config.Tv.WhenTvOff; } }
         public bool Receiving
         {
             get { EdgeFrame frame = _frames.Latest; return frame != null && _clock.Now - frame.CapturedAt <= _config.Output.IdleAfterSeconds; }
@@ -143,6 +144,23 @@ namespace LightFlowSync.Core
                 _log("Brightness: " + level);
                 try { _save(_config); _settingsWarning = ""; }
                 catch (Exception) { _settingsWarning = "The brightness choice could not be saved; a restart may reset it."; }
+            }
+        }
+
+        /// <summary>
+        /// Chooses what the lights do when the TV turns off. Read only when a
+        /// session ends, so it never interrupts streaming.
+        /// </summary>
+        public void SetWhenTvOff(string action)
+        {
+            if (!TvOffActions.IsValid(action)) throw new ConfigurationException("Choose Restore or Turn off.");
+            lock (_gate)
+            {
+                if (action == _config.Tv.WhenTvOff) return;
+                _config.Tv.WhenTvOff = action;
+                _log("When the TV turns off: " + action);
+                try { _save(_config); _settingsWarning = ""; }
+                catch (Exception) { _settingsWarning = "The choice for when the TV turns off could not be saved; a restart may reset it."; }
             }
         }
 
@@ -290,7 +308,7 @@ namespace LightFlowSync.Core
                             areaId = _config.Area.Id;
                             if (!Control.Enabled) session.Cancel();
                         }
-                        try { RunSession(session.Token, areaId); attempt = 0; }
+                        try { RunSession(session.Token, areaId, token, areaRevision); attempt = 0; }
                         finally { lock (_gate) _session = null; }
                     }
                 }
@@ -331,7 +349,7 @@ namespace LightFlowSync.Core
             SetState("stopped");
         }
 
-        private void RunSession(CancellationToken token, string areaId)
+        private void RunSession(CancellationToken token, string areaId, CancellationToken shutdownToken, int areaRevision)
         {
             token.ThrowIfCancellationRequested();
             SetState("connecting");
@@ -370,7 +388,7 @@ namespace LightFlowSync.Core
                     // after it closes, before the first transition write.
                     if (Control.HoldUntil <= _clock.Now && Receiving) break;
                 }
-                bool modified = false, startAttempted = false;
+                bool modified = false, startAttempted = false, pictureStopped = false;
                 var shutdown = new SessionTiming(_clock, report => _shutdownReport = report, _log, "stop");
                 try
                 {
@@ -400,6 +418,9 @@ namespace LightFlowSync.Core
                                     startup.Complete();
                                     SetState("streaming");
                                 }, colours => _lightColours = new LightSnapshot(areaId, colours));
+                            // The sender returns on its own only when the picture has
+                            // stopped for release_after_idle_s, or when sync was turned off.
+                            pictureStopped = Control.Enabled;
                         }
                         finally
                         {
@@ -426,15 +447,36 @@ namespace LightFlowSync.Core
                                 catch (BridgeIdentityException) { throw; }
                                 catch (Exception) { _log("Could not stop the entertainment stream cleanly."); }
                             }
-                            shutdown.Begin("restore");
-                            try { bridge.RestoreLightStates(previous, cleanup.Token); }
+                            bool tvOff = TvTurnedOff(pictureStopped, shutdownToken, areaRevision);
+                            shutdown.Begin(tvOff ? "lights off" : "restore");
+                            try { bridge.RestoreLightStates(tvOff ? LightsOff(previous) : previous, cleanup.Token); }
                             catch (BridgeIdentityException) { throw; }
-                            catch (Exception) { _log("Light restoration was incomplete."); }
+                            catch (Exception) { _log(tvOff ? "Could not turn every light off." : "Light restoration was incomplete."); }
                             shutdown.Complete();
                         }
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether this session ended because the TV turned off and the owner
+        /// asked for the lights to go off then. Stop sync turns Enabled off and an
+        /// area change bumps the revision first, so both still restore.
+        /// </summary>
+        private bool TvTurnedOff(bool pictureStopped, CancellationToken shutdownToken, int areaRevision)
+        {
+            return WhenTvOff == TvOffActions.Off && Control.Enabled
+                && areaRevision == Volatile.Read(ref _areaRevision)
+                && (pictureStopped || shutdownToken.IsCancellationRequested);
+        }
+
+        internal static IReadOnlyList<JObject> LightsOff(IReadOnlyList<JObject> previous)
+        {
+            var off = new List<JObject>(previous.Count);
+            foreach (JObject state in previous)
+                off.Add(new JObject { ["id"] = state["id"]?.DeepClone(), ["on"] = false });
+            return off;
         }
 
         private void WaitForPlayback(CancellationToken token, SessionTiming startup, bool requireCapture = true)

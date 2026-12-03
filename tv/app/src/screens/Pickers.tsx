@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Focusable, Hints, Icon, Level, RoomMap } from '../design/components';
 import { SettingPreview } from '../design/Preview';
 import type { ServiceClient } from '../service/client';
-import { BRIGHTNESS_LEVELS, COLOUR_MODES, type Status } from '../service/protocol';
-import { BRIGHTNESS, COLOUR, RESPONSE, RESPONSE_ORDER, areaLine } from './labels';
+import { BRIGHTNESS_LEVELS, COLOUR_MODES, TV_OFF_ACTIONS, type Status } from '../service/protocol';
+import { BRIGHTNESS, COLOUR, RESPONSE, RESPONSE_ORDER, TV_OFF, areaLine } from './labels';
 
 // Browsing never saves. OK saves and goes back; Back leaves things as they were.
 
@@ -77,6 +77,14 @@ export function BrightnessPicker({ status, client, back }: Props) {
       onBrowse={(v) => client.preview(v)}
       preview={(v) => <SettingPreview colour={status.colourMode} brightness={v} />}
       onChoose={(v) => { client.command({ brightness: v }); back(); }} />
+  );
+}
+
+export function TvOffPicker({ status, client, back }: Props) {
+  return (
+    <Picker eyebrow="When the TV turns off" title="What your lights do next" text="When the TV goes off while sync is on. Stop sync always puts your lights back."
+      choices={TV_OFF_ACTIONS.map((v) => ({ value: v, title: TV_OFF[v].title, desc: TV_OFF[v].desc }))} current={status.whenTvOff}
+      onChoose={(v) => { if (v !== status.whenTvOff) client.command({ when_tv_off: v }); back(); }} />
   );
 }
 

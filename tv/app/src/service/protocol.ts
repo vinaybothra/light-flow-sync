@@ -14,6 +14,7 @@ export type ServiceState = 'waiting' | 'connecting' | 'streaming' | 'retrying' |
 export const COLOUR_MODES = ['average', 'dominant'] as const;
 export const RESPONSE_MODES = ['current', 'direct', 'output-clocked', 'fast'] as const;
 export const BRIGHTNESS_LEVELS = ['dim', 'standard', 'bright', 'brighter', 'brightest'] as const;
+export const TV_OFF_ACTIONS = ['restore', 'off'] as const;
 
 export interface Setup {
   context: string;
@@ -44,6 +45,8 @@ export interface Status {
   colourMode: string;
   responseMode: string;
   brightness: string;
+  /** What the lights do when the TV turns off: restore or off. */
+  whenTvOff: string;
   lightColours: string[];
   captureProblem: string;
   setup: Setup;
@@ -101,6 +104,7 @@ export function parseStatus(p: Pairs): Status {
     colourMode: p.colour_mode || 'average',
     responseMode: p.response_mode || 'output-clocked',
     brightness: p.brightness || 'standard',
+    whenTvOff: p.when_tv_off || 'restore',
     lightColours: colours(p.light_colours),
     captureProblem: p.capture_problem || '',
     setup: {

@@ -98,6 +98,7 @@ namespace HueSyncProbe
                             if (request.ExtraData.TryGet("colour_mode", out string mode)) sync?.SetColourMode(mode);
                             if (request.ExtraData.TryGet("response_mode", out string response)) sync?.SetResponseMode(response);
                             if (request.ExtraData.TryGet("brightness", out string brightness)) sync?.SetBrightness(brightness);
+                            if (request.ExtraData.TryGet("when_tv_off", out string tvOff)) sync?.SetWhenTvOff(tvOff);
                             // Sent only while the menu's brightness picker is open. A request
                             // without it, including the close request, ends the preview.
                             request.ExtraData.TryGet("brightness_preview", out string preview);
@@ -143,7 +144,7 @@ namespace HueSyncProbe
                 , capture: runtime?.CaptureReport
 #endif
                 , lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
-                brightness: sync?.Control.Brightness);
+                brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);

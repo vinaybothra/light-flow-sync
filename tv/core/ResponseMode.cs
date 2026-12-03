@@ -2,6 +2,18 @@ using System;
 
 namespace LightFlowSync.Core
 {
+    /// <summary>
+    /// What the lights do when the TV turns off while sync is on: the picture
+    /// stops long enough for the session to let go, or the TV shuts the service
+    /// down. Stopping sync from the menu always restores.
+    /// </summary>
+    public static class TvOffActions
+    {
+        public const string Restore = "restore", Off = "off";
+        public const string Default = Restore;
+        public static bool IsValid(string action) { return action == Restore || action == Off; }
+    }
+
     public static class ResponseModes
     {
         public const string Current = "current", Direct = "direct", OutputClocked = "output-clocked", Fast = "fast";

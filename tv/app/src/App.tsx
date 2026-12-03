@@ -4,11 +4,11 @@ import { KEY, exitApp } from './platform';
 import { useService, type ServiceClient } from './service/client';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
-import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker } from './screens/Pickers';
+import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker, TvOffPicker } from './screens/Pickers';
 import { Boot, Diagnostics, Help, ResetConfirm } from './screens/Help';
 import { reportContext } from './dev/report';
 
-export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'help' | 'diagnostics' | 'reset';
+export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'help' | 'diagnostics' | 'reset';
 
 const ARROWS: Record<number, Direction> = { [KEY.left]: 'left', [KEY.right]: 'right', [KEY.up]: 'up', [KEY.down]: 'down' };
 const CALM_KEY = 'light-flow-sync.reduce-motion';
@@ -122,7 +122,7 @@ export function App({ client }: { client: ServiceClient }) {
     stage: status?.setup.stage,
     connection: snapshot.connection,
     connectionError: snapshot.connectionError,
-    engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness].join(' '),
+    engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff].join(' '),
     stats: status?.stats,
     startup: status?.startup,
     warning: status?.warning,
@@ -148,6 +148,8 @@ export function App({ client }: { client: ServiceClient }) {
         <ResponsePicker key="response" status={status} client={client} back={back} />
       ) : route === 'brightness' ? (
         <BrightnessPicker key="brightness" status={status} client={client} back={back} />
+      ) : route === 'tvoff' ? (
+        <TvOffPicker key="tvoff" status={status} client={client} back={back} />
       ) : route === 'help' ? (
         <Help key="help" status={status} go={go} calm={calm} setCalm={setCalm} theme={theme} setTheme={setTheme} />
       ) : route === 'diagnostics' ? (

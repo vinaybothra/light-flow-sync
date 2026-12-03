@@ -40,6 +40,7 @@ export class MockTransport implements Transport {
   private colourMode = 'average';
   private responseMode = 'output-clocked';
   private brightness = 'standard';
+  private whenTvOff = 'restore';
   private preview = '';
   private areasLoading = false;
   private first = true;
@@ -168,6 +169,7 @@ export class MockTransport implements Transport {
         if (q.colour_mode) this.colourMode = q.colour_mode;
         if (q.response_mode) this.responseMode = q.response_mode;
         if (q.brightness) this.brightness = q.brightness;
+        if (q.when_tv_off === 'restore' || q.when_tv_off === 'off') this.whenTvOff = q.when_tv_off;
         this.preview = q.brightness_preview || '';
         if (q.area_id) this.areaId = q.area_id;
         if (q.areas_refresh === 'true') {
@@ -190,6 +192,7 @@ export class MockTransport implements Transport {
       colour_mode: this.colourMode,
       response_mode: this.responseMode,
       brightness: this.brightness,
+      when_tv_off: this.whenTvOff,
       startup: 'Service load 0.8s; capture 2 slots, 16×16 blocks, settle 35 ms',
     };
     if (this.message) reply.setup_message = this.message;

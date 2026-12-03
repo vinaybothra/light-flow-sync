@@ -123,6 +123,17 @@ namespace LightFlowSync.Core
             set { _brightness = BrightnessLevels.IsValid(value) ? value : BrightnessLevels.Default; }
         }
         [JsonProperty("area_selected_on_tv")] public bool AreaSelectedOnTv { get; set; }
+        private string _whenTvOff = TvOffActions.Default;
+        /// <summary>
+        /// A TvOffActions name. Like Brightness, a name this version does not
+        /// know reads as the default instead of failing validation.
+        /// </summary>
+        [JsonProperty("when_tv_off")]
+        public string WhenTvOff
+        {
+            get { return _whenTvOff; }
+            set { _whenTvOff = TvOffActions.IsValid(value) ? value : TvOffActions.Default; }
+        }
     }
 
     public sealed class BridgeSettings

@@ -25,7 +25,7 @@ namespace LightFlowSync.Panel
             string startup = null, string shutdown = null, string colourMode = null,
             string areaId = null, string areas = null, string areasError = null, bool areasLoading = false, string responseMode = null,
             string capture = null, string lightColours = null, string captureProblem = null, string brightness = null,
-            string updateVersion = null)
+            string updateVersion = null, string whenTvOff = null)
         {
             add("version", Version);
             add("enabled", enabled ? "true" : "false");
@@ -40,6 +40,7 @@ namespace LightFlowSync.Panel
             Optional(add, "colour_mode", colourMode);
             Optional(add, "response_mode", responseMode);
             Optional(add, "brightness", brightness);
+            Optional(add, "when_tv_off", whenTvOff);
             Optional(add, "area_id", areaId);
             Optional(add, "areas", areas);
             Optional(add, "areas_error", areasError);

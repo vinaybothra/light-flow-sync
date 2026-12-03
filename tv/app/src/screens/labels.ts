@@ -23,6 +23,11 @@ export const BRIGHTNESS: Record<string, { title: string; desc: string }> = {
   brightest: { title: 'Brightest', desc: 'The strongest lift. Bright scenes stay as they are.' },
 };
 
+export const TV_OFF: Record<string, { title: string; desc: string; short: string }> = {
+  restore: { title: 'Restore my lights', desc: 'They go back to how they were before sync started.', short: 'Restore' },
+  off: { title: 'Turn lights off', desc: 'The lights in this area switch off with the TV.', short: 'Lights off' },
+};
+
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** "3 lights · 7 colour zones". A gradient strip or lamp is one light with several zones. */
