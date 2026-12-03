@@ -1,0 +1,85 @@
+name: Bug report
+description: Something does not work the way the README says it should.
+title: "[Bug]: "
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please leave out IP addresses, bridge ids, serial
+        numbers and pairing keys: write `<ip>` or `<id>` instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+      placeholder: I chose Start sync, the menu closed, but the lights stayed white.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app
+        2. Choose ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: tv
+    attributes:
+      label: TV model and year
+      description: From Settings → Support → About This TV. The model code without the serial number.
+      placeholder: Q60D, 2024
+    validations:
+      required: true
+  - type: input
+    id: tizen
+    attributes:
+      label: Tizen version
+      placeholder: "9.0"
+  - type: input
+    id: bridge
+    attributes:
+      label: Hue Bridge
+      placeholder: Bridge Pro (BSB003), or Bridge v2 (BSB002)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Light Flow Sync version
+      description: The version in the package name, such as LightFlowSync-0.1.0.wgt, or the commit you built from.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it go wrong?
+      options:
+        - Setup or pairing
+        - Starting or stopping sync
+        - Colours or timing on the lights
+        - Settings or the launcher screens
+        - Installing the package
+        - Building from source
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Help → Diagnostics on the TV shows connection, capture and engine messages. Paste or describe them here.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: I removed addresses, ids and keys from what I pasted.
+          required: true
