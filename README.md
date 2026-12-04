@@ -221,8 +221,8 @@ the service, so the lights and area names are made up.</sub>
 
 | To build | You need |
 | --- | --- |
-| The package | .NET SDK 6.0.4xx (pinned in `global.json`), Node.js 20 or later, Python 3.9 or later |
-| The engine tests | The above, the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH` |
+| The package | .NET SDK 6.0.4xx (pinned in `global.json`; the Tizen .NET SDK needs 6.0), Node.js `^20.19.0 \|\| >=22.12.0` (Vite 8; CI uses 22), Python 3.9 or later |
+| The engine tests | The above, Python 3.9.2 or later with the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH`. Regenerating the test fixtures needs Python 3.11 (3.9 and 3.10 also match) |
 | The bridge probe | Python 3.11 or later |
 
 ### The package
@@ -355,7 +355,7 @@ turns off. There is no account and no analytics.
 
 <br>
 
-Yes. Choose **Help → When the TV turns off → Turn lights off**, or **Sunset** to let them dim
+Yes. Choose **Help → Advanced → When the TV turns off → Turn lights off**, or **Sunset** to let them dim
 over 30 minutes. The TV reports standby a few seconds after the power button, and the
 lights in the entertainment area follow then. **Stop sync** always puts your lights back
 instead.

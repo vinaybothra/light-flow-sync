@@ -39,10 +39,14 @@ flowchart LR
 ```bash
 dotnet test tv/core.tests/Core.Tests.csproj -c Release
 (cd hue && "$HUESYNC_PYTHON" -m unittest discover -s tests -t .)
+for g in tv/core.tests/generate_*_fixtures.py; do "$HUESYNC_PYTHON" "$g" --check; done
 (cd tv/app && npm run build)
 ```
 
 The engine tests use a mock bridge on the loopback interface and never touch real lights.
+They need the .NET SDK from `global.json`, Python 3.9.2 or later with
+`hue/requirements-dev.txt`, and OpenSSL 3; the launcher needs Node.js
+`^20.19.0 || >=22.12.0`. [docs/development.md](docs/development.md) has the details.
 
 ## Ground rules
 
