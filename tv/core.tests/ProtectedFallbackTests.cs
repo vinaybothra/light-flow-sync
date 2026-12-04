@@ -79,9 +79,9 @@ namespace LightFlowSync.Core.Tests
                 Delegate position = Delegate.CreateDelegate(type.GetNestedType("PositionFunc", Any), tv, nameof(FakeTv.Position));
                 Delegate pixel = Delegate.CreateDelegate(type.GetNestedType("PixelFunc", Any), tv, nameof(FakeTv.Pixel));
                 sampler = type.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Single().Invoke(new object[]
-                    { "cs_ve", position, pixel, slots, Block, Block, delayMs, FullWidth, FullHeight, "stand-in" });
+                    { "cs_ve", position, pixel, slots, Block, Block, delayMs, FullWidth, FullHeight, "stand-in", null });
             }
-            Preference.Remove(Marker);
+            ColourSamplerGuardTests.Clear();
             Field("_colourSampler", sampler);
             Field("_colourSamplerTried", true);
             Field("_colourSamplerStatus", samplerPresent ? "stand-in" : "none");
@@ -501,29 +501,16 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void ASamplerThatEndedTheServiceIsNotTriedAgain()
-        {
-            Preference.Set(Marker, "cs_ve_get_rgb_measure_pixel");
-            try
-            {
-                Assert.Null(ColourSampler.Load(out string status));
-                Assert.Contains("not retried", status);
-                Assert.Equal("cs_ve_get_rgb_measure_pixel", Preference.Get<string>(Marker));
-            }
-            finally { Preference.Remove(Marker); }
-        }
-
-        [Fact]
         public void AHostWithoutTheVendorLibraryHasNoSamplerAndLeavesNoCrashMarker()
         {
-            Preference.Remove(Marker);
+            ColourSamplerGuardTests.Clear();
             try
             {
                 Assert.Null(ColourSampler.Load(out string status));
                 Assert.NotEqual("", status);
                 Assert.Equal("done", Preference.Get<string>(Marker));
             }
-            finally { Preference.Remove(Marker); }
+            finally { ColourSamplerGuardTests.Clear(); }
         }
     }
 }
