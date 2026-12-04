@@ -75,6 +75,12 @@ namespace LightFlowSync.Core
             { AreaId = areaId; Ids = ids; Previous = previous; Frame = frame; Revision = revision; }
         }
         private volatile Kept _kept;
+        /// <summary>
+        /// The snapshot of a session that lost the bridge and could not give the
+        /// lights back. The next session of that area keeps it instead of taking
+        /// a new one, which would capture sync's own colours as the owner's.
+        /// </summary>
+        private volatile Kept _unrestored;
 
         public StreamControl Control { get; }
         public string State { get { return _state; } }
@@ -484,6 +490,9 @@ namespace LightFlowSync.Core
                 // so use the snapshot taken before it instead of a new one.
                 Kept kept = _kept;
                 bool reused = kept != null && string.Equals(kept.AreaId, areaId, StringComparison.OrdinalIgnoreCase);
+                Kept unrestored = _unrestored;
+                bool recovered = !reused && unrestored != null && string.Equals(unrestored.AreaId, areaId, StringComparison.OrdinalIgnoreCase);
+                if (recovered) { kept = unrestored; _log("Reconnected; keeping the light states from before the connection was lost."); }
                 // Forget the previous room's lights until this session reads its own.
                 _channels = null;
                 while (true)
@@ -502,9 +511,9 @@ namespace LightFlowSync.Core
                             throw new AreaBusyException("Another app is streaming to an entertainment area.");
                     channels = BridgeClient.ParseChannels(area);
                     _channels = channels;
-                    ids = reused ? kept.Ids : bridge.LightIdsFor(area, token);
+                    ids = reused || recovered ? kept.Ids : bridge.LightIdsFor(area, token);
                     startup.Begin("snapshot");
-                    previous = reused ? kept.Previous : bridge.LightStates(ids, token);
+                    previous = reused || recovered ? kept.Previous : bridge.LightStates(ids, token);
                     token.ThrowIfCancellationRequested();
                     // A panel opened during those reads needs a new snapshot
                     // after it closes, before the first transition write.
@@ -520,6 +529,7 @@ namespace LightFlowSync.Core
                     token.ThrowIfCancellationRequested();
                     modified = true;
                     if (reused) _kept = null;
+                    _unrestored = null;
                     startup.Begin("prepare");
                     bridge.SetTransitionTimeZero(ids, token);
                     WaitForPlayback(token, startup, requireCapture: false);
@@ -537,6 +547,7 @@ namespace LightFlowSync.Core
                             _error = "";
                             startup.Begin("first frame");
                             var watch = new TakeoverWatch(bridge, areaId, _background, token);
+                            Latency.Reset();
                             stats = new SenderLoop(_clock).Run(transport, _frames, channels, areaId,
                                 _config.Output, Control, token, _log, () =>
                                 {
@@ -546,7 +557,7 @@ namespace LightFlowSync.Core
                                     RefreshHealth();
                                 }, colours => _lightColours = new LightSnapshot(areaId, colours), now =>
                                     // The active hours closing ends the session and gives the lights back.
-                                    !UpdateSchedule(false) ? SessionEnd.Schedule : watch.Check(now));
+                                    !UpdateSchedule(false) ? SessionEnd.Schedule : watch.Check(now), Latency);
                         }
                         finally
                         {
@@ -597,7 +608,9 @@ namespace LightFlowSync.Core
                                 if (reused && extras != null) ClearEffects(extras, ids, cleanup.Token);
                                 bool tvOff = TvTurnedOff(shutdownToken, areaRevision);
                                 shutdown.Begin(tvOff ? "lights off" : "restore");
-                                ApplyEnd(bridge, previous, tvOff, cleanup.Token);
+                                // Not given back (the bridge is out of reach): keep the snapshot for the next session.
+                                if (!ApplyEnd(bridge, previous, tvOff, cleanup.Token))
+                                    _unrestored = new Kept(areaId, ids, previous, null, areaRevision);
                             }
                             shutdown.Complete();
                         }
@@ -641,7 +654,7 @@ namespace LightFlowSync.Core
         /// Gives the lights back when a session or a rest ends: the snapshot,
         /// or, when the TV turned off, the owner's choice for that.
         /// </summary>
-        private void ApplyEnd(IBridgeClient bridge, IReadOnlyList<JObject> previous, bool tvOff, CancellationToken token)
+        private bool ApplyEnd(IBridgeClient bridge, IReadOnlyList<JObject> previous, bool tvOff, CancellationToken token)
         {
             string action = tvOff ? WhenTvOff : TvOffActions.Restore;
             var extras = bridge as ILightActions;
@@ -652,7 +665,7 @@ namespace LightFlowSync.Core
                     string scene = TvOffScene;
                     if (scene != null && extras != null)
                     {
-                        try { extras.RecallScene(scene, token); _log("TV off: recalled the chosen scene."); return; }
+                        try { extras.RecallScene(scene, token); _log("TV off: recalled the chosen scene."); return true; }
                         catch (BridgeIdentityException) { throw; }
                         catch (BridgeConnectionException) { throw; }
                         catch (BridgeException) { }
@@ -663,10 +676,10 @@ namespace LightFlowSync.Core
                 if (action == TvOffActions.Off || action == TvOffActions.Sunset && extras == null)
                 {
                     bridge.RestoreLightStates(LightsOff(previous), token);
-                    return;
+                    return true;
                 }
                 bridge.RestoreLightStates(previous, token);
-                if (action != TvOffActions.Sunset) return;
+                if (action != TvOffActions.Sunset) return true;
                 // From the restored look, each light that was on fades out slowly.
                 foreach (JObject state in previous)
                 {
@@ -682,7 +695,8 @@ namespace LightFlowSync.Core
                 }
             }
             catch (BridgeIdentityException) { throw; }
-            catch (Exception) { _log(tvOff ? "Could not apply the choice for when the TV turns off." : "Light restoration was incomplete."); }
+            catch (Exception) { _log(tvOff ? "Could not apply the choice for when the TV turns off." : "Light restoration was incomplete."); return false; }
+            return true;
         }
 
         /// <summary>

@@ -38,6 +38,11 @@ namespace LightFlowSync.Core
         }
         private DateTime LocalNow { get { double offset; lock (_gate) offset = _offsetMinutes; return _wall.LocalNow.AddMinutes(offset); } }
 
+        /// <summary>Capture-to-packet timings of the running session.</summary>
+        public LatencyMeter Latency { get; } = new LatencyMeter();
+        /// <summary>The latency JSON while streaming, else empty.</summary>
+        public string LatencyJson { get { return State == "streaming" ? Latency.Json(_clock.Now) : ""; } }
+
         public string PictureShape { get { lock (_gate) return _config.Tv.PictureShape; } }
         public string ActiveFrom { get { lock (_gate) return _config.Tv.ActiveFrom; } }
         public string NightFrom { get { lock (_gate) return _config.Tv.NightFrom; } }

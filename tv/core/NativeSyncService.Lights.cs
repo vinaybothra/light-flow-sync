@@ -14,7 +14,8 @@ namespace LightFlowSync.Core
     /// </summary>
     internal sealed class TakeoverWatch
     {
-        public const double IntervalSeconds = 5;
+        public const double IntervalSeconds = 5, UnreachableSeconds = 20;
+        private double _failingSince = double.NaN;
         private readonly IBridgeClient _bridge;
         private readonly string _areaId;
         private readonly Action<Action> _background;
@@ -37,8 +38,16 @@ namespace LightFlowSync.Core
             _next = now + IntervalSeconds;
             _background(() =>
             {
-                try { Look(); }
-                catch (Exception) { /* unknown is not a takeover */ }
+                try { Look(); _failingSince = double.NaN; }
+                catch (Exception)
+                {
+                    // One failed read is not a takeover. A bridge that stays out of
+                    // reach (rebooting, a new address, Wi-Fi gone) ends the session,
+                    // so the service reconnects, finding the bridge again if needed,
+                    // instead of streaming into the void.
+                    if (double.IsNaN(_failingSince)) _failingSince = now;
+                    else if (now - _failingSince >= UnreachableSeconds) _verdict = SessionEnd.Lost;
+                }
                 finally { Volatile.Write(ref _running, 0); }
             });
             return _verdict;

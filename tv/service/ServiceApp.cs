@@ -177,7 +177,7 @@ namespace HueSyncProbe
                 darkScenes: sync?.DarkScenes, flashLimit: sync?.FlashLimit, lightLimits: sync?.LightLimitsJson,
                 sunsetKnown: sync != null && sync.SunsetRead ? sync.SunsetKnown : (bool?)null,
                 shapeDetected: sync != null && sync.PictureShape == Advanced.PictureShapes.Auto ? Sampler.ShapeDetected : null,
-                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive);
+                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive, latency: sync?.LatencyJson);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);

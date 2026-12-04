@@ -216,5 +216,55 @@ namespace LightFlowSync.Core.Tests
             Assert.DoesNotContain("sunset_known", plain.Keys);
             Assert.DoesNotContain("night_active", plain.Keys);
         }
+
+        // ---- Reconnecting on its own ----
+
+        [Fact]
+        public void ABridgeThatDropsOutEndsTheSessionAndSyncComesBackWithTheFirstSnapshot()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            byte[] picture = Picture(120);
+            var sync = Make(clock, frames, bridge);
+            for (int t = 0; t <= 95; t++) { double at = t; clock.At(at, () => Publish(frames, picture, at)); }
+            string lost = null, back = null;
+            clock.At(10, () => bridge.Down = true);       // a reboot, or the Wi-Fi gone
+            clock.At(45, () => lost = sync.State);
+            clock.At(50, () => bridge.Down = false);
+            clock.At(90, () => back = sync.State);
+            clock.At(95, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("retrying", lost);
+            Assert.Equal("streaming", back);
+            Assert.Equal(2, bridge.Trace.Count(t => t == "start"));
+            // The lights could not be given back while it was gone, so the first
+            // snapshot is kept: sync's own colours are never taken for the owner's.
+            Assert.Single(bridge.Trace, "snapshot");
+            Assert.Single(bridge.Restored);
+            NativeOracle.EqualJson(NativeOracle.Data["states"], bridge.Restored[0]);
+        }
+
+        [Fact]
+        public void TheLatencyMeterReportsCaptureWaitAndSkippedFrames()
+        {
+            var meter = new LatencyMeter();
+            Assert.Equal("", meter.Json(0));
+            for (int i = 0; i < 25; i++)
+            {
+                double at = i * .04;
+                var frame = new EdgeFrame(1, 1, new byte[4][], at, i, captureReturnedAt: at + .030);
+                meter.Sent(at + .050, frame, i % 5 == 4 ? 1 : 0);
+            }
+            JObject json = JObject.Parse(meter.Json(1));
+            Assert.Equal(50, (int)json["total_ms"]);
+            Assert.Equal(30, (int)json["capture_ms"]);
+            Assert.Equal(20, (int)json["wait_ms"]);
+            Assert.Equal(5, (int)json["skipped"]);
+            Assert.Equal(17, (int)json["skipped_pct"]);   // 5 of 30 captures
+            Assert.Equal("", meter.Json(20));               // nothing in the last 10 s
+        }
     }
 }

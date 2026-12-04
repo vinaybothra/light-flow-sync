@@ -22,9 +22,12 @@ namespace LightFlowSync.Core.Tests
             public Func<JObject> AreaReply = () => (JObject)NativeOracle.Data["parsed"][0]["area"].DeepClone();
             public Func<JArray> AreasReply = () => new JArray();
             public bool SceneFails;
-            public void VerifyIdentity(CancellationToken token) { }
-            public JArray Areas(CancellationToken token) { return AreasReply(); }
-            public JObject Area(string id, CancellationToken token) { return AreaReply(); }
+            /// <summary>Out of reach: every request fails as a network error would.</summary>
+            public volatile bool Down;
+            void Reach() { if (Down) { Trace.Add("unreachable"); throw new BridgeConnectionException("The Hue bridge did not answer."); } }
+            public void VerifyIdentity(CancellationToken token) { Reach(); }
+            public JArray Areas(CancellationToken token) { Reach(); return AreasReply(); }
+            public JObject Area(string id, CancellationToken token) { Reach(); return AreaReply(); }
             public IReadOnlyList<string> LightIdsFor(JObject area, CancellationToken token) { return new[] { "off", "white", "colour", "minimal", "on" }; }
             public IReadOnlyList<JObject> LightStates(IReadOnlyList<string> ids, CancellationToken token)
             {
@@ -32,9 +35,9 @@ namespace LightFlowSync.Core.Tests
                 return NativeOracle.Data["states"].Cast<JObject>().Select(s => (JObject)s.DeepClone()).ToArray();
             }
             public void SetTransitionTimeZero(IReadOnlyList<string> ids, CancellationToken token) { }
-            public void SetStreaming(string id, bool start, CancellationToken token) { Trace.Add(start ? "start" : "stop"); }
+            public void SetStreaming(string id, bool start, CancellationToken token) { Reach(); Trace.Add(start ? "start" : "stop"); }
             public void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
-            { Trace.Add("restore"); Restored.Add(new JArray(states.Select(s => s.DeepClone()))); }
+            { Reach(); Trace.Add("restore"); Restored.Add(new JArray(states.Select(s => s.DeepClone()))); }
             public IReadOnlyList<string> FixtureLights(JObject area, CancellationToken token)
             { return Enumerable.Range(0, 8).Select(i => "L" + i).ToArray(); }
             public void Identify(string light, CancellationToken token) { Trace.Add("identify:" + light); }

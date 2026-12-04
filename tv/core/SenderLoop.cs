@@ -236,7 +236,7 @@ namespace LightFlowSync.Core
         public SenderStats Run(IDtlsSession transport, FrameMailbox frames, Channel[] channels,
                                string areaId, OutputSettings output, StreamControl control,
                                CancellationToken token, Action<string> log = null, Action firstSent = null, Action<string> lightColours = null,
-                               Func<double, string> watch = null)
+                               Func<double, string> watch = null, LatencyMeter latency = null)
         {
             var stats = new SenderStats { StartedAt = _clock.Now };
             var encoder = new HueStreamEncoder(areaId, channels.Select(c => c.ChannelId).ToArray());
@@ -286,6 +286,9 @@ namespace LightFlowSync.Core
                     bool holding = control.HoldUntil > now;
                     EdgeFrame frame = holding ? null : frames.Latest;
                     bool release = false;
+                    // For the latency meter: the picture this packet shows for the first time, and captures it skipped.
+                    EdgeFrame firstSend = null;
+                    long skipped = 0;
                     if (holding)
                     {
                         // Before the reset below discards it.
@@ -327,7 +330,8 @@ namespace LightFlowSync.Core
                     {
                         double age = Math.Max(0, now - frame.CapturedAt);
                         bool fresh = frame.Sequence != lastSequence;
-                        if (fresh) stats.Fresh++; else stats.Repeated++;
+                        if (fresh) { stats.Fresh++; firstSend = frame; if (lastSequence >= 0 && frame.Sequence > lastSequence + 1) skipped = frame.Sequence - lastSequence - 1; }
+                        else stats.Repeated++;
                         stats.TotalAgeSeconds += age;
                         stats.TotalPublicationAgeSeconds += Math.Max(0, now - frame.PublishedAt);
                         stats.MaxAgeSeconds = Math.Max(stats.MaxAgeSeconds, age);
@@ -394,6 +398,7 @@ namespace LightFlowSync.Core
                     byte[] message = WithHighlight(lastMessage, control, lastSend);
                     transport.Send(message);
                     stats.Sent++;
+                    latency?.Sent(lastSend, firstSend, skipped);
                     // Snapshot only packets that actually reached Send. Sort anonymous
                     // records by channel ID to match the area layout; at most 4 Hz.
                     if (lightColours != null && _clock.Now >= nextColours)
