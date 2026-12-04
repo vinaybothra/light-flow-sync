@@ -4,7 +4,8 @@
 export type Pairs = Record<string, string>;
 
 /** A layout point is x (left to right), y (back to front) and, when the service sends it, z (floor to ceiling), each from -1 to 1. */
-export type Area = { id: string; name: string; lights?: number; layout?: [number, number, number?][] };
+/** fixtures: per light, the layout index of the channel that colours each of its segments, in segment order. */
+export type Area = { id: string; name: string; lights?: number; layout?: [number, number, number?][]; fixtures?: number[][] };
 /** `model` is the bridge's model id, for example BSB002; empty when the service does not know it. */
 export type Bridge = { id: string; ip: string; name: string; model: string };
 
@@ -69,7 +70,13 @@ function area(item: any): Area | null {
   const layout = Array.isArray(item.layout)
     ? item.layout.filter((p: any) => Array.isArray(p) && (p.length === 2 || p.length === 3)).map((p: any) => p.map(Number) as [number, number, number?])
     : undefined;
-  return { id: item.id, name: String(item.name || 'Unnamed area'), lights: typeof item.lights === 'number' ? item.lights : undefined, layout };
+  const size = layout?.length ?? 0;
+  const fixtures =
+    Array.isArray(item.fixtures) && item.fixtures.length > 0 &&
+    item.fixtures.every((f: any) => Array.isArray(f) && f.length > 0 && f.every((i: any) => Number.isInteger(i) && i >= 0 && i < size))
+      ? (item.fixtures as number[][])
+      : undefined;
+  return { id: item.id, name: String(item.name || 'Unnamed area'), lights: typeof item.lights === 'number' ? item.lights : undefined, layout, fixtures };
 }
 
 function bridge(item: any): Bridge | null {

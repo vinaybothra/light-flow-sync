@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Area } from '../service/protocol';
 import logoUrl from './logo.png';
+import { TV_BOX, edgePath, ringSpans, shapesOf } from './fixtures';
 
 type FocusProps = ButtonHTMLAttributes<HTMLButtonElement> & { focusId?: string; autoFocusHere?: boolean; onRemoteFocus?: () => void };
 
@@ -66,28 +67,69 @@ export function Icon({ name, className }: { name: keyof typeof ICONS | string; c
 }
 
 /** The lights as you see them from the sofa: the TV in the middle of the wall and each
- *  light, or each zone of a gradient light, where the Hue app placed it. Without
+ *  light where the Hue app placed it. When the service says which segments belong to
+ *  which light, each light is drawn whole: a strip around the TV, a lamp with its zones
+ *  from floor to top, or a single bulb. Otherwise each colour zone is a dot. Without
  *  heights it falls back to the room seen from above. */
 export function RoomMap({ area, colours = [], small = false, caption }: { area?: Area; colours?: string[]; small?: boolean; caption?: ReactNode }) {
   const layout = area?.layout || [];
   const live = colours.length === layout.length && layout.length > 0;
   const wall = layout.length === 0 || layout.every((p) => p.length === 3);
+  const shapes = shapesOf(area, wall);
+  const colour = (channel: number) => (live ? colours[channel] : IDLE);
+  const left = (x: number) => `${50 + x * 42}%`;
+  const top = (h: number) => `${50 - h * 38}%`;
   return (
-    <div className={'room' + (small ? ' small' : '') + (wall ? ' wall' : '')}>
+    <div className={'room' + (small ? ' small' : '') + (wall ? ' wall' : '') + (live ? ' live' : '')}>
+      {shapes?.some((s) => s.kind === 'ring') && (
+        <svg className="room-ring" viewBox={`0 0 ${TV_BOX.w} ${TV_BOX.h}`} aria-hidden>
+          {shapes.map((s, n) =>
+            s.kind !== 'ring' ? null : ringSpans(s.points).map(([a, b], i) => (
+              <g key={`${n}-${i}`} style={{ ['--c' as string]: colour(s.zones[i].channel) }}>
+                <path className="halo wide" d={edgePath(a, b)} />
+                <path className="halo" d={edgePath(a, b)} />
+                <path className="line" d={edgePath(a + 1.5, b - 1.5)} />
+              </g>
+            )),
+          )}
+        </svg>
+      )}
       <div className="room-tv" />
       {!small && <div className="room-label tv">TV</div>}
       {!wall && <div className="room-sofa" />}
-      {layout.map(([x, y, z], i) => (
-        <div
-          key={i}
-          className={'light' + (live ? '' : ' idle')}
-          style={{ left: `${50 + x * 42}%`, top: `${50 - (wall ? z ?? 0 : y) * 38}%`, ['--c' as string]: live ? colours[i] : '#8f9bc0', ['--delay' as string]: `${(i % 5) * -0.8}s` }}
-        >
-          <i />
-          <b />
-        </div>
-      ))}
+      {shapes
+        ? shapes.map((s, n) => {
+            if (s.kind === 'ring') return null;
+            if (s.kind === 'column') {
+              const total = s.zones.reduce((sum, z) => sum + z.weight, 0);
+              let from = s.bottom;
+              return (
+                <div key={n} className="lamp" style={{ left: left(s.x), top: top(s.top), height: `${(s.top - s.bottom) * 38}%` }}>
+                  {s.zones.map((z, i) => {
+                    const span = ((s.top - s.bottom) * z.weight) / total;
+                    const middle = from + span / 2;
+                    from += span;
+                    return <b key={i} style={{ top: `${((s.top - middle) / (s.top - s.bottom)) * 100}%`, ['--c' as string]: colour(z.channel), ['--delay' as string]: `${(i % 5) * -0.8}s` }} />;
+                  })}
+                  {[...s.zones].reverse().map((z, i) => <i key={i} style={{ flexGrow: z.weight, ['--c' as string]: colour(z.channel) }} />)}
+                </div>
+              );
+            }
+            return <Dot key={n} x={left(s.x)} y={top(s.y)} c={colour(s.zones[0].channel)} live={live} i={n} />;
+          })
+        : layout.map(([x, y, z], i) => <Dot key={i} x={left(x)} y={top(wall ? z ?? 0 : y)} c={colour(i)} live={live} i={i} />)}
       {caption && <div className="room-caption">{caption}</div>}
+    </div>
+  );
+}
+
+const IDLE = '#8f9bc0';
+
+function Dot({ x, y, c, live, i }: { x: string; y: string; c: string; live: boolean; i: number }) {
+  return (
+    <div className={'light' + (live ? '' : ' idle')} style={{ left: x, top: y, ['--c' as string]: c, ['--delay' as string]: `${(i % 5) * -0.8}s` }}>
+      <i />
+      <b />
     </div>
   );
 }

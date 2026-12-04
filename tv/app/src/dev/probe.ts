@@ -9,6 +9,10 @@ const VARIANTS: [name: string, css: string][] = [
   ['all-still', '*,*::before,*::after{animation:none!important;transition:none!important}'],
   ['moving-layer', '.ambient{inset:-280px;will-change:transform;animation:probe-drift 9s ease-in-out infinite alternate}@keyframes probe-drift{to{transform:translate3d(220px,150px,0)}}'],
   ['no-scene', '.bs-scene,.pv{display:none}'],
+  ['no-ring-halo', '.room-ring .halo{display:none}'],
+  ['no-ring', '.room-ring{display:none}'],
+  ['no-lamp-glow', '.lamp b{display:none}'],
+  ['still-glows', '.lamp b,.light i{animation:none!important}'],
   ['no-poll', ''],
   ['base-again', ''],
 ];

@@ -95,7 +95,8 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
   content: '';
   position: absolute;
   inset: -7px;
-  border-radius: inherit;
+  /* 7px outside the element, so 7px rounder: the ring keeps an even gap round the corners. */
+  border-radius: calc(var(--focus-r, 0px) + 7px);
   border: 4px solid var(--ring);
   box-shadow: var(--ring-shadow);
   opacity: 0;
@@ -103,6 +104,10 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
   pointer-events: none;
 }
 .focusable[data-focus] { transform: scale(1.045); z-index: 2; }
+.btn { --focus-r: var(--r-pill); }
+.tile, .option { --focus-r: var(--r-m); }
+/* One outline when focused: the ring replaces the card's own hairline. */
+.tile[data-focus], .option[data-focus] { border-color: transparent; }
 .focusable[data-focus]::after { opacity: 1; }
 .focusable:active { transform: scale(0.99); }
 .focusable[disabled] { opacity: 0.45; }
@@ -228,6 +233,40 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .room.small .light b { left: -4px; top: -4px; width: 8px; height: 8px; border-width: 1px; }
 @keyframes breathe { to { opacity: 0.86; transform: scale(1.12); } }
 
+/* A strip behind the TV: a band of colour along the screen's edge, half hidden behind it.
+   The SVG has the TV's 16:9 box, so the zones follow the frame at every size. */
+.room-ring { position: absolute; left: 39%; width: 22%; top: 50%; transform: translateY(-50%); overflow: visible; }
+.room-ring path { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
+.room-ring .halo { stroke-width: 22; opacity: 0.26; }
+.room-ring .halo.wide { stroke-width: 46; opacity: 0.12; }
+.room-ring .line { stroke-width: 11; stroke-linecap: butt; }
+.room:not(.live) .room-ring .halo { opacity: 0.06; }
+.room:not(.live) .room-ring .line { stroke: #59607a; }
+
+/* A lamp with zones from floor to top, such as a gradient floor lamp. */
+.lamp { position: absolute; width: 16px; margin-left: -8px; display: flex; flex-direction: column; }
+.lamp i { position: relative; flex-basis: 0; background: var(--c); }
+.lamp i:first-of-type { border-radius: 8px 8px 0 0; }
+.lamp i:last-of-type { border-radius: 0 0 8px 8px; }
+.lamp i + i { border-top: 2px solid rgba(8, 10, 18, 0.72); }
+.lamp b {
+  position: absolute;
+  left: 50%;
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0%, transparent 64%);
+  opacity: 0.5;
+  animation: breathe 4.2s var(--ease-in-out) infinite alternate;
+  animation-delay: var(--delay, 0s);
+}
+.room:not(.live) .lamp i { background: #59607a; }
+.room:not(.live) .lamp b { opacity: 0.1; animation: none; }
+.room.small .lamp { width: 5px; margin-left: -2.5px; }
+.room.small .lamp i + i { border-top-width: 1px; }
+.room.small .lamp b { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
+
 /* ---------- Pickers and lists ---------- */
 
 .split { flex: 1; display: grid; grid-template-columns: 640px minmax(0, 1fr); gap: var(--s-7); align-items: center; min-height: 0; }
@@ -282,8 +321,8 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 
 /* ---------- Reduced motion and hidden page ---------- */
 
-.calm .light i, .calm .dot.live { animation: none; }
+.calm .light i, .calm .lamp b, .calm .dot.live { animation: none; }
 .calm .screen, .calm .hero > * { animation-duration: 1ms; animation-delay: 0ms; }
 .calm .focusable { transition-duration: 1ms; }
 /* Only the looping animations: pausing an entrance would leave a screen invisible. */
-.asleep .light i, .asleep .dot.live, .asleep .spinner { animation-play-state: paused; }
+.asleep .light i, .asleep .lamp b, .asleep .dot.live, .asleep .spinner { animation-play-state: paused; }
