@@ -42,7 +42,7 @@ namespace LightFlowSync.Core
 
         public double[][] Apply(EdgeFrame frame, double gain = 1, bool smooth = true, double lift = 1)
         {
-            if (frame.Palettes == null) return _map.Apply(frame.Zones, gain, lift);
+            if (frame.Palettes == null) return _map.ApplyRgb(frame.Rgb, gain, lift);
             if (frame.Palettes.Length != _map.ZoneCount) throw new ArgumentException("Palette geometry differs from the map.");
             if (frame.Sequence != _sequence)
             {

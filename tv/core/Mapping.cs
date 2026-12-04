@@ -244,8 +244,14 @@ namespace LightFlowSync.Core
         /// Returns a new array; neither the frame nor earlier results are modified.
         /// </summary>
         public double[][] Apply(byte[][] zones, double gain = 1.0, double lift = 1.0)
+        { return Finish(ApplyLinear(zones), gain, lift); }
+
+        /// <summary>The same blend from RGB triples laid out one after another (zone i at i * 3).</summary>
+        public double[][] ApplyRgb(byte[] rgb, double gain = 1.0, double lift = 1.0)
+        { return Finish(ApplyLinearRgb(rgb), gain, lift); }
+
+        private static double[][] Finish(double[][] result, double gain, double lift)
         {
-            double[][] result = ApplyLinear(zones);
             foreach (double[] rgb in result)
             {
                 double r = rgb[0], g = rgb[1], b = rgb[2];
@@ -265,17 +271,35 @@ namespace LightFlowSync.Core
             if (zones == null || zones.Length != ZoneCount)
                 throw new ArgumentException("frame has " + (zones == null ? 0 : zones.Length)
                     + " zones, this map expects " + ZoneCount);
-            var source = new double[ZoneCount, 3];
+            var rgb = new byte[ZoneCount * 3];
             for (int i = 0; i < ZoneCount; i++)
             {
                 if (zones[i] == null || zones[i].Length != 3)
                     throw new ArgumentException("zone " + i + " is not an RGB triple");
-                for (int component = 0; component < 3; component++)
-                    source[i, component] = BlendInLinear
-                        ? Colour.SrgbToLinear(zones[i][component]) : zones[i][component] / 255.0;
+                Buffer.BlockCopy(zones[i], 0, rgb, i * 3, 3);
             }
+            return ApplyLinearRgb(rgb);
+        }
+
+        // Reused for every frame: a map belongs to one session's sender thread.
+        private double[,] _source;
+
+        /// <summary>ApplyLinear from RGB triples laid out one after another (zone i at i * 3).</summary>
+        public double[][] ApplyLinearRgb(byte[] rgb)
+        {
+            if (rgb == null || rgb.Length != ZoneCount * 3)
+                throw new ArgumentException("frame has " + (rgb == null ? 0 : rgb.Length / 3)
+                    + " zones, this map expects " + ZoneCount);
+            double[,] source = _source ?? (_source = new double[ZoneCount, 3]);
+            for (int i = 0; i < ZoneCount; i++)
+                for (int component = 0; component < 3; component++)
+                {
+                    byte value = rgb[i * 3 + component];
+                    source[i, component] = BlendInLinear ? Colour.SrgbToLinear(value) : value / 255.0;
+                }
 
             var result = new double[Channels.Count][];
+
             for (int c = 0; c < Channels.Count; c++)
             {
                 double r = 0.0, g = 0.0, b = 0.0;

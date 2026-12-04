@@ -402,7 +402,7 @@ namespace LightFlowSync.Core.Tests
             for (int i = 0; i < 25; i++)
             {
                 double at = i * .04;
-                var frame = new EdgeFrame(1, 1, new byte[4][], at, i, captureReturnedAt: at + .030);
+                var frame = new EdgeFrame(1, 1, new byte[12], at, i, captureReturnedAt: at + .030);
                 meter.Sent(at + .050, frame, i % 5 == 4 ? 1 : 0);
             }
             JObject json = JObject.Parse(meter.Json(1));

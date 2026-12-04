@@ -132,8 +132,8 @@ namespace LightFlowSync.Core.Tests
             var filtered = Solid(90); filtered[3] = 0; filtered[4] = 135; filtered[5] = 0;
             frames.Publish(1, 1, filtered, 0, rawRgb: raw);
             raw[0] = 200;
-            Assert.Equal(60, frames.Latest.RawZones[0][0]);
-            Assert.Equal(60, frames.Latest.RawZones[1][0]);
+            Assert.Equal(60, frames.Latest.RawRgb[0]);
+            Assert.Equal(60, frames.Latest.RawRgb[3]);
         }
 
         [Fact]
