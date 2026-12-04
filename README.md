@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="tv/service/shared/res/light-flow-sync.png" alt="Light Flow Sync icon: a TV with colour glowing around it" width="112">
+<img src="tv/service/shared/res/light-flow-sync.png" alt="Light Flow Sync icon: a TV in a full field of glowing colour" width="112">
 
 <h1>Light Flow Sync</h1>
 
