@@ -22,6 +22,60 @@ namespace LightFlowSync.Core.Tests
             var clamped = new EntertainmentArea(Area,"Room",2,new[] { new[] { -2.0, .12345 }, new[] { .998, 3.0 } });
             Assert.Equal(new[] { -1.0, .12 }, clamped.Layout[0]); Assert.Equal(new[] { 1.0, 1.0 }, clamped.Layout[1]);
         }
+        static JObject Member(string light, int segment) =>
+            new JObject { ["service"] = new JObject { ["rid"] = light, ["rtype"] = "entertainment" }, ["index"] = segment };
+
+        static JObject Channel(int id, double x, double z, params JObject[] members) =>
+            new JObject { ["channel_id"] = id, ["position"] = new JObject { ["x"] = x, ["y"] = .8, ["z"] = z }, ["members"] = new JArray(members) };
+
+        [Fact]
+        public void EachLightListsTheChannelOfEverySegmentWithoutItsIdentity()
+        {
+            // Two gradient floor lamps beside the TV and a gradient strip around it: seven
+            // channels, three lights. Channel ids arrive out of order on purpose.
+            var resource = new JObject
+            {
+                ["id"] = "00000000-0000-0000-0000-000000000001",
+                ["metadata"] = new JObject { ["name"] = "TV area" },
+                ["light_services"] = new JArray(new JObject { ["rid"] = "a" }, new JObject { ["rid"] = "b" }, new JObject { ["rid"] = "c" }),
+                ["channels"] = new JArray(
+                    Channel(3, -.4, -.4, Member("private-left", 0), Member("private-left", 1), Member("private-strip", 0)),
+                    Channel(4, -.4, 0, Member("private-left", 2), Member("private-left", 3), Member("private-left", 4), Member("private-strip", 1)),
+                    Channel(5, -.4, .4, Member("private-left", 5), Member("private-left", 6), Member("private-strip", 2)),
+                    Channel(6, 0, .4, Member("private-strip", 3)),
+                    Channel(0, .4, -.4, Member("private-right", 0), Member("private-right", 1), Member("private-strip", 6)),
+                    Channel(1, .4, 0, Member("private-right", 2), Member("private-right", 3), Member("private-right", 4), Member("private-strip", 5)),
+                    Channel(2, .4, .4, Member("private-right", 5), Member("private-right", 6), Member("private-strip", 4))),
+            };
+            var area = EntertainmentArea.FromBridge(new JArray(resource))[0];
+            Assert.Equal(7, area.Layout.Length);
+            Assert.Equal(new[]
+            {
+                new[] { 0, 0, 1, 1, 1, 2, 2 },
+                new[] { 3, 4, 5, 6, 2, 1, 0 },
+                new[] { 3, 3, 4, 4, 4, 5, 5 },
+            }, area.Fixtures);
+            string json = EntertainmentArea.WriteList(new[] { area });
+            Assert.DoesNotContain("private", json);
+            Assert.Equal(area.Fixtures, EntertainmentArea.ReadList(json)[0].Fixtures);
+        }
+
+        [Fact]
+        public void FixturesThatDoNotFitTheLayoutAreLeftOut()
+        {
+            var layout = new[] { new[] { 0.0, 0.0 }, new[] { 1.0, 0.0 } };
+            Assert.Null(new EntertainmentArea(Area, "Room", 1, layout, new[] { new[] { 0, 2 } }).Fixtures);
+            Assert.Null(new EntertainmentArea(Area, "Room", 1, layout, new[] { new int[0] }).Fixtures);
+            Assert.Null(new EntertainmentArea(Area, "Room", 1, null, new[] { new[] { 0 } }).Fixtures);
+            Assert.Null(new EntertainmentArea(Area, "Room", 1, layout, new[] { Enumerable.Repeat(0, EntertainmentArea.MaxSegments + 1).ToArray() }).Fixtures);
+            Assert.Equal(new[] { new[] { 1, 0 } }, new EntertainmentArea(Area, "Room", 1, layout, new[] { new[] { 1, 0 } }).Fixtures);
+            // Twelve areas with the most a status may carry still fit the panel's budget.
+            var full = Enumerable.Range(0, 12).Select(i => new EntertainmentArea(Area, new string('W', 64), 20,
+                Enumerable.Range(0, 20).Select(n => new[] { n / 20.0, -n / 20.0, n / 20.0 }).ToArray(),
+                Enumerable.Range(0, 4).Select(f => Enumerable.Range(0, 16).Select(n => (n + f) % 20).ToArray()).ToArray())).ToArray();
+            Assert.True(System.Text.Encoding.UTF8.GetByteCount(EntertainmentArea.WriteList(full)) < 16384);
+        }
+
         [Fact]
         public void AreaLayoutSortsChannelsAndDoesNotIncludeBridgeResourceIdentifiers()
         {

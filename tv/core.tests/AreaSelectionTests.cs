@@ -39,7 +39,7 @@ namespace LightFlowSync.Core.Tests
             var options = EntertainmentArea.FromBridge(resources);
             Assert.Equal(new[] { "Downstairs", "Upstairs" }, options.Select(a => a.Name));
             var json = JArray.Parse(EntertainmentArea.WriteList(options));
-            Assert.All(json.Cast<JObject>(), obj => Assert.Equal(new[] { "id", "name", "lights", "layout" }, obj.Properties().Select(p => p.Name)));
+            Assert.All(json.Cast<JObject>(), obj => Assert.Equal(new[] { "id", "name", "lights", "layout", "fixtures" }.Take(obj.ContainsKey("fixtures") ? 5 : 4), obj.Properties().Select(p => p.Name)));
             Assert.Equal(options.Select(a => a.Id), EntertainmentArea.ReadList(json.ToString()).Select(a => a.Id));
         }
 

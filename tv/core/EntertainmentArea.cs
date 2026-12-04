@@ -13,14 +13,57 @@ namespace LightFlowSync.Core
         [JsonProperty("name")] public string Name { get; }
         [JsonProperty("lights", NullValueHandling = NullValueHandling.Ignore)] public int? Lights { get; }
         [JsonProperty("layout", NullValueHandling = NullValueHandling.Ignore)] public double[][] Layout { get; }
+        /// <summary>
+        /// One entry per light of the area, in channel order: for each of the light's
+        /// segments, in segment order, the index into <see cref="Layout"/> of the channel
+        /// that colours it. A plain bulb has one entry; a gradient light has one per segment.
+        /// </summary>
+        [JsonProperty("fixtures", NullValueHandling = NullValueHandling.Ignore)] public int[][] Fixtures { get; }
+
+        /// <summary>At most this many segments across all of an area's lights, to keep the status small.</summary>
+        public const int MaxSegments = 64;
+
         [JsonConstructor]
-        public EntertainmentArea(string id, string name, int? lights = null, double[][] layout = null)
+        public EntertainmentArea(string id, string name, int? lights = null, double[][] layout = null, int[][] fixtures = null)
         {
             Id = id; Name = name;
             if (lights >= 0 && lights <= HueStreamEncoder.MaxChannels) Lights = lights;
             if (layout != null && layout.Length > 0 && layout.Length <= HueStreamEncoder.MaxChannels
                 && layout.All(p => p != null && (p.Length == 2 || p.Length == 3) && p.All(SyncConfiguration.Finite)))
                 Layout = layout.Select(p => p.Select(v => Math.Round(Math.Max(-1, Math.Min(1, v)), 2)).ToArray()).ToArray();
+            if (Layout != null && fixtures != null && fixtures.Length > 0 && fixtures.Length <= HueStreamEncoder.MaxChannels
+                && fixtures.All(f => f != null && f.Length > 0 && f.All(i => i >= 0 && i < Layout.Length))
+                && fixtures.Sum(f => f.Length) <= MaxSegments)
+                Fixtures = fixtures.Select(f => f.ToArray()).ToArray();
+        }
+
+        /// <summary>Groups the area's channel members by light. Anonymous: no ids or names.</summary>
+        internal static int[][] FixturesOf(JObject area, Channel[] ordered)
+        {
+            var index = new Dictionary<int, int>();
+            for (int i = 0; i < ordered.Length; i++) index[ordered[i].ChannelId] = i;
+            var order = new List<string>();
+            var segments = new Dictionary<string, SortedDictionary<int, int>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in (area["channels"] as JArray ?? new JArray())
+                .Where(c => c?["channel_id"] != null && c["channel_id"].Type == JTokenType.Integer)
+                .OrderBy(c => (int)c["channel_id"]))
+            {
+                if (!index.TryGetValue((int)entry["channel_id"], out int at)) continue;
+                foreach (var member in entry["members"] as JArray ?? new JArray())
+                {
+                    string rid = (string)member?["service"]?["rid"];
+                    JToken segment = member?["index"];
+                    if (string.IsNullOrEmpty(rid)) continue;
+                    int number = segment != null && segment.Type == JTokenType.Integer ? (int)segment : 0;
+                    if (!segments.TryGetValue(rid, out var light))
+                    {
+                        segments[rid] = light = new SortedDictionary<int, int>();
+                        order.Add(rid);
+                    }
+                    if (!light.ContainsKey(number)) light[number] = at;
+                }
+            }
+            return order.Count == 0 ? null : order.Select(rid => segments[rid].Values.ToArray()).ToArray();
         }
 
         internal static EntertainmentArea[] FromBridge(JArray resources)
@@ -39,8 +82,9 @@ namespace LightFlowSync.Core
                 name = string.IsNullOrWhiteSpace(name) ? "Unnamed area" : name.Replace('\n', ' ').Replace('\r', ' ').Trim();
                 if (name.Length > 64) name = name.Substring(0, 64);
                 ids.Add(id);
+                var ordered = channels.OrderBy(c => c.ChannelId).ToArray();
                 result.Add(new EntertainmentArea(id, name, (area["light_services"] as JArray)?.Count,
-                    channels.OrderBy(c => c.ChannelId).Select(c => new[] { c.X, c.Y, c.Z }).ToArray()));
+                    ordered.Select(c => new[] { c.X, c.Y, c.Z }).ToArray(), FixturesOf(area, ordered)));
             }
             result.Sort((a, b) =>
             {
