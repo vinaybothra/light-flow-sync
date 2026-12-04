@@ -101,10 +101,11 @@ namespace HueSyncProbe
         /// edge of an hCount x vCount capture. Null means always.</param>
         public static void Run(Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish, Action<string, string> log,
                                CancellationToken token, Func<bool> shouldCapture, Func<bool> gatherPalette,
-                               CaptureHealth status = null, Func<int, int, bool> needsBottom = null)
+                               CaptureHealth status = null, Func<int, int, bool> needsBottom = null, Func<string> pictureShape = null)
         {
             _running = true;
             _needsBottom = needsBottom ?? ((hCount, vCount) => true);
+            _pictureShape = pictureShape ?? (() => Advanced.PictureShapes.Full);
             _captureBottom = true; _capturePublished = false;
 
             IntPtr lib = IntPtr.Zero;
@@ -253,8 +254,20 @@ namespace HueSyncProbe
                             top = FindContentTop(y, w, h);
                             bot = FindContentBottom(y, w, h);
                             if (bot - top < h / 8) { top = 0; bot = h; }
+                            // Side bars (4:3) only when the picture shape asks for them;
+                            // Full and Cinema keep the whole width, as before.
+                            int left = 0, right = w;
+                            string shape = _pictureShape();
+                            if (shape == Advanced.PictureShapes.Auto || shape == Advanced.PictureShapes.FourThree)
+                            {
+                                left = FindContentLeft(y, w, h, top, bot);
+                                right = FindContentRight(y, w, h, top, bot);
+                                if (right - left < w / 8) { left = 0; right = w; }
+                            }
+                            _fullFrameShape = left > w / 50 ? (bot - top < h * 49 / 50 ? "boxed" : Advanced.PictureShapes.FourThree)
+                                : top > h / 50 ? Advanced.PictureShapes.Cinema : Advanced.PictureShapes.Full;
                             ColourPalette[] palettes = gatherPalette() ? new ColourPalette[(hc + vc) * 2] : null;
-                            byte[] raw = BuildFrame(y, uv, w, h, top, bot, hc, vc, packet, palettes);
+                            byte[] raw = BuildFrame(y, uv, w, h, top, bot, hc, vc, packet, palettes, left, right);
                             analyseTicks += stageClock.ElapsedTicks;
 
                             if (token.IsCancellationRequested || !_running) return false;
@@ -366,6 +379,44 @@ namespace HueSyncProbe
         }
 
         /// One past the last row from the bottom ending a run of lit rows.
+        /// First column from the left starting a run of lit columns, within the content rows.
+        internal static int FindContentLeft(byte[] y, int w, int h, int top, int bottom)
+        {
+            int run = 0;
+            for (int col = 0; col < w / 2; col++)
+            {
+                if (ColumnMean(y, w, col, top, bottom) > Config.LetterboxLumaThreshold)
+                {
+                    if (++run >= Config.LetterboxRunRows) return col - run + 1;
+                }
+                else run = 0;
+            }
+            return 0;
+        }
+
+        /// One past the last column from the right ending a run of lit columns.
+        internal static int FindContentRight(byte[] y, int w, int h, int top, int bottom)
+        {
+            int run = 0;
+            for (int col = w - 1; col > w / 2; col--)
+            {
+                if (ColumnMean(y, w, col, top, bottom) > Config.LetterboxLumaThreshold)
+                {
+                    if (++run >= Config.LetterboxRunRows) return col + run;
+                }
+                else run = 0;
+            }
+            return w;
+        }
+
+        static int ColumnMean(byte[] y, int w, int col, int top, int bottom)
+        {
+            long sum = 0;
+            int n = 0;
+            for (int row = top; row < bottom; row += 8) { sum += y[row * w + col]; n++; }
+            return n == 0 ? 0 : (int)(sum / n);
+        }
+
         static int FindContentBottom(byte[] y, int w, int h)
         {
             int run = 0;
@@ -418,22 +469,24 @@ namespace HueSyncProbe
 
         static byte[] BuildFrame(byte[] y, byte[] uv, int w, int h,
                                 int contentTop, int contentBottom,
-                                int hc, int vc, byte[] packet, ColourPalette[] palettes = null)
+                                int hc, int vc, byte[] packet, ColourPalette[] palettes = null,
+                                int contentLeft = 0, int contentRight = -1)
         {
-            int ch = contentBottom - contentTop;
+            if (contentRight < 0) contentRight = w;
+            int ch = contentBottom - contentTop, cw = contentRight - contentLeft;
             int depthY = Math.Max(2, ch * Config.EdgeDepthPercent / 100);
-            int depthX = Math.Max(2, w * Config.EdgeDepthPercent / 100);
+            int depthX = Math.Max(2, cw * Config.EdgeDepthPercent / 100);
             int zone = 0;
             var targets = new double[(hc + vc) * 2 * 3];
 
             // Top, left to right
             for (int i = 0; i < hc; i++)
-                zone = SampleZone(y, uv, w, i * w / hc, (i + 1) * w / hc,
+                zone = SampleZone(y, uv, w, contentLeft + i * cw / hc, contentLeft + (i + 1) * cw / hc,
                                   contentTop, contentTop + depthY, targets, zone, palettes);
 
             // Right, top to bottom
             for (int i = 0; i < vc; i++)
-                zone = SampleZone(y, uv, w, w - depthX, w,
+                zone = SampleZone(y, uv, w, contentRight - depthX, contentRight,
                                   contentTop + i * ch / vc, contentTop + (i + 1) * ch / vc,
                                   targets, zone, palettes);
 
@@ -441,7 +494,7 @@ namespace HueSyncProbe
             for (int i = 0; i < hc; i++)
             {
                 int sourceZone = hc - 1 - i;
-                zone = SampleZone(y, uv, w, sourceZone * w / hc, (sourceZone + 1) * w / hc,
+                zone = SampleZone(y, uv, w, contentLeft + sourceZone * cw / hc, contentLeft + (sourceZone + 1) * cw / hc,
                                   contentBottom - depthY, contentBottom, targets, zone, palettes);
             }
 
@@ -449,7 +502,7 @@ namespace HueSyncProbe
             for (int i = 0; i < vc; i++)
             {
                 int sourceZone = vc - 1 - i;
-                zone = SampleZone(y, uv, w, 0, depthX,
+                zone = SampleZone(y, uv, w, contentLeft, contentLeft + depthX,
                                   contentTop + sourceZone * ch / vc,
                                   contentTop + (sourceZone + 1) * ch / vc, targets, zone, palettes);
             }

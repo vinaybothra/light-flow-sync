@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using Newtonsoft.Json;
@@ -159,6 +160,71 @@ namespace LightFlowSync.Core
             set { _whenStill = StillActions.IsValid(value) ? value : StillActions.Default; }
         }
 
+        // The Advanced settings. Like Brightness, a name this version does not
+        // know reads as the default, and every default is the old behaviour.
+        private string _pictureShape = Advanced.PictureShapes.Default;
+        [JsonProperty("picture_shape")]
+        public string PictureShape
+        {
+            get { return _pictureShape; }
+            set { _pictureShape = Advanced.PictureShapes.IsValid(value) ? value : Advanced.PictureShapes.Default; }
+        }
+        private string _activeFrom = Advanced.ActiveHours.Default;
+        [JsonProperty("active_from")]
+        public string ActiveFrom
+        {
+            get { return _activeFrom; }
+            set { _activeFrom = Advanced.ActiveHours.IsValid(value) ? value : Advanced.ActiveHours.Default; }
+        }
+        private string _nightFrom = Advanced.NightComfort.Default;
+        [JsonProperty("night_from")]
+        public string NightFrom
+        {
+            get { return _nightFrom; }
+            set { _nightFrom = Advanced.NightComfort.IsValid(value) ? value : Advanced.NightComfort.Default; }
+        }
+        private string _darkScenes = Advanced.DarkScenes.Default;
+        [JsonProperty("dark_scenes")]
+        public string DarkScenes
+        {
+            get { return _darkScenes; }
+            set { _darkScenes = Advanced.DarkScenes.IsValid(value) ? value : Advanced.DarkScenes.Default; }
+        }
+        private string _flashLimit = Advanced.FlashLimit.Default;
+        [JsonProperty("flash_limit")]
+        public string FlashLimit
+        {
+            get { return _flashLimit; }
+            set { _flashLimit = Advanced.FlashLimit.IsValid(value) ? value : Advanced.FlashLimit.Default; }
+        }
+        private Dictionary<string, LightLimitSetting> _lightLimits = new Dictionary<string, LightLimitSetting>();
+        /// <summary>
+        /// Each light's max and floor, keyed by its light service id so a
+        /// reordered area keeps them. Entries that are not ids, not menu
+        /// choices, or no limit at all are dropped.
+        /// </summary>
+        [JsonProperty("light_limits", ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public Dictionary<string, LightLimitSetting> LightLimits
+        {
+            get { return _lightLimits; }
+            set
+            {
+                var clean = new Dictionary<string, LightLimitSetting>();
+                if (value != null)
+                    foreach (var pair in value)
+                        if (IsResourceId(pair.Key) && pair.Value != null && LightLimit.IsValid(pair.Value.Max, pair.Value.Min)
+                            && !(pair.Value.Max == 100 && pair.Value.Min == 0) && clean.Count < 64)
+                            clean[pair.Key.ToLowerInvariant()] = pair.Value;
+                _lightLimits = clean;
+            }
+        }
+
+        public LightLimit LimitOf(string lightId)
+        {
+            LightLimitSetting s;
+            return lightId != null && _lightLimits.TryGetValue(lightId.ToLowerInvariant(), out s) ? new LightLimit(s.Max, s.Min) : LightLimit.None;
+        }
+
         internal static bool IsResourceId(string id) { return id != null && Guid.TryParseExact(id, "D", out _); }
 
         /// <summary>A bridge-supplied name made safe to show: one line, at most 64 characters, or null.</summary>
@@ -168,6 +234,12 @@ namespace LightFlowSync.Core
             name = new string(name.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
             return name.Length > 64 ? name.Substring(0, 64) : name;
         }
+    }
+
+    public sealed class LightLimitSetting
+    {
+        [JsonProperty("max")] public int Max { get; set; } = 100;
+        [JsonProperty("min")] public int Min { get; set; }
     }
 
     public sealed class BridgeSettings

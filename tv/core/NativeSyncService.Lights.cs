@@ -144,6 +144,7 @@ namespace LightFlowSync.Core
                 if (request != _identifyDone || _identifyNext > 0 && now >= _identifyNext) Find(request, now, token);
                 if (health) ReadHealth(token);
                 if (scenes) ReadScenes(token);
+                if (now >= _sunsetNext) ReadSunset(now, token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception ex)

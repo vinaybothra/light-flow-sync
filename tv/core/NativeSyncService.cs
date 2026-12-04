@@ -99,8 +99,9 @@ namespace LightFlowSync.Core
             Action<SyncConfiguration> save, Action<string> log = null, ISyncClock clock = null,
             Func<BridgeSettings, BridgeTrust, IBridgeClient> makeBridge = null,
             Func<BridgeSettings, CancellationToken, IDtlsSession> connect = null,
-            Func<string, CancellationToken, string> discover = null, Action<Action> background = null)
+            Func<string, CancellationToken, string> discover = null, Action<Action> background = null, IWallClock wall = null)
         {
+            _wall = wall ?? SystemWallClock.Instance;
             config.Validate();
             _config = config; _frames = frames; _save = save ?? throw new ArgumentNullException(nameof(save));
             _clock = clock ?? MonotonicClock.Instance;
@@ -111,6 +112,10 @@ namespace LightFlowSync.Core
             _background = background ?? (work => ThreadPool.QueueUserWorkItem(_ => work()));
             Control = new StreamControl(config.Output.Enabled, config.Tv.ColourMode, config.Tv.ResponseMode, config.Tv.Brightness);
             Control.SetWhenStill(config.Tv.WhenStill);
+            Control.SetDarkScenes(config.Tv.DarkScenes);
+            Control.SetFlashLimit(config.Tv.FlashLimit == Advanced.FlashLimit.On);
+            ApplyLightLimits();
+            UpdateSchedule(true);
         }
 
         /// <summary>
@@ -388,10 +393,14 @@ namespace LightFlowSync.Core
                     // An effect is playing because the picture went still: wait for it
                     // to move, or give the lights back if sync no longer wants them.
                     if (_kept != null && !Rest(token)) continue;
-                    SetState(Control.Enabled ? "waiting" : "off");
+                    SetState(Control.Enabled ? (UpdateSchedule(true) ? "waiting" : "scheduled") : "off");
+                    // Outside the active hours the lights are left alone: no session starts.
                     while (!token.IsCancellationRequested
-                        && (!Control.Enabled || !Receiving || _tvStandby))
+                        && (!UpdateSchedule(false) || !Control.Enabled || !Receiving || _tvStandby))
+                    {
+                        if (Control.Enabled && State != (_open ? "waiting" : "scheduled")) SetState(_open ? "waiting" : "scheduled");
                         _clock.WaitUntil(_clock.Now + 0.25, token, _frames.Changed);
+                    }
                     token.ThrowIfCancellationRequested();
                     using (var session = CancellationTokenSource.CreateLinkedTokenSource(token))
                     {
@@ -535,7 +544,9 @@ namespace LightFlowSync.Core
                                     _streamingArea = areaId;
                                     SetState("streaming");
                                     RefreshHealth();
-                                }, colours => _lightColours = new LightSnapshot(areaId, colours), watch.Check);
+                                }, colours => _lightColours = new LightSnapshot(areaId, colours), now =>
+                                    // The active hours closing ends the session and gives the lights back.
+                                    !UpdateSchedule(false) ? SessionEnd.Schedule : watch.Check(now));
                         }
                         finally
                         {

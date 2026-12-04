@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using Newtonsoft.Json.Linq;
+using LightFlowSync.Core;
+using LightFlowSync.Panel;
+using Xunit;
+
+namespace LightFlowSync.Core.Tests
+{
+    public partial class HueExtrasTests
+    {
+        /// <summary>A wall clock that starts at a given time of day and follows the virtual clock.</summary>
+        sealed class FakeWall : IWallClock
+        {
+            private readonly VirtualClock _clock; private readonly DateTime _start;
+            public FakeWall(VirtualClock clock, int hour, int minute) { _clock = clock; _start = new DateTime(2026, 12, 4, hour, minute, 0); }
+            public DateTime LocalNow { get { return _start.AddSeconds(_clock.Now); } }
+        }
+
+        [Fact]
+        public void OutsideTheActiveHoursSyncWaitsWithoutTouchingTheLightsThenStartsOnTime()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            byte[] picture = Picture(90);
+            // 17:59:50, with sync from 18:00.
+            var sync = Make(clock, frames, bridge, c => c.Tv.ActiveFrom = "18:00",
+                (transport, s) => Publish(frames, picture, clock.Now), new FakeWall(clock, 17, 59) );
+            clock.Advance(50);
+            Publish(frames, picture, clock.Now);
+            string before = null, after = null, starts = null;
+            clock.At(55, () => { before = sync.State; starts = sync.SyncStarts; Publish(frames, picture, clock.Now); });
+            clock.At(61, () => Publish(frames, picture, clock.Now));
+            clock.At(65, () => after = sync.State);
+            clock.At(66, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("scheduled", before);
+            Assert.Equal("18:00", starts);
+            Assert.Equal("streaming", after);
+            // Nothing was read or written before the window opened.
+            Assert.Equal("snapshot", bridge.Trace.First());
+        }
+
+        [Fact]
+        public void WhenTheActiveHoursEndTheSessionEndsAndTheLightsAreRestored()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            byte[] picture = Picture(90);
+            // 04:59 with sync from 18:00 (until 05:00), and the TV-off choice that must not apply.
+            var sync = Make(clock, frames, bridge, c => { c.Tv.ActiveFrom = "18:00"; c.Tv.WhenTvOff = "off"; },
+                (transport, s) => Publish(frames, picture, clock.Now), new FakeWall(clock, 4, 59));
+            Publish(frames, picture, 0);
+            string during = null, afterwards = null;
+            clock.At(50, () => during = sync.State);
+            clock.At(70, () => { afterwards = sync.State; Publish(frames, picture, clock.Now); });
+            clock.At(75, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("streaming", during);
+            Assert.Equal("scheduled", afterwards);
+            Assert.Single(bridge.Restored);
+            // Restored to how they were, not switched off: the TV is still on.
+            NativeOracle.EqualJson(NativeOracle.Data["states"], bridge.Restored[0]);
+            Assert.Single(bridge.Trace, "start");
+        }
+
+        [Fact]
+        public void NightComfortFollowsTheWallClockWhileStreaming()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            byte[] picture = Picture(200);
+            var sync = Make(clock, frames, bridge, c => c.Tv.NightFrom = "23:00",
+                (transport, s) => Publish(frames, picture, clock.Now), new FakeWall(clock, 22, 59));
+            Publish(frames, picture, 0);
+            bool before = true, after = false;
+            clock.At(30, () => before = sync.NightActive);
+            clock.At(70, () => after = sync.NightActive);
+            clock.At(71, stop.Cancel);
+            sync.Run(stop.Token);
+            Assert.False(before);
+            Assert.True(after);
+        }
+
+        [Fact]
+        public void SunsetComesFromTheBridgeAndCannotBeChosenWithoutIt()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge, wall: new FakeWall(clock, 12, 0));
+            Assert.False(sync.SunsetRead);
+            sync.ChoreStep(CancellationToken.None);
+            Assert.True(sync.SunsetRead);
+            Assert.False(sync.SunsetKnown);
+            Assert.Throws<ConfigurationException>(() => sync.SetActiveFrom("sunset"));
+
+            bridge.SunsetTime = new TimeSpan(16, 42, 10);
+            clock.Advance(61);   // a failed or empty read is tried again after a minute
+            sync.ChoreStep(CancellationToken.None);
+            Assert.True(sync.SunsetKnown);
+            sync.SetActiveFrom("sunset");
+            Assert.Equal("16:42", sync.SyncStarts);
+            Assert.False(sync.UpdateSchedule(true));
+        }
+
+        [Fact]
+        public void TheSelfTestClockOffsetMovesTheSchedule()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var sync = Make(clock, frames, new FakeHue(), c => c.Tv.ActiveFrom = "20:00", wall: new FakeWall(clock, 12, 0));
+            Assert.False(sync.UpdateSchedule(true));
+            sync.SetClockOffset(9 * 60);
+            Assert.True(sync.UpdateSchedule(true));
+            Assert.Equal("21:00", sync.WallTime);
+            Assert.Throws<ConfigurationException>(() => sync.SetClockOffset(double.NaN));
+        }
+
+        static JObject AreaWithIds()
+        {
+            var area = (JObject)NativeOracle.Data["parsed"][0]["area"].DeepClone();
+            var ids = new Dictionary<string, string>();
+            foreach (JToken member in area["channels"].SelectMany(c => c["members"]))
+            {
+                string rid = (string)member["service"]["rid"];
+                if (!ids.ContainsKey(rid)) ids[rid] = Guid.NewGuid().ToString("D");
+                member["service"]["rid"] = ids[rid];
+            }
+            return area;
+        }
+
+        [Fact]
+        public void ALightLimitIsSavedByTheLightsIdAndReportedByItsIndex()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            JObject area = AreaWithIds();
+            var bridge = new FakeHue { AreaReply = () => (JObject)area.DeepClone(), AreasReply = () => new JArray(area.DeepClone()) };
+            var saved = new List<SyncConfiguration>();
+            var cfg = NativeOracle.Config();
+            var sync = new NativeSyncService(cfg, frames, c => saved.Add(SyncConfiguration.Parse(c.Serialize())), clock: clock,
+                makeBridge: (_, trust) => bridge, background: work => work());
+            Assert.Throws<ConfigurationException>(() => sync.SetLightLimit("1:60:10"));   // the area list is not read yet
+            sync.RefreshAreas(CancellationToken.None);
+            Assert.Equal("[]", sync.LightLimitsJson);
+            sync.SetLightLimit("1:60:10");
+            Assert.Equal("[{\"index\":1,\"max\":60,\"min\":10}]", sync.LightLimitsJson);
+            string service = EntertainmentArea.ServicesOf(area, BridgeClient.ParseChannels(area).OrderBy(c => c.ChannelId).ToArray())[1];
+            Assert.Equal(60, saved.Last().Tv.LimitOf(service).Max);
+            // Every channel of that light, and no other, gets the limit.
+            Channel[] channels = BridgeClient.ParseChannels(area);
+            LightLimit[] limits = sync.Control.LimitsFor(channels, false);
+            for (int i = 0; i < channels.Length; i++)
+                Assert.Equal(channels[i].Light == service ? 60 : 100, limits[i].Max);
+            sync.SetLightLimit("1:100:0");
+            Assert.Equal("[]", sync.LightLimitsJson);
+            Assert.Empty(saved.Last().Tv.LightLimits);
+            Assert.Throws<ConfigurationException>(() => sync.SetLightLimit("1:50:0"));
+            Assert.Throws<ConfigurationException>(() => sync.SetLightLimit("9:60:0"));
+            Assert.Throws<ConfigurationException>(() => sync.SetLightLimit("1:20:40"));
+        }
+
+        [Fact]
+        public void TheAdvancedChoicesAreSavedAndReported()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var saved = new List<SyncConfiguration>();
+            var sync = new NativeSyncService(NativeOracle.Config(), frames, c => saved.Add(SyncConfiguration.Parse(c.Serialize())), clock: clock,
+                makeBridge: (_, trust) => new FakeHue(), background: work => work(), wall: new FakeWall(clock, 12, 0));
+            sync.SetPictureShape("cinema");
+            sync.SetActiveFrom("19:00");
+            sync.SetNightFrom("22:00");
+            sync.SetDarkScenes("glow");
+            sync.SetFlashLimit("on");
+            TvSettings tv = saved.Last().Tv;
+            Assert.Equal(new[] { "cinema", "19:00", "22:00", "glow", "on" }, new[] { tv.PictureShape, tv.ActiveFrom, tv.NightFrom, tv.DarkScenes, tv.FlashLimit });
+            Assert.Equal("glow", sync.Control.DarkScenes);
+            Assert.True(sync.Control.FlashLimit);
+            Assert.Throws<ConfigurationException>(() => sync.SetPictureShape("imax"));
+            Assert.Throws<ConfigurationException>(() => sync.SetActiveFrom("21:00"));
+            Assert.Throws<ConfigurationException>(() => sync.SetNightFrom("01:00"));
+            Assert.Throws<ConfigurationException>(() => sync.SetDarkScenes("night"));
+            Assert.Throws<ConfigurationException>(() => sync.SetFlashLimit("yes"));
+
+            var pairs = new Dictionary<string, string>();
+            PanelProtocol.WriteStatus((k, v) => pairs.Add(k, v), true, false, "scheduled", "Room", "", "", "",
+                pictureShape: sync.PictureShape, activeFrom: sync.ActiveFrom, nightFrom: sync.NightFrom, darkScenes: sync.DarkScenes,
+                flashLimit: sync.FlashLimit, lightLimits: "[]", sunsetKnown: false, shapeDetected: "cinema", syncStarts: sync.SyncStarts,
+                nightActive: true);
+            Assert.Equal("cinema", pairs["picture_shape"]);
+            Assert.Equal("19:00", pairs["active_from"]);
+            Assert.Equal("22:00", pairs["night_from"]);
+            Assert.Equal("glow", pairs["dark_scenes"]);
+            Assert.Equal("on", pairs["flash_limit"]);
+            Assert.Equal("[]", pairs["light_limits"]);
+            Assert.Equal("false", pairs["sunset_known"]);
+            Assert.Equal("cinema", pairs["shape_detected"]);
+            Assert.Equal("19:00", pairs["sync_starts"]);
+            Assert.Equal("true", pairs["night_active"]);
+            Assert.Equal("scheduled", pairs["state"]);
+
+            var plain = new Dictionary<string, string>();
+            PanelProtocol.WriteStatus((k, v) => plain.Add(k, v), true, false, "waiting", "Room", "", "", "");
+            Assert.DoesNotContain("sunset_known", plain.Keys);
+            Assert.DoesNotContain("night_active", plain.Keys);
+        }
+    }
+}

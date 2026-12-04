@@ -20,6 +20,12 @@ namespace LightFlowSync.Core
         /// </summary>
         [JsonProperty("fixtures", NullValueHandling = NullValueHandling.Ignore)] public int[][] Fixtures { get; }
 
+        /// <summary>
+        /// The entertainment service of each fixture, in the same order. Kept on
+        /// the TV only, so the menu can name a light by its index.
+        /// </summary>
+        [JsonIgnore] internal IReadOnlyList<string> Services { get; set; }
+
         /// <summary>At most this many segments across all of an area's lights, to keep the status small.</summary>
         public const int MaxSegments = 64;
 
@@ -96,8 +102,10 @@ namespace LightFlowSync.Core
                 if (name.Length > 64) name = name.Substring(0, 64);
                 ids.Add(id);
                 var ordered = channels.OrderBy(c => c.ChannelId).ToArray();
-                result.Add(new EntertainmentArea(id, name, (area["light_services"] as JArray)?.Count,
-                    ordered.Select(c => new[] { c.X, c.Y, c.Z }).ToArray(), FixturesOf(area, ordered)));
+                var entry = new EntertainmentArea(id, name, (area["light_services"] as JArray)?.Count,
+                    ordered.Select(c => new[] { c.X, c.Y, c.Z }).ToArray(), FixturesOf(area, ordered));
+                if (entry.Fixtures != null) entry.Services = ServicesOf(area, ordered);
+                result.Add(entry);
             }
             result.Sort((a, b) =>
             {

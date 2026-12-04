@@ -109,6 +109,20 @@ namespace HueSyncProbe
                             if (request.ExtraData.TryGet("tv_off_scene", out string scene)) sync?.SetTvOffScene(scene);
                             if (request.ExtraData.TryGet("when_tv_off", out string tvOff)) sync?.SetWhenTvOff(tvOff);
                             if (request.ExtraData.TryGet("when_still", out string still)) sync?.SetWhenStill(still);
+                            if (request.ExtraData.TryGet("picture_shape", out string shape)) sync?.SetPictureShape(shape);
+                            if (request.ExtraData.TryGet("active_from", out string activeFrom)) sync?.SetActiveFrom(activeFrom);
+                            if (request.ExtraData.TryGet("night_from", out string nightFrom)) sync?.SetNightFrom(nightFrom);
+                            if (request.ExtraData.TryGet("dark_scenes", out string dark)) sync?.SetDarkScenes(dark);
+                            if (request.ExtraData.TryGet("flash_limit", out string flash)) sync?.SetFlashLimit(flash);
+                            if (request.ExtraData.TryGet("light_limit", out string limit)) sync?.SetLightLimit(limit);
+                            // Like the brightness preview: sent only while the light's picker is open.
+                            request.ExtraData.TryGet("light_limit_preview", out string limitPreview);
+                            sync?.PreviewLightLimit(limitPreview);
+#if SELF_TEST
+                            if (request.ExtraData.TryGet("clock_offset_minutes", out string offset)
+                                && double.TryParse(offset, NumberStyles.Float, CultureInfo.InvariantCulture, out double minutes))
+                                sync?.SetClockOffset(minutes);
+#endif
                             if (request.ExtraData.TryGet("health_refresh", out string health) && health == "true") sync?.RefreshHealth();
                             if (request.ExtraData.TryGet("scenes_refresh", out string scenes) && scenes == "true") sync?.RefreshScenes();
                             // Sent only while the menu's brightness picker is open. A request
@@ -158,7 +172,12 @@ namespace HueSyncProbe
                 , lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
                 brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff,
                 tvOffScene: sync?.TvOffScene, tvOffSceneName: sync?.TvOffSceneName, whenStill: sync?.WhenStill,
-                health: sync?.HealthJson, scenes: sync?.ScenesJson);
+                health: sync?.HealthJson, scenes: sync?.ScenesJson,
+                pictureShape: sync?.PictureShape, activeFrom: sync?.ActiveFrom, nightFrom: sync?.NightFrom,
+                darkScenes: sync?.DarkScenes, flashLimit: sync?.FlashLimit, lightLimits: sync?.LightLimitsJson,
+                sunsetKnown: sync != null && sync.SunsetRead ? sync.SunsetKnown : (bool?)null,
+                shapeDetected: sync != null && sync.PictureShape == Advanced.PictureShapes.Auto ? Sampler.ShapeDetected : null,
+                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);

@@ -16,14 +16,16 @@ cd "$root/tv/app"
 if [ -n "${REPORT_URL:-}" ]; then
   VITE_REPORT_URL="$REPORT_URL" VITE_PROBE="${PROBE:-}" npm run build
   network=--allow-network
+  selftest=-p:SelfTest=true
   out="$root/dist/LightFlowSync-$version-dev.wgt"
 else
   npm run build
   network=
+  selftest=
   out="$root/dist/LightFlowSync-$version.wgt"
 fi
 
-dotnet build "$root/tv/service/Service.csproj" -c Release --nologo -v quiet
+dotnet build "$root/tv/service/Service.csproj" -c Release --nologo -v quiet $selftest
 
 python3 "$root/tv/packaging/pack.py" \
   --service-tpk "$root/tv/service/bin/Release/tizen50/LtFlowSync-$version.tpk" \

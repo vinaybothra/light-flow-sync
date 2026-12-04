@@ -23,6 +23,12 @@
     <DefineConstants>$(DefineConstants);CAPTURE_MEASUREMENT</DefineConstants>
   </PropertyGroup>
 
+  <!-- Self-test variant for the development build (REPORT_URL set): accepts a
+       wall-clock offset so the schedule's edges can be tried. Never for release. -->
+  <PropertyGroup Condition="'$(SelfTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);SELF_TEST</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\core\Core.csproj" />
     <!-- The diagnostic probe is excluded from the production build. -->

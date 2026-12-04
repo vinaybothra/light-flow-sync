@@ -43,8 +43,61 @@ namespace HueSyncProbe
         /// How long to follow the sampler before asking for a full frame again.
         const int RetryFullFrameMs = 2000;
         const int SamplePoints = 16;
-        /// Top and bottom points sit inside the bars of a 2.39:1 picture (12.8% each).
+        /// Full: top and bottom points sit inside the picture of a 2.39:1 film (bars 12.8% each).
         const double TopBottomInset = 0.15, SideInset = 0.04;
+        /// Cinema: clear of bars up to 2.76:1 (17.8% each). 4:3: clear of side bars (12.5% each).
+        const double CinemaInset = 0.19, FourThreeInset = 0.165;
+        /// Auto: one probe round (an outer and an inner point) this often, alternating sides and top/bottom.
+        const int ProbeEveryMs = 1000;
+
+        /// The picture shape chosen in the menu; set by Run.
+        static Func<string> _pictureShape = () => Advanced.PictureShapes.Full;
+        static readonly BarDetector _bars = new BarDetector();
+        static long _nextProbe;
+        static int _probeTurn;
+        static string _fullFrameShape = Advanced.PictureShapes.Full;
+        static double _layoutTop = TopBottomInset, _layoutSide = SideInset;
+
+        /// <summary>What Auto sees now: full, cinema, four_three or boxed.</summary>
+        internal static string ShapeDetected { get { return _samplerOnly || _protectedActive ? _bars.Detected : _fullFrameShape; } }
+
+        /// The insets for the chosen shape and, for Auto, what the probes found.
+        static void Insets(out double top, out double side)
+        {
+            string shape = _pictureShape();
+            bool auto = shape == Advanced.PictureShapes.Auto;
+            top = shape == Advanced.PictureShapes.Cinema || auto && _bars.TopBottomBars ? CinemaInset : TopBottomInset;
+            side = shape == Advanced.PictureShapes.FourThree || auto && _bars.SideBars ? FourThreeInset : SideInset;
+        }
+
+        /// <summary>
+        /// One probe round for Auto: an outer point where the ring reads today and
+        /// an inner one just past the bar depth, on the left or right side, or the
+        /// top or bottom edge, in turn. Returns false when the sampler failed.
+        /// </summary>
+        static bool Probe(ColourSampler sampler, Action<string, string> log, CancellationToken token)
+        {
+            int turn = _probeTurn++ & 3;
+            bool sides = (turn & 1) == 0, far = (turn & 2) != 0;
+            double ou, ov, iu, iv;
+            if (sides) { ov = iv = 0.5; ou = far ? 1 - SideInset : SideInset; iu = far ? 1 - FourThreeInset : FourThreeInset; }
+            else { ou = iu = 0.5; ov = far ? 1 - TopBottomInset : TopBottomInset; iv = far ? 1 - CinemaInset : CinemaInset; }
+            if (sampler.Set(0, PointX(sampler, ou), PointY(sampler, ov)) != 0 || sampler.Set(1, PointX(sampler, iu), PointY(sampler, iv)) != 0)
+                return false;
+            if (token.WaitHandle.WaitOne(sampler.SettleMs)) return true;
+            if (sampler.Get(0, out int r0, out int g0, out int b0) != 0 || sampler.Get(1, out int r1, out int g1, out int b1) != 0) return false;
+            double outer = BarDetector.Luma(Colour.SrgbToLinear((byte)r0), Colour.SrgbToLinear((byte)g0), Colour.SrgbToLinear((byte)b0));
+            double inner = BarDetector.Luma(Colour.SrgbToLinear((byte)r1), Colour.SrgbToLinear((byte)g1), Colour.SrgbToLinear((byte)b1));
+            if (_bars.Feed(sides, outer, inner, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency))
+                log("Sampler", "picture shape: " + _bars.Detected + (sides ? " (side bars " : " (top and bottom bars ")
+                    + ((sides ? _bars.SideBars : _bars.TopBottomBars) ? "found)" : "gone)"));
+            return true;
+        }
+
+        static int PointX(ColourSampler sampler, double u)
+        { return Clamp((int)(u * sampler.FullWidth) - sampler.BlockWidth / 2, 0, Math.Max(0, sampler.FullWidth - sampler.BlockWidth)); }
+        static int PointY(ColourSampler sampler, double v)
+        { return Clamp((int)(v * sampler.FullHeight) - sampler.BlockHeight / 2, 0, Math.Max(0, sampler.FullHeight - sampler.BlockHeight)); }
         const int RoundFailuresBeforeRest = 24, RestSeconds = 30;
 
         static ColourSampler _colourSampler;
@@ -104,8 +157,16 @@ namespace HueSyncProbe
                 int rounds = (_layoutPoints + slots - 1) / slots;
                 while (_running && !token.IsCancellationRequested && shouldCapture())
                 {
-                    // The room was read or changed: go round again with the new ring.
+                    // The room was read or changed, or the picture shape: go round again with the new ring.
                     if (_needsBottom(hc, vc) != _layoutBottom) break;
+                    Insets(out double wantTop, out double wantSide);
+                    if (wantTop != _layoutTop || wantSide != _layoutSide) break;
+                    if (_pictureShape() == Advanced.PictureShapes.Auto && SlotsForProbe(sampler) && Stopwatch.GetTimestamp() >= _nextProbe)
+                    {
+                        _nextProbe = Stopwatch.GetTimestamp() + ProbeEveryMs * Stopwatch.Frequency / 1000;
+                        if (!Probe(sampler, log, token)) _failedRounds++;
+                        if (token.IsCancellationRequested) return true;
+                    }
                     long started = Stopwatch.GetTimestamp();
                     // Read every point before the first frame; afterwards refresh half the ring per frame.
                     int pass = AllPointsValid() ? Math.Max(1, rounds / 2) : rounds;
@@ -230,13 +291,16 @@ namespace HueSyncProbe
                 if (_colourSampler == null) return "Color sampler not in use: " + _colourSamplerStatus;
                 string text = "Color sampler (" + (_samplerOnly ? "no full-frame capture" : "copy-protected picture") + "): "
                     + _colourSamplerStatus;
-                if (_pointX != null) text += "; " + _layoutPoints + " points" + (_layoutBottom ? "" : ", bottom edge not read");
+                if (_pointX != null) text += "; " + _layoutPoints + " points" + (_layoutBottom ? "" : ", bottom edge not read")
+                    + (_pictureShape() == Advanced.PictureShapes.Full ? "" : "; shape " + _pictureShape() + (_pictureShape() == Advanced.PictureShapes.Auto ? " (" + _bars.Detected + ")" : ""));
                 ColourSampler sampler = _colourSampler;
                 if (sampler != null && sampler.LowInputLag != 0)
                     text += "; Game Mode (low input lag " + sampler.LowInputLag + "), waiting " + sampler.SettleMs + " ms per read";
                 return text;
             }
         }
+
+        static bool SlotsForProbe(ColourSampler sampler) { return sampler.Slots >= 2; }
 
         static bool AllPointsValid()
         {
@@ -252,7 +316,8 @@ namespace HueSyncProbe
         static void Layout(ColourSampler sampler, int hc, int vc, bool bottom = true)
         {
             int zones = (hc + vc) * 2;
-            if (_pointX != null && _layoutZones == zones && _layoutBottom == bottom) return;
+            Insets(out double topInset, out double sideInset);
+            if (_pointX != null && _layoutZones == zones && _layoutBottom == bottom && _layoutTop == topInset && _layoutSide == sideInset) return;
             int bottomFrom = hc + vc, bottomTo = 2 * hc + vc;
             int ring = Math.Min(SamplePoints, zones);
             var kept = new List<int>();
@@ -264,12 +329,15 @@ namespace HueSyncProbe
             int points = kept.Count;
             var u = new double[zones];
             var v = new double[zones];
-            double span = 1 - 2 * TopBottomInset;
+            // With side bars, top and bottom points spread across the picture between
+            // them; otherwise across the whole width, as they always have.
+            double uFrom = sideInset == SideInset ? 0 : sideInset;
+            double span = 1 - 2 * topInset, width = 1 - 2 * uFrom;
             int zone = 0;
-            for (int i = 0; i < hc; i++, zone++) { u[zone] = (i + 0.5) / hc; v[zone] = TopBottomInset; }
-            for (int i = 0; i < vc; i++, zone++) { u[zone] = 1 - SideInset; v[zone] = TopBottomInset + (i + 0.5) / vc * span; }
-            for (int i = 0; i < hc; i++, zone++) { u[zone] = 1 - (i + 0.5) / hc; v[zone] = 1 - TopBottomInset; }
-            for (int i = 0; i < vc; i++, zone++) { u[zone] = SideInset; v[zone] = 1 - TopBottomInset - (i + 0.5) / vc * span; }
+            for (int i = 0; i < hc; i++, zone++) { u[zone] = uFrom + (i + 0.5) / hc * width; v[zone] = topInset; }
+            for (int i = 0; i < vc; i++, zone++) { u[zone] = 1 - sideInset; v[zone] = topInset + (i + 0.5) / vc * span; }
+            for (int i = 0; i < hc; i++, zone++) { u[zone] = 1 - uFrom - (i + 0.5) / hc * width; v[zone] = 1 - topInset; }
+            for (int i = 0; i < vc; i++, zone++) { u[zone] = sideInset; v[zone] = 1 - topInset - (i + 0.5) / vc * span; }
 
             var pointZone = new int[points];
             var pointX = new int[points];
@@ -318,6 +386,7 @@ namespace HueSyncProbe
             _layoutPoints = points;
             _layoutZones = zones;
             _layoutBottom = bottom;
+            _layoutTop = topInset; _layoutSide = sideInset;
             // The ring changed size: start its rounds again from the first.
             _nextRound = 0;
         }

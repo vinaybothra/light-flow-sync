@@ -27,6 +27,8 @@ namespace LightFlowSync.Core
         JArray Scenes(IReadOnlyList<string> lights, CancellationToken token);
         /// <summary>The health report the menu shows, for these lights in this order.</summary>
         JObject Health(IReadOnlyList<string> lights, CancellationToken token);
+        /// <summary>Today's sunset in the bridge's local time, or null when the bridge has no location.</summary>
+        TimeSpan? SunsetToday(CancellationToken token);
     }
 
     public sealed partial class BridgeClient
@@ -76,6 +78,18 @@ namespace LightFlowSync.Core
             return HealthReport(lights, Clip(HttpMethod.Get, "light", null, token), Clip(HttpMethod.Get, "device", null, token),
                 Clip(HttpMethod.Get, "zigbee_connectivity", null, token), Clip(HttpMethod.Get, "device_software_update", null, token),
                 Clip(HttpMethod.Get, "device_power", null, token));
+        }
+
+        public TimeSpan? SunsetToday(CancellationToken token) { return ParseSunset(Clip(HttpMethod.Get, "geolocation", null, token)); }
+
+        /// <summary>sun_today.sunset_time ("HH:MM:SS") of the first geolocation, when it is configured.</summary>
+        internal static TimeSpan? ParseSunset(JArray geolocation)
+        {
+            JToken first = geolocation?.FirstOrDefault();
+            if (first == null || (bool?)first["is_configured"] != true) return null;
+            string time = (string)first["sun_today"]?["sunset_time"];
+            return TimeSpan.TryParseExact(time ?? "", @"hh\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture, out TimeSpan t)
+                && t < TimeSpan.FromDays(1) ? t : (TimeSpan?)null;
         }
 
         internal static JObject IdentifyBody() { return new JObject { ["identify"] = new JObject { ["action"] = "identify" } }; }

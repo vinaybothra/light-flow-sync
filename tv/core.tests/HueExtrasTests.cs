@@ -10,7 +10,7 @@ using Xunit;
 
 namespace LightFlowSync.Core.Tests
 {
-    public class HueExtrasTests
+    public partial class HueExtrasTests
     {
         static readonly string AreaId = (string)NativeOracle.Data["parsed"][0]["area"]["id"];
         const string SceneId = "4f0c7a61-5b2e-4d8e-9a3c-1e2f3a4b5c6d";
@@ -53,11 +53,13 @@ namespace LightFlowSync.Core.Tests
             { return new JArray(new JObject { ["id"] = SceneId, ["name"] = "Relax", ["room"] = "Living room" }); }
             public JObject Health(IReadOnlyList<string> lights, CancellationToken token)
             { return new JObject { ["lights"] = new JArray(), ["accessories"] = new JArray(), ["bridge"] = new JObject { ["update"] = "none" } }; }
+            public TimeSpan? SunsetTime;
+            public TimeSpan? SunsetToday(CancellationToken token) { return SunsetTime; }
             public void Dispose() { }
         }
 
         static NativeSyncService Make(VirtualClock clock, FrameMailbox frames, FakeHue bridge, Action<SyncConfiguration> edit = null,
-            Action<RecordingDtls, NativeSyncService> afterSend = null)
+            Action<RecordingDtls, NativeSyncService> afterSend = null, IWallClock wall = null)
         {
             var cfg = NativeOracle.Config();
             cfg.Bridge.HttpsPort = 12345;
@@ -69,7 +71,7 @@ namespace LightFlowSync.Core.Tests
                     var transport = new RecordingDtls(clock);
                     if (afterSend != null) transport.AfterSend = () => afterSend(transport, sync);
                     return transport;
-                }, background: work => work());
+                }, background: work => work(), wall: wall);
             return sync;
         }
 

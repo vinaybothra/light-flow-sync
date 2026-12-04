@@ -26,7 +26,10 @@ namespace LightFlowSync.Panel
             string areaId = null, string areas = null, string areasError = null, bool areasLoading = false, string responseMode = null,
             string capture = null, string lightColours = null, string captureProblem = null, string brightness = null,
             string updateVersion = null, string whenTvOff = null, string tvOffScene = null, string tvOffSceneName = null,
-            string whenStill = null, string health = null, string scenes = null)
+            string whenStill = null, string health = null, string scenes = null,
+            string pictureShape = null, string activeFrom = null, string nightFrom = null, string darkScenes = null,
+            string flashLimit = null, string lightLimits = null, bool? sunsetKnown = null, string shapeDetected = null,
+            string syncStarts = null, bool nightActive = false, string latency = null)
         {
             add("version", Version);
             add("enabled", enabled ? "true" : "false");
@@ -45,6 +48,23 @@ namespace LightFlowSync.Panel
             Optional(add, "tv_off_scene", tvOffScene);
             Optional(add, "tv_off_scene_name", tvOffSceneName);
             Optional(add, "when_still", whenStill);
+            // The Advanced settings.
+            Optional(add, "picture_shape", pictureShape);
+            Optional(add, "active_from", activeFrom);
+            Optional(add, "night_from", nightFrom);
+            Optional(add, "dark_scenes", darkScenes);
+            Optional(add, "flash_limit", flashLimit);
+            // JSON [{index,max,min}] for the area's lights that have a limit.
+            Optional(add, "light_limits", lightLimits);
+            // Absent until the bridge's location has been read.
+            if (sunsetKnown != null) add("sunset_known", sunsetKnown.Value ? "true" : "false");
+            // What Auto found: full, cinema, four_three or boxed.
+            Optional(add, "shape_detected", shapeDetected);
+            // "HH:mm" when the active hours open, while state is scheduled or a start time is set.
+            Optional(add, "sync_starts", syncStarts);
+            if (nightActive) add("night_active", "true");
+            // Capture-to-light timings and counters, JSON, once a session has sent.
+            Optional(add, "latency", latency);
             // JSON, present once read: the area's light health, and its scenes.
             Optional(add, "health", health);
             Optional(add, "scenes", scenes);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -56,6 +57,66 @@ namespace LightFlowSync.Core
         {
             if (!StillActions.IsValid(action)) throw new ConfigurationException("Choose an effect from the list.");
             lock (_gate) _whenStill = action;
+        }
+
+        // The Advanced output passes (see OutputShaper). Every change bumps the
+        // version, so a scene the menu holds is drawn again with it.
+        private string _darkScenes = Advanced.DarkScenes.Default;
+        private bool _flashLimit, _night;
+        private Dictionary<string, LightLimit> _limits = new Dictionary<string, LightLimit>(StringComparer.OrdinalIgnoreCase);
+        private string _previewLight;
+        private LightLimit _previewLimit;
+        private int _shapingVersion;
+        public int ShapingVersion { get { lock (_gate) return _shapingVersion; } }
+        public string DarkScenes { get { lock (_gate) return _darkScenes; } }
+        public bool FlashLimit { get { lock (_gate) return _flashLimit; } }
+        /// <summary>Whether Night comfort is active now. Set by the service from its wall clock.</summary>
+        public bool NightActive { get { lock (_gate) return _night; } }
+        public void SetDarkScenes(string value)
+        {
+            if (!Advanced.DarkScenes.IsValid(value)) throw new ConfigurationException("Choose from the list.");
+            lock (_gate) { if (_darkScenes != value) { _darkScenes = value; _shapingVersion++; } }
+        }
+        public void SetFlashLimit(bool on) { lock (_gate) { if (_flashLimit != on) { _flashLimit = on; _shapingVersion++; } } }
+        public void SetNightActive(bool on) { lock (_gate) { if (_night != on) { _night = on; _shapingVersion++; } } }
+        /// <summary>Each light's limit, keyed by its entertainment service id (Channel.Light).</summary>
+        public void SetLightLimits(IDictionary<string, LightLimit> limits)
+        {
+            var copy = new Dictionary<string, LightLimit>(StringComparer.OrdinalIgnoreCase);
+            if (limits != null) foreach (var pair in limits) if (!pair.Value.IsNone) copy[pair.Key] = pair.Value;
+            lock (_gate) { _limits = copy; _shapingVersion++; }
+        }
+        /// <summary>
+        /// Shows one light at a limit the menu's picker has highlighted, without
+        /// saving it; a null light ends the preview. Like the brightness preview,
+        /// only the scene held for the menu uses it.
+        /// </summary>
+        public void PreviewLightLimit(string light, LightLimit limit)
+        {
+            lock (_gate)
+            {
+                if (_previewLight == light && (light == null || _previewLimit.Max == limit.Max && _previewLimit.Min == limit.Min)) return;
+                _previewLight = light; _previewLimit = limit; _shapingVersion++;
+            }
+        }
+        /// <summary>One limit per channel, in channel order, or null when no light has one.</summary>
+        public LightLimit[] LimitsFor(Channel[] channels, bool withPreview)
+        {
+            lock (_gate)
+            {
+                LightLimit[] result = null;
+                for (int i = 0; i < channels.Length; i++)
+                {
+                    string light = channels[i].Light;
+                    LightLimit limit;
+                    if (withPreview && _previewLight != null && string.Equals(light, _previewLight, StringComparison.OrdinalIgnoreCase)) limit = _previewLimit;
+                    else if (string.IsNullOrEmpty(light) || !_limits.TryGetValue(light, out limit)) continue;
+                    if (limit.IsNone) continue;
+                    if (result == null) { result = new LightLimit[channels.Length]; for (int k = 0; k < result.Length; k++) result[k] = LightLimit.None; }
+                    result[i] = limit;
+                }
+                return result;
+            }
         }
 
         private int[] _highlight = new int[0];
@@ -125,8 +186,9 @@ namespace LightFlowSync.Core
     {
         /// <summary>Stopped: cancelled or switched off. Released: no picture for a long time.
         /// Still: the picture stopped moving. Taken: another app now streams to the lights.
-        /// Lost: the bridge ended the stream by itself.</summary>
-        public const string Stopped = "stopped", Released = "released", Still = "still", Taken = "taken", Lost = "lost";
+        /// Lost: the bridge ended the stream by itself.
+        /// Schedule: the active hours ended.</summary>
+        public const string Stopped = "stopped", Released = "released", Still = "still", Taken = "taken", Lost = "lost", Schedule = "schedule";
     }
 
     /// <summary>
@@ -200,6 +262,10 @@ namespace LightFlowSync.Core
             double[][] held = null;
             string heldLevel = null;
             bool wasHolding = false;
+            int heldVersion = -1;
+            var shaper = new OutputShaper();
+            int limitsVersion = -1;
+            LightLimit[] limits = null;
             // The picture the still timer compares against, and when it was first seen.
             EdgeFrame stillFrame = null;
             double stillSince = _clock.Now;
@@ -227,6 +293,7 @@ namespace LightFlowSync.Core
                         {
                             held = HeldScene(map, dominant, response, lastFrame, lastMode, lastResponse);
                             heldLevel = lastLevel;
+                            heldVersion = control.ShapingVersion;
                         }
                         response.Reset(); targets = null;
                         if (lastMessage == null)
@@ -238,11 +305,13 @@ namespace LightFlowSync.Core
                         // differs from the level already shown, the last packet repeats
                         // unchanged.
                         string shown = control.PreviewBrightness ?? control.Brightness;
-                        if (held != null && shown != heldLevel)
+                        int version = control.ShapingVersion;
+                        if (held != null && (shown != heldLevel || version != heldVersion))
                         {
-                            lastMessage = encoder.Encode(BrightnessLevels.Render(held,
-                                lastFade * BrightnessLevels.Scale(shown), BrightnessLevels.Lift(shown)));
-                            heldLevel = shown;
+                            double heldGain = lastFade * BrightnessLevels.Scale(shown), heldLift = BrightnessLevels.Lift(shown);
+                            lastMessage = encoder.Encode(shaper.Apply(BrightnessLevels.Render(held, heldGain, heldLift), now, heldGain, heldLift,
+                                control.DarkScenes, control.FlashLimit, control.NightActive, control.LimitsFor(channels, true), timed: false));
+                            heldLevel = shown; heldVersion = version;
                         }
                         stats.Idle++;
                     }
@@ -303,7 +372,10 @@ namespace LightFlowSync.Core
                             }
                         }
                         // A clocked response follows the unlifted targets; its output takes the lift and gain.
-                        lastMessage = encoder.Encode(clocked ? response.Apply(targets, fresh, now, gain, lift) : targets);
+                        int version = control.ShapingVersion;
+                        if (version != limitsVersion) { limits = control.LimitsFor(channels, false); limitsVersion = version; }
+                        lastMessage = encoder.Encode(shaper.Apply(clocked ? response.Apply(targets, fresh, now, gain, lift) : targets,
+                            now, gain, lift, control.DarkScenes, control.FlashLimit, control.NightActive, limits));
                         lastFrame = frame; lastFade = fade; lastLevel = brightness;
                         release = output.ReleaseAfterIdleSeconds > 0 && age > output.ReleaseAfterIdleSeconds;
                         if (release) stats.EndReason = SessionEnd.Released;
@@ -311,7 +383,7 @@ namespace LightFlowSync.Core
                     }
                     // Time with the menu open does not count as a still picture.
                     if (holding || frame == null) { stillFrame = null; stillSince = now; }
-                    if (!holding) held = null;
+                    if (!holding) { held = null; heldVersion = -1; }
                     wasHolding = holding;
 
                     // Check cancellation again after mapping: off must not send
