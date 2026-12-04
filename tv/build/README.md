@@ -28,7 +28,7 @@ import `PrivateJsonReference.targets` because Core's public bridge API exposes J
 types. There is no post-build rewriting of Core, no runtime binding redirect and no
 downgrade of the production JSON implementation.
 
-The test host has its own old Newtonsoft dependency. Its compile assets are excluded so
+The test host has its own Newtonsoft.Json dependency. Its compile assets are excluded so
 the tests exercise the private netstandard2.0 DLL, exactly as the TV does, instead of
 NuGet selecting the net6.0 JSON asset for tests on a computer.
 

@@ -43,3 +43,6 @@ build/
 *.wgt
 *.log
 *.sha256
+
+# Local agent worktrees
+.claude/

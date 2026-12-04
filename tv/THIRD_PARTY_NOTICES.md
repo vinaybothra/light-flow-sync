@@ -9,7 +9,7 @@ under. Each linked license governs its own component.
 | --- | --- | --- |
 | [tizen-os-ambilight](https://github.com/exzos28/tizen-os-ambilight) by exzos | Adapted capture research/code and its derivatives | [MIT](licenses/tizen-os-ambilight.txt) |
 | [Json.NET](https://github.com/JamesNK/Newtonsoft.Json/tree/13.0.4) | 13.0.4, `netstandard2.0`, shipped as `LightFlowSync.Json.dll` | [MIT notice](licenses/Json.NET.txt) |
-| [Bouncy Castle C#](https://github.com/bcgit/bc-csharp) | Portable.BouncyCastle 1.9.0, shipped as `BouncyCastle.Crypto.dll`, or BouncyCastle.Cryptography, shipped as `BouncyCastle.Cryptography.dll` | [Bouncy Castle license](licenses/BouncyCastle.txt) (MIT), with the text of each release |
+| [Bouncy Castle C#](https://github.com/bcgit/bc-csharp) | BouncyCastle.Cryptography 2.7.0, `netstandard2.0`, shipped as `BouncyCastle.Cryptography.dll` | [Bouncy Castle license](licenses/BouncyCastle.txt) (MIT) |
 | [React](https://github.com/facebook/react) | react and react-dom 19.3.1, scheduler 0.28.0, bundled into the launcher's script | [MIT](app/licenses/React-MIT.txt); see the [launcher notices](app/THIRD_PARTY_NOTICES.md) |
 
 The files in [licenses/](licenses) and [app/licenses/](app/licenses) ship inside the TV
@@ -38,10 +38,9 @@ are not distributed in this repository or in the TV package.
 | [TizenFX / Tizen.NET reference packages](https://github.com/Samsung/TizenFX) | API 5 references selected by `tizen50` | Apache-2.0 |
 | [.NET SDK](https://github.com/dotnet/sdk) | 6.0.428, compiler and desktop test host | MIT; SDK components include their own notices |
 | [Mono.Cecil](https://github.com/jbevain/cecil/tree/0.11.6) | 0.11.6, private JSON assembly generation | MIT |
-| [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/17.3.2) | 17.3.2, test tooling | Microsoft .NET Library license (`LICENSE_NET.txt` in that package); component notices also apply |
-| [xUnit.net](https://www.nuget.org/packages/xunit/2.4.2) | 2.4.2, test framework | Apache-2.0 |
-| [xunit.runner.visualstudio](https://www.nuget.org/packages/xunit.runner.visualstudio/2.4.5) | 2.4.5, test adapter | MIT |
-| [Json.NET 9](https://www.nuget.org/packages/Newtonsoft.Json/9.0.1) | 9.0.1, isolated legacy-loader test fixture only | MIT; never packaged for the TV |
+| [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/17.13.0) | 17.13.0, test tooling | Microsoft .NET Library license (`LICENSE_NET.txt` in that package); component notices also apply |
+| [xUnit.net](https://www.nuget.org/packages/xunit/2.9.3) | 2.9.3, test framework | Apache-2.0 |
+| [xunit.runner.visualstudio](https://www.nuget.org/packages/xunit.runner.visualstudio/3.0.2) | 3.0.2, test adapter | Apache-2.0 |
 | [Python](https://docs.python.org/3/license.html) | Reference client and test harness | Python Software Foundation license and included component notices |
 | [cryptography](https://github.com/pyca/cryptography/tree/51.0.1) | 51.0.1, reference/test cryptography | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
 | [OpenSSL](https://www.openssl.org/source/license.html) | OpenSSL 3, independent DTLS test peer | Apache-2.0 |

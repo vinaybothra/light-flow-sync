@@ -39,7 +39,6 @@ SERVICE_DLL = "bin/LightFlowSync.Service.dll"
 OWN_ASSEMBLIES = {"LightFlowSync.Service.dll", "LightFlowSync.Core.dll"}
 ASSEMBLY_LICENSES = {
     "LightFlowSync.Json.dll": "Json.NET.txt",
-    "BouncyCastle.Crypto.dll": "BouncyCastle.txt",          # Portable.BouncyCastle
     "BouncyCastle.Cryptography.dll": "BouncyCastle.txt",    # BouncyCastle.Cryptography
 }
 # Bundled assemblies renamed at build time, by their name in the NuGet package.
