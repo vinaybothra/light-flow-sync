@@ -64,9 +64,9 @@ jobs:
           awk -v v="$VERSION" '
             /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
             found && !/^\[[^]]*\]: / { print }
-          ' CHANGELOG.md > notes.md
-          if [ ! -s notes.md ]; then
-            echo "See [CHANGELOG.md](CHANGELOG.md)." > notes.md
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "See [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)." > "$RUNNER_TEMP/notes.md"
           fi
       - name: Draft the release
         env:
@@ -79,5 +79,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "dist/$FILE" "dist/$FILE.sha256" \
               --draft --verify-tag --prerelease \
-              --title "Light Flow Sync $VERSION" --notes-file notes.md
+              --title "Light Flow Sync $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
