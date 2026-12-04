@@ -113,5 +113,63 @@ namespace LightFlowSync.Core.Tests
             Assert.Equal(setsAtResume + 16, run.SetsAtSampledFrame.Last());
         }
 
+        [Fact]
+        public void PersistentCaptureFailuresBackOffToAboutASecond()
+        {
+            Fresh(new ProtectedFallbackTests.FakeTv(), samplerPresent: false);
+            var capture = new FakeCapture { Result = call => -1 };
+            RunLoop(capture, tv: null, capturing: r => true, done: r => false, milliseconds: 3500);
+
+            // At the frame pace this would be about a hundred calls.
+            Assert.InRange(capture.Count, 5, 15);
+            Assert.InRange(capture.Gap(capture.Count - 1), 900, 1300);
+        }
+
+        [Fact]
+        public void ACopyProtectedPictureWithoutASamplerAlsoBacksOff()
+        {
+            Fresh(new ProtectedFallbackTests.FakeTv(), samplerPresent: false);
+            var capture = new FakeCapture { Result = call => CopyProtected };
+            RunLoop(capture, null, capturing: r => true, done: r => false, milliseconds: 3500);
+            Assert.InRange(capture.Count, 5, 15);
+        }
+
+        [Fact]
+        public void WithNeitherLibraryCaptureIsGivenUpForTheProcessAndLoggedOnce()
+        {
+            // This host has neither the capture library nor (here) a sampler.
+            Fresh(new ProtectedFallbackTests.FakeTv(), samplerPresent: false);
+            var log = new List<string>();
+            var health = new CaptureHealth();
+            Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish =
+                (h, v, packet, palettes, raw, started, returned, hasBottom) => true;
+            try
+            {
+                for (int run = 0; run < 3; run++)
+                {
+                    var clock = Stopwatch.StartNew();
+                    Sampler.Run(publish, (kind, message) => log.Add(kind + ": " + message), CancellationToken.None,
+                        () => true, () => false, health);
+                    Assert.InRange(clock.ElapsedMilliseconds, 0, 1000);
+                }
+                Assert.True((bool)typeof(Sampler).GetProperty("CaptureMissing", Any).GetValue(null));
+                Assert.Single(log, line => line.Contains("color sampler unavailable"));
+                Assert.Single(log, line => line.Contains("no full-frame capture:"));
+                Assert.Equal(CaptureHealth.Unavailable, health.Status);
+            }
+            finally { ProtectedFallbackTests.Field("_captureMissing", false); }
+        }
+
+        [Fact]
+        public void AnAcceptedFrameRestoresTheFramePace()
+        {
+            Fresh(new ProtectedFallbackTests.FakeTv(), samplerPresent: false);
+            // Twelve failures, then a picture.
+            var capture = new FakeCapture { Result = call => call < 12 ? -1 : 0 };
+            Published run = RunLoop(capture, null, capturing: r => true, done: r => r.Captured >= 10, milliseconds: 20000);
+            Assert.Equal(10, run.Captured);
+            int last = capture.Count - 1;
+            Assert.InRange(capture.Gap(last), 0, 200);
+        }
     }
 }

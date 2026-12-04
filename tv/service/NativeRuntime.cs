@@ -64,6 +64,8 @@ namespace LightFlowSync.Service
                         CaptureHealth.MarkUnavailable();
                         log("Capture failed (" + ex.GetType().Name + ").");
                     }
+                    // Neither source works on this TV: nothing changes until the service restarts.
+                    if (Sampler.CaptureMissing) { _stop.Token.WaitHandle.WaitOne(); break; }
                     if (_stop.Token.WaitHandle.WaitOne(5000)) break;
                 }
             }) { IsBackground = true, Name = "huesync-capture" };

@@ -264,7 +264,7 @@ namespace LightFlowSync.Service
             }
             log("Sampler", "no full-frame capture; color sampler "
                 + (_colourSampler == null ? "unavailable: " : "in use: ") + _colourSamplerStatus);
-            if (_colourSampler == null) { status?.MarkUnavailable(); return; }
+            if (_colourSampler == null) { GiveUp(status); return; }
 
             int hc = Config.HorizontalZones, vc = Config.VerticalZones;
             var packet = new byte[(hc + vc) * 2 * 3];
@@ -281,13 +281,20 @@ namespace LightFlowSync.Service
                 // FollowProtectedPicture hands back control every RetryFullFrameMs;
                 // with no full-frame path there is nothing to retry, so just go again.
                 if (FollowProtectedPicture(publish, log, token, shouldCapture, hc, vc, packet, status)) continue;
-                if (_colourSampler == null) { status?.MarkUnavailable(); return; }
+                if (_colourSampler == null) { GiveUp(status); return; }
                 // Resting after repeated failed rounds, or the sampler was not ready yet.
                 // A stop during the wait is not a capture fault.
                 if (_running && !token.IsCancellationRequested)
                     status?.Attempt(false, false, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
                 token.WaitHandle.WaitOne(1000);
             }
+        }
+
+        /// Neither source works: tell the menu, and stop trying in this process.
+        static void GiveUp(CaptureHealth status)
+        {
+            _captureMissing = true;
+            status?.MarkUnavailable();
         }
 
         /// <summary>

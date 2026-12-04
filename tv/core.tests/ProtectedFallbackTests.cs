@@ -100,6 +100,7 @@ namespace LightFlowSync.Core.Tests
             Field("_layoutBottom", true);
             Field("_samplerOnly", false);
             Field("_lowInputLagLogged", false);
+            Field("_captureMissing", false);
             Fallback.GetMethod("ResetTemporalState", Any).Invoke(null, new object[] { Zones });
         }
 

@@ -34,6 +34,16 @@ namespace LightFlowSync.Service
 
         public static void Stop() => _running = false;
 
+        /// Set once neither the capture library nor the colour sampler can be used;
+        /// final for this process, so later runs neither retry nor log again.
+        static volatile bool _captureMissing;
+        internal static bool CaptureMissing { get { return _captureMissing; } }
+
+        /// Failed calls in a row kept at the frame pace before the wait starts doubling.
+        const int FailuresAtFramePace = 3;
+        /// The longest wait between failing capture calls.
+        const int LongestFailureWaitMs = 1000;
+
         // Written by the capture thread, read when the menu asks for its report.
         static volatile bool _captureBottom = true, _capturePublished;
 
@@ -86,6 +96,7 @@ namespace LightFlowSync.Service
                                CaptureHealth status = null, Func<int, int, bool> needsBottom = null, Func<string> pictureShape = null)
         {
             Start(needsBottom, pictureShape);
+            if (_captureMissing) { status?.MarkUnavailable(); return; }
             NativeFrameCapture capture = NativeFrameCapture.Load(Config.CaptureWidth, Config.CaptureHeight, out string source);
             if (capture == null)
             {
@@ -125,7 +136,7 @@ namespace LightFlowSync.Service
             var health = new CaptureResultGate();
             long beginning = Stopwatch.GetTimestamp(), lastReport = beginning, rejectedAtReport = 0;
             var frameClock = new Stopwatch();
-            int refusals = 0;
+            int refusals = 0, failures = 0;
             try
             {
                 while (_running && !token.IsCancellationRequested)
@@ -157,8 +168,10 @@ namespace LightFlowSync.Service
                              && FollowProtectedPicture(publish, log, token, shouldCapture, hc, vc, packet, status))
                         continue;
 
-                    // Keep the frame pace. Failed and invalid calls wait a whole frame budget.
-                    int remaining = accepted ? Config.FrameBudgetMs - (int)frameClock.ElapsedMilliseconds : Config.FrameBudgetMs;
+                    // Keep the frame pace. Failed and invalid calls wait a whole frame budget,
+                    // then longer and longer while they keep failing.
+                    failures = accepted ? 0 : failures + 1;
+                    int remaining = accepted ? Config.FrameBudgetMs - (int)frameClock.ElapsedMilliseconds : FailureWaitMs(failures);
                     if (remaining > 0 && token.WaitHandle.WaitOne(remaining)) break;
                 }
             }
@@ -166,6 +179,14 @@ namespace LightFlowSync.Service
             {
                 log("Sampler", "stopped " + health.Describe(Stopwatch.GetTimestamp(), beginning));
             }
+        }
+
+        /// <summary>The wait after the given number of failed calls in a row.</summary>
+        internal static int FailureWaitMs(int failures)
+        {
+            if (failures <= FailuresAtFramePace) return Config.FrameBudgetMs;
+            int doublings = Math.Min(failures - FailuresAtFramePace, 10);
+            return Math.Min(LongestFailureWaitMs, Config.FrameBudgetMs << doublings);
         }
 
         /// <summary>
