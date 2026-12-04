@@ -117,7 +117,7 @@ or closes.
 
 Choose **Find my bridge**, pick your bridge from the list, choose **Pair**, and press the
 round button on top of the bridge when the screen asks. Then pick the entertainment area
-around the TV.
+around the TV. Moving to an area makes its lights flash, so you can tell them apart.
 
 <img src="docs/images/setup-link-button.jpg" alt="Setup, Link step: the screen asks you to press the button on the bridge, next to a 3D drawing of the bridge" width="720">
 
@@ -281,8 +281,6 @@ them. Every command and safety check is described in
   a time and needs tens of milliseconds per read. Smoothing fills the gaps.
 - **One app at a time.** Only one client can stream to an entertainment area. When
   another app takes the lights, this one waits and starts again once they are free.
-- **Finding a light during setup.** Before setup is finished, moving through the areas
-  does not flash them yet.
 - **The sampler is not a public interface.** A TV firmware update could remove it.
 - **Sideloading only.** Installing needs Developer Mode and a signing certificate bound
   to that TV.
