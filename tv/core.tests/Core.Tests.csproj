@@ -22,18 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\core\Core.csproj" />
     <Compile Include="..\shared\PanelProtocol.cs" Link="PanelProtocol.cs" />
-    <Compile Include="..\shared\PanelCloseRequest.cs" Link="PanelCloseRequest.cs" />
     <Compile Include="..\shared\PanelColourChoice.cs" Link="PanelColourChoice.cs" />
-    <Compile Include="..\shared\PanelAreaChoice.cs" Link="PanelAreaChoice.cs" />
-    <Compile Include="..\shared\PanelNavigation.cs" Link="PanelNavigation.cs" />
-    <Compile Include="..\shared\PanelSetup.cs" Link="PanelSetup.cs" />
-    <Compile Include="..\shared\PanelSetupNavigation.cs" Link="PanelSetupNavigation.cs" />
-    <Compile Include="..\shared\PanelSetupScene.cs" Link="PanelSetupScene.cs" />
-    <Compile Include="..\shared\PanelScene.cs" Link="PanelScene.cs" />
-    <Compile Include="..\shared\PanelDesign.cs" Link="PanelDesign.cs" />
-    <Compile Include="..\shared\PanelLightColours.cs" Link="PanelLightColours.cs" />
-    <Compile Include="..\ui.preview\PanelSandbox.cs" Link="PanelSandbox.cs" />
-    <Compile Include="..\ui.preview\PanelPreviewJson.cs" Link="PanelPreviewJson.cs" />
     <!-- Capture P/Invoke is not invoked by these tests. Its pure frame analysis
          is compiled here to check the exact sampler shipped to the TV. -->
     <Compile Include="..\service\Sampler.cs" Link="Sampler.cs" />
