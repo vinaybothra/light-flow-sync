@@ -79,5 +79,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "dist/$FILE" "dist/$FILE.sha256" \
               --draft --verify-tag --prerelease \
-              --title "Light Flow Sync $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+              --title "Light Flow Sync" --notes-file "$RUNNER_TEMP/notes.md"
           fi

@@ -47,7 +47,13 @@ computer, and follow its own instructions to open it the first time.
 
 ## 3. Add the Light Flow Sync list
 
-Light Flow Sync has its own signed list for Apps2Samsung. You add it once:
+Light Flow Sync has its own signed list for Apps2Samsung. You add it once.
+
+With Apps2Samsung installed, this button opens **Add source** with the list filled in:
+
+<p><a href="https://apps2samsung.com/source/?url=https%3A%2F%2Fvinaybothra.github.io%2Flight-flow-sync%2Frepository.json.signed"><img alt="Add the Light Flow Sync list to Apps2Samsung" src="https://img.shields.io/badge/1.%20Add%20the%20list-Apps2Samsung-0f9d58?style=for-the-badge"></a></p>
+
+Or add it by hand:
 
 1. In Apps2Samsung, open **Settings**, then **Installing**, then **Your sources**.
 2. Add this address:
@@ -60,7 +66,7 @@ Light Flow Sync has its own signed list for Apps2Samsung. You add it once:
    approve it:
 
    ```text
-   FINGERPRINT_PENDING
+   546b 81b2 9989 4db8 13b3 18af 5872 da49 35fc 9fef 8771 975d 19ea 6072 08a3 9923
    ```
 
 **Light Flow Sync** then appears with its icon, description and picture, under its own
@@ -79,8 +85,12 @@ but marked "Unverified" and without the icon, description or picture.
 
 ## 4. Install
 
+This button opens Light Flow Sync's install sheet in Apps2Samsung:
+
+<p><a href="https://apps2samsung.com/install/?app=LtFlowSync.ui"><img alt="Install Light Flow Sync with Apps2Samsung" src="https://img.shields.io/badge/2.%20Install-Light%20Flow%20Sync-7c3aed?style=for-the-badge"></a></p>
+
 1. Pick your TV in Apps2Samsung.
-2. Pick **Light Flow Sync** and choose **Install**.
+2. Choose **Install**. (Or find **Light Flow Sync** in the list yourself.)
 3. The first time, Apps2Samsung asks you to sign in to Samsung in your browser. It makes a
    signing certificate for your TV from that sign-in. This happens once per computer.
 
