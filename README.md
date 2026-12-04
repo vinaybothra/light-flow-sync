@@ -28,7 +28,8 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 </p>
 
 <p>
-<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Support Light Flow Sync: buy me a coffee" src="https://img.shields.io/badge/%E2%98%95%20Support%20this%20project-any%20amount-0062ff?style=for-the-badge"></a>
+<a href="https://github.com/sponsors/vinaybothra"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white&style=for-the-badge"></a>
+<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Buy me a coffee on Polar" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-Polar-0062ff?style=for-the-badge"></a>
 </p>
 
 <picture>
@@ -47,7 +48,8 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 > **Light Flow Sync is built by one person, in spare time, on one TV.** It is free, with no
 > ads, no account and no tracking, and it can only grow with your support: every new TV it
 > works on has to be bought or borrowed and tested by hand. If it saved you a sync box,
-> **[☕ support the project](https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI)** and help fund [what comes next](#whats-next).
+> **[❤ sponsor it on GitHub](https://github.com/sponsors/vinaybothra)** or **[☕ buy me a coffee](https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI)** and help fund
+> [what comes next](#whats-next).
 
 ## Why Light Flow Sync
 
@@ -417,11 +419,14 @@ make it work on each of them. If it saved you a sync box or a subscription, your
 is what decides how far it goes.
 
 <p>
-<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Support Light Flow Sync on Polar" src="https://img.shields.io/badge/%E2%98%95%20Support%20this%20project-Polar-0062ff?style=for-the-badge"></a>
+<a href="https://github.com/sponsors/vinaybothra"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white&style=for-the-badge"></a>
+<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Buy me a coffee on Polar" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-Polar-0062ff?style=for-the-badge"></a>
 </p>
 
-Polar takes a card payment of any amount you like, once or as often as you like; no
-account needed.
+| Option | Best for |
+| --- | --- |
+| **GitHub Sponsors** | You have a GitHub account. One-off or monthly, and all of it reaches the project |
+| **Polar** | No GitHub account needed. Pay by card, any amount |
 
 ### What's next
 
