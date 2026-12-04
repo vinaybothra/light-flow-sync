@@ -48,6 +48,44 @@ namespace LightFlowSync.Core
         }
         public double HoldUntil { get { lock (_gate) return _holdUntil; } }
         public void SetEnabled(bool enabled) { lock (_gate) _enabled = enabled; }
+
+        private string _whenStill = StillActions.Default;
+        /// <summary>A StillActions name: what happens once the picture has been still for a while.</summary>
+        public string WhenStill { get { lock (_gate) return _whenStill; } }
+        public void SetWhenStill(string action)
+        {
+            if (!StillActions.IsValid(action)) throw new ConfigurationException("Choose an effect from the list.");
+            lock (_gate) _whenStill = action;
+        }
+
+        private int[] _highlight = new int[0];
+        private double _highlightFrom, _highlightUntil;
+        /// <summary>
+        /// Flashes these channels white over whatever the stream shows, until
+        /// the given time, so a light can be found while it streams.
+        /// </summary>
+        public void Highlight(int[] channelIds, double now, double until)
+        {
+            lock (_gate)
+            {
+                bool same = _highlightUntil > now && _highlight.SequenceEqual(channelIds ?? new int[0]);
+                _highlight = (channelIds ?? new int[0]).ToArray();
+                if (!same) _highlightFrom = now;
+                _highlightUntil = until;
+            }
+        }
+        public void ClearHighlight() { lock (_gate) { _highlight = new int[0]; _highlightUntil = 0; } }
+        /// <summary>The channels to flash at this moment, and whether they are lit now (2 flashes a second).</summary>
+        public int[] Highlighted(double now, out bool lit)
+        {
+            lock (_gate)
+            {
+                lit = false;
+                if (_highlightUntil <= now || _highlight.Length == 0) return null;
+                lit = ((long)Math.Floor((now - _highlightFrom) * 4)) % 2 == 0;
+                return _highlight;
+            }
+        }
         public void Hold(double now, double seconds)
         {
             if (!SyncConfiguration.Finite(seconds)) throw new ArgumentException("Invalid hold duration.");
@@ -68,6 +106,10 @@ namespace LightFlowSync.Core
         public double MaxAgeSeconds { get; internal set; }
         public double TotalPublicationAgeSeconds { get; internal set; }
         public double WorstSendMs { get; internal set; }
+        /// <summary>Why the loop ended: see <see cref="SessionEnd"/>.</summary>
+        public string EndReason { get; internal set; } = SessionEnd.Stopped;
+        /// <summary>When it ended because the picture was still: the picture at that moment.</summary>
+        internal EdgeFrame StillFrame { get; set; }
         public string Describe(double now)
         {
             double elapsed = Math.Max(1e-6, (EndedAt > 0 ? EndedAt : now) - StartedAt);
@@ -77,6 +119,14 @@ namespace LightFlowSync.Core
                 Sent / elapsed, Fresh, Repeated, Idle, carried == 0 ? 0 : TotalAgeSeconds / carried * 1000,
                 MaxAgeSeconds * 1000, Late, WorstSendMs, carried == 0 ? 0 : TotalPublicationAgeSeconds / carried * 1000);
         }
+    }
+
+    public static class SessionEnd
+    {
+        /// <summary>Stopped: cancelled or switched off. Released: no picture for a long time.
+        /// Still: the picture stopped moving. Taken: another app now streams to the lights.
+        /// Lost: the bridge ended the stream by itself.</summary>
+        public const string Stopped = "stopped", Released = "released", Still = "still", Taken = "taken", Lost = "lost";
     }
 
     /// <summary>
@@ -89,11 +139,42 @@ namespace LightFlowSync.Core
     public sealed class SenderLoop
     {
         private readonly ISyncClock _clock;
-        public SenderLoop(ISyncClock clock = null) { _clock = clock ?? MonotonicClock.Instance; }
+        private readonly double _stillSeconds;
+        public SenderLoop(ISyncClock clock = null, double stillSeconds = StillActions.StillSeconds)
+        { _clock = clock ?? MonotonicClock.Instance; _stillSeconds = stillSeconds; }
+
+        /// <summary>Whether two pictures differ by more than the still tolerance anywhere.</summary>
+        internal static bool Moved(EdgeFrame a, EdgeFrame b)
+        {
+            if (a == null || b == null) return a != b;
+            if (a.HCount != b.HCount || a.VCount != b.VCount || a.HasBottom != b.HasBottom || a.Zones.Length != b.Zones.Length) return true;
+            for (int i = 0; i < a.Zones.Length; i++)
+            {
+                byte[] x = a.Zones[i], y = b.Zones[i];
+                if (x.Length != y.Length) return true;
+                for (int c = 0; c < x.Length; c++)
+                    if (Math.Abs(x[c] - y[c]) > StillActions.Tolerance) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The packet with the highlighted channels drawn over it, or the packet itself.</summary>
+        internal static byte[] WithHighlight(byte[] message, StreamControl control, double now)
+        {
+            int[] channels = control.Highlighted(now, out bool lit);
+            if (channels == null || message == null) return message;
+            byte[] copy = (byte[])message.Clone();
+            byte level = lit ? (byte)0xB3 : (byte)0;
+            for (int at = HueStreamEncoder.HeaderSize; at + HueStreamEncoder.ChannelRecordSize <= copy.Length; at += HueStreamEncoder.ChannelRecordSize)
+                if (Array.IndexOf(channels, (int)copy[at]) >= 0)
+                    for (int b = 1; b < 7; b++) copy[at + b] = level;
+            return copy;
+        }
 
         public SenderStats Run(IDtlsSession transport, FrameMailbox frames, Channel[] channels,
                                string areaId, OutputSettings output, StreamControl control,
-                               CancellationToken token, Action<string> log = null, Action firstSent = null, Action<string> lightColours = null)
+                               CancellationToken token, Action<string> log = null, Action firstSent = null, Action<string> lightColours = null,
+                               Func<double, string> watch = null)
         {
             var stats = new SenderStats { StartedAt = _clock.Now };
             var encoder = new HueStreamEncoder(areaId, channels.Select(c => c.ChannelId).ToArray());
@@ -119,6 +200,9 @@ namespace LightFlowSync.Core
             double[][] held = null;
             string heldLevel = null;
             bool wasHolding = false;
+            // The picture the still timer compares against, and when it was first seen.
+            EdgeFrame stillFrame = null;
+            double stillSince = _clock.Now;
             try
             {
                 while (!token.IsCancellationRequested && control.Enabled)
@@ -222,7 +306,11 @@ namespace LightFlowSync.Core
                         lastMessage = encoder.Encode(clocked ? response.Apply(targets, fresh, now, gain, lift) : targets);
                         lastFrame = frame; lastFade = fade; lastLevel = brightness;
                         release = output.ReleaseAfterIdleSeconds > 0 && age > output.ReleaseAfterIdleSeconds;
+                        if (release) stats.EndReason = SessionEnd.Released;
+                        if (fresh && Moved(stillFrame, frame)) { stillFrame = frame; stillSince = now; }
                     }
+                    // Time with the menu open does not count as a still picture.
+                    if (holding || frame == null) { stillFrame = null; stillSince = now; }
                     if (!holding) held = null;
                     wasHolding = holding;
 
@@ -231,7 +319,8 @@ namespace LightFlowSync.Core
                     token.ThrowIfCancellationRequested();
                     if (!control.Enabled) break;
                     lastSend = _clock.Now;
-                    transport.Send(lastMessage);
+                    byte[] message = WithHighlight(lastMessage, control, lastSend);
+                    transport.Send(message);
                     stats.Sent++;
                     // Snapshot only packets that actually reached Send. Sort anonymous
                     // records by channel ID to match the area layout; at most 4 Hz.
@@ -242,7 +331,7 @@ namespace LightFlowSync.Core
                         for (int i = 0; i < order.Length; i++)
                         {
                             int at = HueStreamEncoder.HeaderSize + order[i] * HueStreamEncoder.ChannelRecordSize + 1;
-                            colours[i] = lastMessage[at].ToString("X2") + lastMessage[at + 2].ToString("X2") + lastMessage[at + 4].ToString("X2");
+                            colours[i] = message[at].ToString("X2") + message[at + 2].ToString("X2") + message[at + 4].ToString("X2");
                         }
                         lightColours(string.Join(",", colours));
                         nextColours = _clock.Now + .25;
@@ -250,6 +339,14 @@ namespace LightFlowSync.Core
                     stats.WorstSendMs = Math.Max(stats.WorstSendMs, (_clock.Now - lastSend) * 1000);
                     if (stats.Sent == 1) firstSent?.Invoke();
                     if (release) break;
+                    if (stillFrame != null && control.WhenStill != StillActions.Keep && _clock.Now - stillSince >= _stillSeconds)
+                    {
+                        stats.EndReason = SessionEnd.Still; stats.StillFrame = stillFrame;
+                        log?.Invoke("The picture has been still for " + _stillSeconds.ToString("F0", CultureInfo.InvariantCulture) + " s.");
+                        break;
+                    }
+                    string verdict = watch?.Invoke(_clock.Now);
+                    if (verdict != null) { stats.EndReason = verdict; break; }
                     if (_clock.Now - lastPoll >= 1)
                     {
                         transport.Poll();

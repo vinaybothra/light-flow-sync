@@ -254,12 +254,16 @@ namespace LightFlowSync.Core.Tests
             var sync = Make(clock, mailbox, bridge, (_, token) => throw new InvalidOperationException("Must not connect"));
             sync.RefreshAreas(CancellationToken.None);
             sync.SelectArea((string)areas[1]["id"]);
+            string seen = null;
+            clock.At(.7, () => seen = sync.State);
             clock.At(.8, stop.Cancel);
             sync.Run(stop.Token);
             Assert.DoesNotContain("start", bridge.Trace);
             Assert.DoesNotContain("stop", bridge.Trace);
             Assert.DoesNotContain("transition", bridge.Trace);
-            Assert.Contains("already in use", sync.Error);
+            // Another app using the lights is a wait, not an error.
+            Assert.Equal("busy", seen);
+            Assert.Equal("", sync.Error);
         }
 
         [Fact]
@@ -273,12 +277,15 @@ namespace LightFlowSync.Core.Tests
             areas[1]["status"] = "active";
             var bridge = new FakeBridge { AvailableAreas = areas };
             var sync = Make(clock, mailbox, bridge, (_, token) => throw new InvalidOperationException("Must not connect"));
+            string seen = null;
+            clock.At(.7, () => seen = sync.State);
             clock.At(.8, stop.Cancel);
             sync.Run(stop.Token);
             Assert.DoesNotContain("transition", bridge.Trace);
             Assert.DoesNotContain("start", bridge.Trace);
             Assert.DoesNotContain("stop", bridge.Trace);
-            Assert.Contains("other TV or device", sync.Error);
+            Assert.Equal("busy", seen);
+            Assert.Equal("", sync.Error);
         }
 
         [Fact]

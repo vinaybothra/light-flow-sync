@@ -134,6 +134,40 @@ namespace LightFlowSync.Core
             get { return _whenTvOff; }
             set { _whenTvOff = TvOffActions.IsValid(value) ? value : TvOffActions.Default; }
         }
+        private string _tvOffScene;
+        /// <summary>The scene recalled when the TV turns off and when_tv_off is scene. A bridge id, or null.</summary>
+        [JsonProperty("tv_off_scene", NullValueHandling = NullValueHandling.Ignore)]
+        public string TvOffScene
+        {
+            get { return _tvOffScene; }
+            set { _tvOffScene = IsResourceId(value) ? value.ToLowerInvariant() : null; }
+        }
+        private string _tvOffSceneName;
+        /// <summary>That scene's name, for the menu only.</summary>
+        [JsonProperty("tv_off_scene_name", NullValueHandling = NullValueHandling.Ignore)]
+        public string TvOffSceneName
+        {
+            get { return _tvOffSceneName; }
+            set { _tvOffSceneName = CleanName(value); }
+        }
+        private string _whenStill = StillActions.Default;
+        /// <summary>A StillActions name. Unknown names read as the default.</summary>
+        [JsonProperty("when_still")]
+        public string WhenStill
+        {
+            get { return _whenStill; }
+            set { _whenStill = StillActions.IsValid(value) ? value : StillActions.Default; }
+        }
+
+        internal static bool IsResourceId(string id) { return id != null && Guid.TryParseExact(id, "D", out _); }
+
+        /// <summary>A bridge-supplied name made safe to show: one line, at most 64 characters, or null.</summary>
+        internal static string CleanName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            name = new string(name.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+            return name.Length > 64 ? name.Substring(0, 64) : name;
+        }
     }
 
     public sealed class BridgeSettings

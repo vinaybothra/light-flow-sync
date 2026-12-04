@@ -40,9 +40,22 @@ namespace LightFlowSync.Core
         /// <summary>Groups the area's channel members by light. Anonymous: no ids or names.</summary>
         internal static int[][] FixturesOf(JObject area, Channel[] ordered)
         {
+            var segments = Group(area, ordered, out List<string> order);
+            return order.Count == 0 ? null : order.Select(rid => segments[rid].Values.ToArray()).ToArray();
+        }
+
+        /// <summary>The entertainment service of each light, in the same order as <see cref="FixturesOf"/>.</summary>
+        internal static List<string> ServicesOf(JObject area, Channel[] ordered)
+        {
+            Group(area, ordered, out List<string> order);
+            return order;
+        }
+
+        private static Dictionary<string, SortedDictionary<int, int>> Group(JObject area, Channel[] ordered, out List<string> order)
+        {
             var index = new Dictionary<int, int>();
             for (int i = 0; i < ordered.Length; i++) index[ordered[i].ChannelId] = i;
-            var order = new List<string>();
+            order = new List<string>();
             var segments = new Dictionary<string, SortedDictionary<int, int>>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in (area["channels"] as JArray ?? new JArray())
                 .Where(c => c?["channel_id"] != null && c["channel_id"].Type == JTokenType.Integer)
@@ -63,7 +76,7 @@ namespace LightFlowSync.Core
                     if (!light.ContainsKey(number)) light[number] = at;
                 }
             }
-            return order.Count == 0 ? null : order.Select(rid => segments[rid].Values.ToArray()).ToArray();
+            return segments;
         }
 
         internal static EntertainmentArea[] FromBridge(JArray resources)

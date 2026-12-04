@@ -21,7 +21,7 @@ namespace LightFlowSync.Core
         void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token);
     }
 
-    public sealed class BridgeClient : IBridgeClient
+    public sealed partial class BridgeClient : IBridgeClient, ILightActions
     {
         private readonly BridgeSettings _settings;
         private readonly HttpClient _http;

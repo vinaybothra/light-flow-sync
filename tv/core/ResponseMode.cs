@@ -9,9 +9,29 @@ namespace LightFlowSync.Core
     /// </summary>
     public static class TvOffActions
     {
-        public const string Restore = "restore", Off = "off";
+        /// <summary>Sunset: the bridge's own slow fade to off. Scene: recall the scene chosen in tv.tv_off_scene.</summary>
+        public const string Restore = "restore", Off = "off", Sunset = "sunset", Scene = "scene";
         public const string Default = Restore;
-        public static bool IsValid(string action) { return action == Restore || action == Off; }
+        public static bool IsValid(string action) { return action == Restore || action == Off || action == Sunset || action == Scene; }
+        /// <summary>How long the sunset fade lasts.</summary>
+        public const int SunsetMs = 30 * 60 * 1000;
+    }
+
+    /// <summary>
+    /// What the lights do when the picture has been still for a while, for
+    /// example a paused film: keep the last colours (sync goes on), or stop
+    /// streaming and play one of the bridge's light effects until it moves.
+    /// </summary>
+    public static class StillActions
+    {
+        public const string Keep = "keep";
+        public const string Default = Keep;
+        public static readonly string[] Effects = { "candle", "fire", "underwater", "cosmos", "enchant" };
+        public static bool IsValid(string action) { return action == Keep || Array.IndexOf(Effects, action) >= 0; }
+        /// <summary>How long the picture must stay still before the effect starts.</summary>
+        public const double StillSeconds = 30;
+        /// <summary>A change of at most this much in every zone colour (0 to 255) still counts as still.</summary>
+        public const int Tolerance = 2;
     }
 
     /// <summary>
