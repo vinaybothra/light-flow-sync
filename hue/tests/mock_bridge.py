@@ -24,7 +24,7 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 BRIDGE_ID = "001788fffe000001"
 USERNAME = "mockuser-0123456789abcdefghij"
@@ -61,6 +61,54 @@ def free_port(kind: int = socket.SOCK_STREAM) -> int:
     port = s.getsockname()[1]
     s.close()
     return port
+
+
+def wait_until(condition: Callable[[], bool], timeout: float = 10.0,
+               interval: float = 0.02) -> bool:
+    """Poll `condition` until it holds or `timeout` passes. True if it held."""
+    deadline = time.monotonic() + timeout
+    while True:
+        if condition():
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(interval)
+
+
+def udp_port_bound(port: int, host: str = "127.0.0.1") -> bool:
+    """Whether something is listening on udp/`port`.
+
+    A datagram to a closed UDP port draws an ICMP port-unreachable, which a
+    connected socket reports as a refused connection. A DTLS server drops a
+    one-byte datagram without replying, so silence means it is listening.
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect((host, port))
+        sock.settimeout(0.1)
+        sock.send(b"\x00")
+        sock.recv(1)
+        return True
+    except socket.timeout:
+        return True
+    except ConnectionRefusedError:
+        return False
+    finally:
+        sock.close()
+
+
+def wait_for_udp_listener(port: int, proc: subprocess.Popen,
+                          timeout: float = 10.0) -> None:
+    """Block until `proc` listens on udp/`port`; raise if it exits or times out."""
+    def ready() -> bool:
+        if proc.poll() is not None:
+            raise RuntimeError("openssl s_server exited with status %s before "
+                               "listening on udp/%d" % (proc.returncode, port))
+        return udp_port_bound(port)
+
+    if not wait_until(ready, timeout):
+        raise RuntimeError("openssl s_server did not listen on udp/%d within "
+                           "%.0f s" % (port, timeout))
 
 
 # ---------------------------------------------------------------------------
@@ -314,6 +362,8 @@ class MockBridge:
         self.https_port = free_port()
         httpd = ThreadingHTTPServer(("127.0.0.1", self.https_port), Handler)
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        # A real bridge offers TLS 1.2; the mock offers nothing older.
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(self.cert_path, self.key_path)
         httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
         self._httpd = httpd
@@ -334,7 +384,7 @@ class MockBridge:
              "-cipher", "PSK-AES128-GCM-SHA256", "-quiet"],
             stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL)
         self._stream_file = out
-        time.sleep(0.6)  # let it bind before anyone connects
+        wait_for_udp_listener(self.stream_port, self._openssl)
         return self.stream_port
 
     def stream_bytes(self) -> bytes:

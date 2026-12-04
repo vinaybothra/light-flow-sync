@@ -5,8 +5,13 @@ while this was written -- the wrong cipher-suite code point, and resetting
 message_seq after the cookie exchange.  Neither is visible from a unit test,
 because both are about agreeing with another implementation.
 
-Skipped, not failed, where no OpenSSL 3 is installed: macOS ships LibreSSL,
-which has no DTLS-PSK server.
+Skipped where no OpenSSL 3 is installed: macOS ships LibreSSL, which has no
+DTLS-PSK server. With HUESYNC_REQUIRE_OPENSSL=1 (as in CI) a missing OpenSSL
+fails the run instead, so the tests cannot silently stop running.
+
+Waits are on conditions with a timeout, never on a fixed sleep. The fixed
+pauses left are either pacing (frames at 15 fps) or windows in which something
+must *not* happen; those can only make a test pass late, never fail early.
 """
 
 from __future__ import annotations
@@ -29,6 +34,10 @@ from huesync.service import SyncService  # noqa: E402
 from tests import mock_bridge  # noqa: E402
 
 OPENSSL = mock_bridge.openssl_binary()
+if OPENSSL is None and os.environ.get("HUESYNC_REQUIRE_OPENSSL") == "1":
+    raise RuntimeError("HUESYNC_REQUIRE_OPENSSL=1 but no OpenSSL 3 was found; "
+                       "the DTLS integration tests would be skipped")
+wait_until = mock_bridge.wait_until
 requires_openssl = unittest.skipIf(
     OPENSSL is None,
     "needs OpenSSL 3 for a DTLS-PSK server (macOS system openssl is LibreSSL)")
@@ -63,7 +72,11 @@ class DtlsPskServer:
 
         self._reader = threading.Thread(target=pump, daemon=True)
         self._reader.start()
-        time.sleep(0.6)
+        try:
+            mock_bridge.wait_for_udp_listener(self.port, self.proc)
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
         return self
 
     def __exit__(self, *exc):
@@ -101,7 +114,7 @@ class TestDtlsHandshake(unittest.TestCase):
             self.assertTrue(client.connected)
             client.send(b"first\n")
             client.send(b"second\n")
-            time.sleep(0.8)
+            wait_until(lambda: b"second" in server.received)
             client.close()
             self.assertIn(b"first", server.received)
             self.assertIn(b"second", server.received)
@@ -114,8 +127,8 @@ class TestDtlsHandshake(unittest.TestCase):
                                bytes.fromhex(self.PSK_HEX)) as client:
                 for i in range(200):
                     client.send(b"%04d\n" % i)
-                    time.sleep(0.002)
-                time.sleep(1.0)
+                    time.sleep(0.002)  # pacing, not waiting
+                wait_until(lambda: b"0199" in server.received)
             got = server.received
         # UDP on loopback should not lose anything, but assert on the shape
         # rather than on perfection.
@@ -213,7 +226,11 @@ class TestEndToEnd(unittest.TestCase):
              "--duration", str(self.RUN_SECONDS)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            time.sleep(self.RUN_SECONDS)
+            # The simulated TV stops by itself after RUN_SECONDS.
+            try:
+                tv.wait(timeout=self.RUN_SECONDS + 10)
+            except subprocess.TimeoutExpired:
+                pass
         finally:
             tv.terminate()
             try:
@@ -409,12 +426,12 @@ class TestIdleBehaviour(unittest.TestCase):
         thread = threading.Thread(target=service.run, daemon=True)
         thread.start()
         try:
-            time.sleep(3.0)
+            time.sleep(3.0)  # a window in which nothing may happen
             self.assertEqual(self.bridge.stream_started, 0,
                              "the area was seized while the TV was silent; the "
                              "lights would be held at black")
             self._send_frames(1.5)
-            time.sleep(0.8)
+            wait_until(lambda: self.bridge.stream_started >= 1)
             self.assertEqual(self.bridge.stream_started, 1)
         finally:
             service.stop()
@@ -426,12 +443,15 @@ class TestIdleBehaviour(unittest.TestCase):
         thread.start()
         try:
             self._send_frames(1.5)
-            time.sleep(0.5)
+            wait_until(lambda: self.bridge.stream_started >= 1)
             self.assertEqual(self.bridge.stream_started, 1)
 
             # Silence for longer than release_after_idle_s: the lights go back.
-            time.sleep(3.5)
+            wait_until(lambda: self.bridge.stream_stopped >= 1)
             self.assertEqual(self.bridge.stream_stopped, 1)
+            # Stay silent a while longer, to give a start/stop loop the chance
+            # to show itself.
+            time.sleep(1.0)
             # And critically, it must not have re-taken them meanwhile. Without
             # the wait-for-frames gate this is a start/stop loop running as fast
             # as the bridge will answer.
@@ -440,7 +460,7 @@ class TestIdleBehaviour(unittest.TestCase):
                              "still silent (%d starts)" % self.bridge.stream_started)
 
             self._send_frames(1.5)
-            time.sleep(0.8)
+            wait_until(lambda: self.bridge.stream_started >= 2)
             self.assertEqual(self.bridge.stream_started, 2,
                              "the service did not resume when frames returned")
         finally:
@@ -465,14 +485,12 @@ class TestIdleBehaviour(unittest.TestCase):
                                   daemon=True)
         feeder.start()
         try:
-            time.sleep(1.5)
+            wait_until(lambda: self.bridge.stream_started >= 1)
             self.assertEqual(self.bridge.stream_started, 1,
                              "the test never got as far as streaming")
 
             service.pause("test")
-            deadline = time.time() + 3.0
-            while time.time() < deadline and self.bridge.stream_stopped < 1:
-                time.sleep(0.05)
+            wait_until(lambda: self.bridge.stream_stopped >= 1, timeout=3.0)
             self.assertEqual(
                 self.bridge.stream_stopped, 1,
                 "the area was still held 3s after being switched off, with "
@@ -480,7 +498,7 @@ class TestIdleBehaviour(unittest.TestCase):
                 "until we let go")
 
             # And it stays released: nothing may re-take the area while off.
-            time.sleep(1.0)
+            time.sleep(1.0)  # a window in which nothing may happen
             self.assertEqual(self.bridge.stream_started, 1)
         finally:
             service.stop()
@@ -496,12 +514,11 @@ class TestIdleBehaviour(unittest.TestCase):
         thread.start()
         try:
             self._send_frames(1.5)
-            time.sleep(0.5)
+            wait_until(lambda: self.bridge.stream_started >= 1)
             self.assertEqual(self.bridge.stream_started, 1)
             service.pause("test")
-            deadline = time.time() + 3.0
-            while time.time() < deadline and not self.bridge.light_writes:
-                time.sleep(0.05)
+            wait_until(lambda: set(dict(self.bridge.light_writes)) >= set(before),
+                       timeout=3.0)
         finally:
             service.stop()
             thread.join(timeout=10)
@@ -552,7 +569,7 @@ class TestIdleBehaviour(unittest.TestCase):
         thread.start()
         try:
             self._send_frames(1.5)
-            time.sleep(0.4)
+            wait_until(lambda: bool(seen))
             self.assertTrue(seen, "nothing was ever rendered")
             frozen_at = len(seen)
 
@@ -574,9 +591,8 @@ class TestIdleBehaviour(unittest.TestCase):
                              "were dropped while the panel was open")
 
             service.release_hold()
-            time.sleep(0.5)
             self._send_frames(0.8)
-            time.sleep(0.4)
+            wait_until(lambda: len(seen) > frozen_at)
             self.assertGreater(len(seen), frozen_at,
                                "the lights never thawed")
         finally:
@@ -589,7 +605,7 @@ class TestIdleBehaviour(unittest.TestCase):
         service = SyncService(self.config)
         service.hold(0.3)
         self.assertTrue(service.holding)
-        time.sleep(0.5)
+        wait_until(lambda: not service.holding, timeout=3.0)
         self.assertFalse(service.holding)
 
 
@@ -633,7 +649,7 @@ class TestControlServer(unittest.TestCase):
         self.webui = webui
         self.port = mock_bridge.free_port()
         self.config = Config({
-            "bridge": {"ip": "192.168.1.2", "id": "abc",
+            "bridge": {"ip": "192.0.2.2", "id": "abc",
                        "username": "SECRET-USERNAME",
                        "clientkey": "0123456789abcdef0123456789abcdef"},
             "area": {"id": "area-1", "name": "Synthetic cinema"},
@@ -678,7 +694,7 @@ class TestControlServer(unittest.TestCase):
         s = json.loads(body)
         self.assertTrue(s["enabled"])
         self.assertEqual(s["area"]["name"], "Synthetic cinema")
-        self.assertEqual(s["bridge"]["ip"], "192.168.1.2")
+        self.assertEqual(s["bridge"]["ip"], "192.0.2.2")
         self.assertIn("send_hz", s["output"])
 
     def test_power_off_and_on(self):
