@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BridgeScene, type BridgeModel } from '../design/BridgeScene';
 import { frameRate, subscribeFrameRate } from '../design/frameRate';
 
 // Development only: find out what costs frames on a real TV. Each variant switches one
@@ -46,9 +49,20 @@ export async function runProbe(post: (event: string, extra: Record<string, unkno
   document.head.appendChild(style);
   const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
   await wait(delayMs);
-  for (const [name, css] of VARIANTS) {
+  // The bridge only shows during setup, so it is also measured on its own, with Home
+  // hidden under it as on the setup screens.
+  const hide = '.screen{visibility:hidden}';
+  const runs: [name: string, css: string, bridge?: BridgeModel][] = [...VARIANTS, ['bridge-v2', hide, 'v2'], ['bridge-pro', hide, 'pro']];
+  for (const [name, css, bridge] of runs) {
     style.textContent = css;
     if (name === 'no-poll') client.stop();
+    let overlay: HTMLDivElement | null = null;
+    if (bridge) {
+      overlay = document.createElement('div');
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#05060b';
+      document.querySelector('.stage')?.appendChild(overlay);
+      createRoot(overlay).render(createElement(BridgeScene, { phase: 'waiting', model: bridge }));
+    }
     await wait(SETTLE_MS);
     const fps: number[] = [];
     const worst: number[] = [];
@@ -64,6 +78,7 @@ export async function runProbe(post: (event: string, extra: Record<string, unkno
     });
     const gaps = await frameGaps(240);
     if (name === 'no-poll') client.start();
+    overlay?.remove();
     await post('probe', { name, fps, worst, gaps });
   }
   style.remove();
