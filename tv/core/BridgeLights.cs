@@ -82,13 +82,10 @@ namespace LightFlowSync.Core
 
         internal static JObject SignalBody(string signal, int durationMs, double[][] colours)
         {
-            var body = new JObject { ["signal"] = signal };
-            if (signal != "no_signal")
-            {
-                body["duration"] = Math.Max(1000, Math.Min(65534000, durationMs));
-                if (colours != null && colours.Length > 0 && signal != "on_off")
-                    body["colors"] = new JArray(colours.Select(c => new JObject { ["xy"] = new JObject { ["x"] = c[0], ["y"] = c[1] } }));
-            }
+            // The bridge requires a duration even to stop (checked on a BSB003); it ignores it then.
+            var body = new JObject { ["signal"] = signal, ["duration"] = signal == "no_signal" ? 0 : Math.Max(1000, Math.Min(65534000, durationMs)) };
+            if (signal != "no_signal" && signal != "on_off" && colours != null && colours.Length > 0)
+                body["colors"] = new JArray(colours.Select(c => new JObject { ["xy"] = new JObject { ["x"] = c[0], ["y"] = c[1] } }));
             return new JObject { ["signaling"] = body };
         }
 

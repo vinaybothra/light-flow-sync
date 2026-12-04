@@ -454,7 +454,7 @@ namespace LightFlowSync.Core.Tests
               {""method"":""PUT"",""path"":""/clip/v2/resource/light/l1"",""body"":{""identify"":{""action"":""identify""}}},
               {""method"":""PUT"",""path"":""/clip/v2/resource/light/l1"",""body"":{""signaling"":{""signal"":""alternating"",""duration"":6000,
                  ""colors"":[{""xy"":{""x"":0.25,""y"":0.09}},{""xy"":{""x"":0.56,""y"":0.42}}]}}},
-              {""method"":""PUT"",""path"":""/clip/v2/resource/light/l1"",""body"":{""signaling"":{""signal"":""no_signal""}}},
+              {""method"":""PUT"",""path"":""/clip/v2/resource/light/l1"",""body"":{""signaling"":{""signal"":""no_signal"",""duration"":0}}},
               {""method"":""PUT"",""path"":""/clip/v2/resource/light/l1"",""body"":{""on"":{""on"":true},""dimming"":{""brightness"":54.0},
                  ""effects_v2"":{""action"":{""effect"":""candle""}}}},
               {""method"":""PUT"",""path"":""/clip/v2/resource/light/l1"",""body"":{""effects_v2"":{""action"":{""effect"":""no_effect""}}}},
