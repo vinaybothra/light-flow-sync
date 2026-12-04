@@ -4,7 +4,7 @@ namespace LightFlowSync.Core
 {
     /// <summary>
     /// How bright the lights follow the picture. Standard sends the measured
-    /// colour unchanged, exactly as every release before 1.2.5 did, and remains
+    /// colour unchanged, as it was before the levels existed, and remains
     /// the default. Dim scales it down in linear light, like output.brightness.
     ///
     /// The brighter levels lift a colour by a fixed factor while it is dark and

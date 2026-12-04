@@ -9,7 +9,7 @@ namespace LightFlowSync.Core
         public static bool IsValid(string mode) { return mode == Average || mode == Dominant; }
     }
 
-    /// <summary>The existing 7.0.5 response profile, shared by both colour modes.</summary>
+    /// <summary>The response timing, shared by both colour modes.</summary>
     public static class ColourResponse
     {
         public const int SlowMs = 160, UrgentMs = 65, FastMs = 55, SceneCutHoldMs = 180;

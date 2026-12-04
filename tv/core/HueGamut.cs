@@ -8,7 +8,7 @@ namespace LightFlowSync.Core
         public LinearRgb(double r, double g, double b) { R = r; G = g; B = b; }
     }
 
-    /// <summary>The unchanged capture-side Gamut C projection from 7.0.5.</summary>
+    /// <summary>The Gamut C projection used on the capture side. Kept as measured.</summary>
     public static class HueGamut
     {
         struct XyPoint

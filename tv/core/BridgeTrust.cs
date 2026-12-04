@@ -60,8 +60,8 @@ namespace LightFlowSync.Core
 
     /// <summary>
     /// Subject-CN verification and TOFU leaf pinning. Called on EVERY TLS
-    /// connection, including reconnects. The spike's accept-all callback must
-    /// never be used in production. Persistence must succeed before trusting
+    /// connection, including reconnects. Never accept every certificate, not
+    /// even for testing on a TV. Persistence must succeed before trusting
     /// the first connection and sending any application key.
     /// </summary>
     public sealed class BridgeTrust

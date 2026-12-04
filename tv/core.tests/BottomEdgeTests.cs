@@ -6,8 +6,8 @@ namespace LightFlowSync.Core.Tests
     /// <summary>
     /// The bottom edge is left out when no light sits along it: deciding that
     /// from the room, and mapping frames that have no bottom. The colour sampler
-    /// then does not read that edge; screen capture reads it but, from 1.2.5,
-    /// publishes its frames the same way.
+    /// then does not read that edge; screen capture reads it but publishes its
+    /// frames the same way.
     /// </summary>
     public class BottomEdgeTests
     {
@@ -100,7 +100,7 @@ namespace LightFlowSync.Core.Tests
             const int LowerLeft = 0, Left = 1, TopCentre = 3, Right = 5, LowerRight = 6;
             foreach (int lowerEnd in new[] { LowerLeft, LowerRight })
             {
-                // 1.2.4 with screen capture: the strip's lower ends turn visibly gray,
+                // With the bottom edge used, the strip's lower ends turn visibly gray,
                 // from sRGB 10 to about 64 here.
                 double dark = used.Apply(Scene(false))[lowerEnd][0], lit = used.Apply(Scene(true))[lowerEnd][0];
                 Assert.Equal(10 / 255.0, dark, 9);
