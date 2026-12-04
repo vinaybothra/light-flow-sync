@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Area } from '../service/protocol';
 import logoUrl from './logo.png';
 import { TV_BOX, edgePath, ringSpans, shapesOf } from './fixtures';
@@ -10,7 +10,9 @@ export function Focusable({ focusId, autoFocusHere, onRemoteFocus, className = '
   const ref = useRef<HTMLButtonElement>(null);
   const handler = useRef(onRemoteFocus);
   handler.current = onRemoteFocus;
-  useEffect(() => {
+  // A layout effect, so it listens before the screen's first focus lands: App sets that
+  // in its own layout effect, which runs after its children's.
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const listener = () => handler.current?.();
