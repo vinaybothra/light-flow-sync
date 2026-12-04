@@ -1,7 +1,7 @@
 using Tizen.Applications;
 using LightFlowSync.Core;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>The only Tizen-specific part of configuration persistence.</summary>
     sealed class PreferenceConfiguration

@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Threading;
 using LightFlowSync.Core;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>One bridge's workers. Replacement requires a complete stop.</summary>
     sealed class NativeRuntime
@@ -14,14 +14,12 @@ namespace HueSyncProbe
         private readonly Thread _capture, _sender, _power, _chores;
         private readonly object _stopGate = new object();
         private volatile string _captureTiming = "";
+        /// <summary>False while the TV reports standby; unknown counts as on.</summary>
+        private volatile bool _tvOn = true;
         public NativeSyncService Sync { get; }
         public CancellationToken Token { get { return _stop.Token; } }
         public string CaptureTiming { get { return _captureTiming; } }
         public CaptureHealth CaptureHealth { get; }
-#if CAPTURE_MEASUREMENT
-        private volatile string _captureReport = "";
-        public string CaptureReport { get { return _captureReport; } }
-#endif
 
         public NativeRuntime(SyncConfiguration config, Action<SyncConfiguration> save, Action<string> log)
         {
@@ -57,17 +55,8 @@ namespace HueSyncProbe
                                 log("Startup " + _captureTiming);
                             }
                             return usable;
-#if CAPTURE_MEASUREMENT
-                        }, (kind, message) =>
-                        {
-                            // The bundled panel reads this bounded text; nothing is sent elsewhere.
-                            if (kind == CaptureMeasurement.PanelKind) _captureReport = message;
-                            log(kind + ": " + message);
-                        }, _stop.Token,
-#else
                         }, (kind, message) => log(kind + ": " + message), _stop.Token,
-#endif
-                            () => Sync.Control.Enabled && Sync.State != "error",
+                            () => CapturePace.For(Sync.Control.Enabled, Sync.State, _tvOn),
                             () => Sync.Control.ColourMode == ColourModes.Dominant, CaptureHealth,
                             Sync.NeedsBottomZones, () => Sync.PictureShape);
                     }
@@ -77,19 +66,25 @@ namespace HueSyncProbe
                         CaptureHealth.MarkUnavailable();
                         log("Capture failed (" + ex.GetType().Name + ").");
                     }
+                    // Neither source works on this TV: nothing changes until the service restarts.
+                    if (Sampler.CaptureMissing) { _stop.Token.WaitHandle.WaitOne(); break; }
                     if (_stop.Token.WaitHandle.WaitOne(5000)) break;
                 }
             }) { IsBackground = true, Name = "huesync-capture" };
             // The TV's own device API, on this TV only. Nothing leaves the TV.
+            // Asked only while sync is on: with it off, standby changes nothing.
             _power = new Thread(() =>
             {
                 using (var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(800) })
                     while (!_stop.Token.WaitHandle.WaitOne(1000))
                     {
+                        if (!Sync.Control.Enabled) continue;
                         bool? on = null;
                         try { on = TvPower.Parse(http.GetStringAsync(TvPower.Url).Result); }
                         catch (Exception) { /* not answering: leave the state as it was */ }
-                        if (on.HasValue) Sync.SetTvPower(on.Value);
+                        if (!on.HasValue) continue;
+                        _tvOn = on.Value;
+                        Sync.SetTvPower(on.Value);
                     }
             }) { IsBackground = true, Name = "huesync-power" };
             _sender.Start(); _capture.Start(); _power.Start(); _chores.Start();

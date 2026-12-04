@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The launcher half of the hybrid package. The package id and version must match the
-     service's tizen-manifest.xml; pack.py checks both. -->
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://lightflowsync.invalid/launcher" version="0.1.0" viewmodes="maximized">
+     service's tizen-manifest.xml; the version is VERSION at the repository root, which
+     build.sh writes here and pack.py checks. The launcher makes no requests: pack.py
+     opens connect-src only for development packages that report to a computer. -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://lightflowsync.invalid/launcher" version="0.2.0" viewmodes="maximized">
    <name>Light Flow Sync</name>
    <icon src="icon.png"></icon>
    <content src="index.html"></content>
@@ -9,6 +11,8 @@
    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"></tizen:setting>
    <tizen:application id="LtFlowSync.ui" package="LtFlowSync" required_version="2.3"></tizen:application>
    <tizen:privilege name="http://tizen.org/privilege/application.launch"></tizen:privilege>
+   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"></tizen:privilege>
    <tizen:metadata key="http://tizen.org/metadata/app_ui_type/base_screen_resolution" value="extensive"></tizen:metadata>
    <tizen:profile name="tv-samsung"></tizen:profile>
+   <tizen:content-security-policy>default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'</tizen:content-security-policy>
 </widget>

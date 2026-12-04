@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "dependencies": {
+    "Tizen,Version=v5.0": {
+      "Tizen.NET": {
+        "type": "Direct",
+        "requested": "[10.0.0.17508, )",
+        "resolved": "10.0.0.17508",
+        "contentHash": "sEFJb1Pre8Li06CkvE4ub/ifd4WS3eZfJxHojiUK57mTewmx/PWv3Tm4x6v6hj+N97+FmeoBcrIhYNh8bB8goQ==",
+        "dependencies": {
+          "Microsoft.NETCore.Platforms": "3.1.0",
+          "Tizen.NET.API5": "5.0.0.14638"
+        }
+      },
+      "Microsoft.NETCore.Platforms": {
+        "type": "Transitive",
+        "resolved": "3.1.0",
+        "contentHash": "z7aeg8oHln2CuNulfhiLYxCVMPEwBl3rzicjvIX+4sUuCwvXw5oXQEtbiU2c0z4qYL5L3Kmx0mMA/+t/SbY67w=="
+      },
+      "Portable.BouncyCastle": {
+        "type": "Transitive",
+        "resolved": "1.9.0",
+        "contentHash": "eZZBCABzVOek+id9Xy04HhmgykF0wZg9wpByzrWN7q8qEI0Qen9b7tfd7w8VA3dOeesumMG7C5ZPy0jk7PSRHw=="
+      },
+      "Tizen.NET.API5": {
+        "type": "Transitive",
+        "resolved": "5.0.0.14638",
+        "contentHash": "LvlhErmgTzvsJadtFLlM46PowkWBLxTW2Q4c3hyinKVrOygdIXhC2qplLXhsxCtQ37d3KfV+IDCAQ1TF+NMN8g=="
+      },
+      "LightFlowSync.Core": {
+        "type": "Project",
+        "dependencies": {
+          "Portable.BouncyCastle": "[1.9.0, )"
+        }
+      }
+    }
+  }
+}

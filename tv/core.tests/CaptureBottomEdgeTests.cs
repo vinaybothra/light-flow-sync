@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using HueSyncProbe;
+using LightFlowSync.Service;
 using Xunit;
 
 namespace LightFlowSync.Core.Tests
 {
     /// <summary>
-    /// Screen capture always reads the bottom edge. From 1.2.5 it asks the room,
+    /// Screen capture always reads the bottom edge. It asks the room,
     /// as the colour sampler does, whether any light sits along that edge, and
     /// publishes its frames without it when none does. The native capture call
     /// cannot run on a laptop, so this drives the decision the loop makes for

@@ -34,11 +34,11 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void AverageCaptureMatchesActual705SamplerWithAndWithoutPaletteCollection()
+        public void AverageCaptureMatchesTheFrozenSamplerWithAndWithoutPaletteCollection()
         {
             var oracle = CaptureOracle;
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-            Type sampler = typeof(HueSyncProbe.Sampler);
+            Type sampler = typeof(LightFlowSync.Service.Sampler);
             foreach (JToken fixture in oracle["cases"])
                 foreach (bool collect in new[] { false, true })
                 {
@@ -56,7 +56,7 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void SharedGamutProjectionMatchesActual705Sampler()
+        public void SharedGamutProjectionMatchesTheFrozenSampler()
         {
             foreach (var fixture in CaptureOracle["gamut"])
             {

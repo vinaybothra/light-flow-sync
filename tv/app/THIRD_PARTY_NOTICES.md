@@ -9,9 +9,14 @@
 
 ## Libraries (bundled into the script)
 
-| Library | License |
-| --- | --- |
-| React, React DOM | MIT |
+| Library | Version | License | Text |
+| --- | --- | --- | --- |
+| React, React DOM | 19.3.1 | MIT | [licenses/React-MIT.txt](licenses/React-MIT.txt) |
+| Scheduler (used by React DOM) | 0.28.0 | MIT | [licenses/React-MIT.txt](licenses/React-MIT.txt) |
+
+The three packages carry the same license text and copyright line. Every production
+dependency in `package-lock.json` needs a text in [licenses/](licenses) that names it
+on its `Packages:` line; `tv/packaging/pack.py` refuses a release without one.
 
 Vite and TypeScript are build tools and are not shipped. The bridge drawings are
 original and are not vendor artwork. Philips Hue is a trademark of Signify; this project

@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
-using HueSyncProbe;
+using LightFlowSync.Service;
 using Tizen.Applications;
 using Xunit;
 
@@ -37,11 +37,16 @@ namespace LightFlowSync.Core.Tests
             public readonly List<int> PointsX = new List<int>(), PointsY = new List<int>();
             public int Sets;
             public bool Fail, Throw;
+            /// Position calls, including those that throw.
+            public int Calls;
+            /// What a throwing call throws: a managed failure unless set.
+            public Func<Exception> Thrown = () => new InvalidOperationException("stand-in sampler call failed");
             /// The fourth value of each reading (lowInputLagOnOff); 0 is a TV outside Game Mode.
             public int LowInputLag;
             public int Position(int slot, int x, int y)
             {
-                if (Throw) throw new InvalidOperationException("stand-in sampler call failed");
+                Calls++;
+                if (Throw) throw Thrown();
                 X[slot] = x; Y[slot] = y; PointsX.Add(x); PointsY.Add(y); Sets++; return Fail ? -1 : 0;
             }
             public int Pixel(int slot, IntPtr rgb)
@@ -79,9 +84,9 @@ namespace LightFlowSync.Core.Tests
                 Delegate position = Delegate.CreateDelegate(type.GetNestedType("PositionFunc", Any), tv, nameof(FakeTv.Position));
                 Delegate pixel = Delegate.CreateDelegate(type.GetNestedType("PixelFunc", Any), tv, nameof(FakeTv.Pixel));
                 sampler = type.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Single().Invoke(new object[]
-                    { "cs_ve", position, pixel, slots, Block, Block, delayMs, FullWidth, FullHeight, "stand-in" });
+                    { "cs_ve", position, pixel, slots, Block, Block, delayMs, FullWidth, FullHeight, "stand-in", null });
             }
-            Preference.Remove(Marker);
+            ColourSamplerGuardTests.Clear();
             Field("_colourSampler", sampler);
             Field("_colourSamplerTried", true);
             Field("_colourSamplerStatus", samplerPresent ? "stand-in" : "none");
@@ -95,6 +100,7 @@ namespace LightFlowSync.Core.Tests
             Field("_layoutBottom", true);
             Field("_samplerOnly", false);
             Field("_lowInputLagLogged", false);
+            Field("_captureMissing", false);
             Fallback.GetMethod("ResetTemporalState", Any).Invoke(null, new object[] { Zones });
         }
 
@@ -115,7 +121,7 @@ namespace LightFlowSync.Core.Tests
                     return true;
                 };
             Action<string, string> log = (kind, message) => run.Log.Add(kind + ": " + message);
-            Func<bool> shouldCapture = () => run.Frames.Count < stopAfterFrames;
+            Func<CaptureDemand> shouldCapture = () => run.Frames.Count < stopAfterFrames ? CaptureDemand.Full : CaptureDemand.None;
             var clock = Stopwatch.StartNew();
             run.Returned = (bool)Fallback.GetMethod("FollowProtectedPicture", Any).Invoke(null, new object[]
                 { publish, log, CancellationToken.None, shouldCapture, Hc, Vc, new byte[Zones * 3], health });
@@ -131,7 +137,7 @@ namespace LightFlowSync.Core.Tests
         /// for <paramref name="milliseconds"/> when no frame is expected.
         /// </summary>
         internal static Run SamplerOnly(FakeTv tv, CaptureHealth health = null, Func<Run, bool> done = null,
-            Func<Run, bool> capturing = null, int milliseconds = 15000, bool stopInsteadOfCancel = false)
+            Func<Run, bool> capturing = null, int milliseconds = 15000, bool stopInsteadOfCancel = false, bool slow = false)
         {
             var run = new Run();
             using (var cancel = new CancellationTokenSource(milliseconds))
@@ -151,7 +157,8 @@ namespace LightFlowSync.Core.Tests
                         return true;
                     };
                 Action<string, string> log = (kind, message) => run.Log.Add(kind + ": " + message);
-                Func<bool> shouldCapture = () => capturing == null || capturing(run);
+                Func<CaptureDemand> shouldCapture = () => capturing != null && !capturing(run) ? CaptureDemand.None
+                    : slow ? CaptureDemand.Slow : CaptureDemand.Full;
                 var clock = Stopwatch.StartNew();
                 Fallback.GetMethod("RunSamplerOnly", Any).Invoke(null, new object[] { publish, log, cancel.Token, shouldCapture, health });
                 run.Seconds = clock.Elapsed.TotalSeconds;
@@ -475,9 +482,64 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void WithoutTheCaptureLibraryASamplerCallThatThrowsMakesCaptureUnavailable()
+        public void AManagedExceptionRestsTheSamplerAndItIsUsedAgainAfterwards()
         {
             var tv = new FakeTv { Throw = true };
+            Fresh(tv);
+            Run first = Follow(tv);
+            Assert.False(first.Returned);
+            Assert.Empty(first.Frames);
+            Assert.NotNull(Field<ColourSampler>("_colourSampler"));
+            Assert.Contains(first.Log, line => line.Contains("InvalidOperationException") && line.Contains("resting"));
+            Assert.True(Field<long>("_restUntil") > Stopwatch.GetTimestamp());
+
+            // While it rests nothing is called.
+            int calls = tv.Calls;
+            Assert.False(Follow(tv).Returned);
+            Assert.Equal(calls, tv.Calls);
+
+            // The rest is over and the call works again.
+            tv.Throw = false;
+            Field("_restUntil", 0L);
+            Run later = Follow(tv, stopAfterFrames: 1);
+            Assert.True(later.Returned);
+            Assert.Single(later.Frames);
+        }
+
+        [Theory]
+        [InlineData(typeof(AccessViolationException))]
+        [InlineData(typeof(SEHException))]
+        [InlineData(typeof(EntryPointNotFoundException))]
+        public void ANativeFaultSwitchesTheSamplerOffForGood(Type fault)
+        {
+            var tv = new FakeTv { Throw = true, Thrown = () => (Exception)Activator.CreateInstance(fault) };
+            Fresh(tv);
+            Run run = Follow(tv);
+            Assert.False(run.Returned);
+            Assert.Null(Field<ColourSampler>("_colourSampler"));
+            Assert.Contains(run.Log, line => line.Contains("stopped (" + fault.Name + ")"));
+        }
+
+        [Fact]
+        public void WithoutTheCaptureLibraryASamplerCallThatThrowsRestsAndIsReportedAsNoPicture()
+        {
+            var tv = new FakeTv { Throw = true };
+            Fresh(tv);
+            var health = new CaptureHealth();
+            // The sampler has already been failing for longer than the reporting wait.
+            health.Attempt(false, false, Now() - CaptureHealth.ReportAfterSeconds - 1);
+            Run run = SamplerOnly(tv, health, milliseconds: 1500);
+            Assert.Empty(run.Frames);
+            // Tried once, then resting: not called again in a tight loop.
+            Assert.Equal(1, tv.Calls);
+            Assert.NotNull(Field<ColourSampler>("_colourSampler"));
+            Assert.Equal(CaptureHealth.Rejected, health.Status);
+        }
+
+        [Fact]
+        public void WithoutTheCaptureLibraryANativeFaultMakesCaptureUnavailable()
+        {
+            var tv = new FakeTv { Throw = true, Thrown = () => new AccessViolationException() };
             Fresh(tv);
             var health = new CaptureHealth();
             Run run = SamplerOnly(tv, health, milliseconds: 5000);
@@ -501,29 +563,16 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void ASamplerThatEndedTheServiceIsNotTriedAgain()
-        {
-            Preference.Set(Marker, "cs_ve_get_rgb_measure_pixel");
-            try
-            {
-                Assert.Null(ColourSampler.Load(out string status));
-                Assert.Contains("not retried", status);
-                Assert.Equal("cs_ve_get_rgb_measure_pixel", Preference.Get<string>(Marker));
-            }
-            finally { Preference.Remove(Marker); }
-        }
-
-        [Fact]
         public void AHostWithoutTheVendorLibraryHasNoSamplerAndLeavesNoCrashMarker()
         {
-            Preference.Remove(Marker);
+            ColourSamplerGuardTests.Clear();
             try
             {
                 Assert.Null(ColourSampler.Load(out string status));
                 Assert.NotEqual("", status);
                 Assert.Equal("done", Preference.Get<string>(Marker));
             }
-            finally { Preference.Remove(Marker); }
+            finally { ColourSamplerGuardTests.Clear(); }
         }
     }
 }

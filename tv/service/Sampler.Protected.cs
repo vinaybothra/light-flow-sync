@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
-using System.Text;
 using System.Threading;
 using LightFlowSync.Core;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>
     /// Copy-protected video. On some firmware secvideo_api_capture_screen
@@ -94,10 +92,11 @@ namespace HueSyncProbe
             return true;
         }
 
-        static int PointX(ColourSampler sampler, double u)
-        { return Clamp((int)(u * sampler.FullWidth) - sampler.BlockWidth / 2, 0, Math.Max(0, sampler.FullWidth - sampler.BlockWidth)); }
-        static int PointY(ColourSampler sampler, double v)
-        { return Clamp((int)(v * sampler.FullHeight) - sampler.BlockHeight / 2, 0, Math.Max(0, sampler.FullHeight - sampler.BlockHeight)); }
+        static int PointX(ColourSampler sampler, double u) { return BlockAt(u, sampler.FullWidth, sampler.BlockWidth); }
+        static int PointY(ColourSampler sampler, double v) { return BlockAt(v, sampler.FullHeight, sampler.BlockHeight); }
+        /// The corner of a block centred at <paramref name="fraction"/> of the sampler space, kept inside it.
+        static int BlockAt(double fraction, int full, int block)
+        { return Clamp((int)(fraction * full) - block / 2, 0, Math.Max(0, full - block)); }
         const int RoundFailuresBeforeRest = 24, RestSeconds = 30;
 
         static ColourSampler _colourSampler;
@@ -106,8 +105,7 @@ namespace HueSyncProbe
         static bool _samplerOnly;
         static string _colourSamplerStatus = "";
         static int _nextRound, _roundFailures;
-        static long _restUntil, _protectedFrames, _protectedEpisodes, _failedRounds;
-        static double _lastPassMs;
+        static long _restUntil;
         /// Whether low input lag was last logged as on; each switch is logged once.
         static bool _lowInputLagLogged;
 
@@ -125,7 +123,7 @@ namespace HueSyncProbe
         /// follow a protected picture and the normal backoff applies.
         /// </summary>
         static bool FollowProtectedPicture(Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish,
-            Action<string, string> log, CancellationToken token, Func<bool> shouldCapture, int hc, int vc, byte[] packet,
+            Action<string, string> log, CancellationToken token, Func<CaptureDemand> demand, int hc, int vc, byte[] packet,
             CaptureHealth status = null)
         {
             if (!_colourSamplerTried)
@@ -149,13 +147,12 @@ namespace HueSyncProbe
                 {
                     // Never carry colours over from an earlier protected stream.
                     _protectedActive = true;
-                    _protectedEpisodes++;
                     _nextRound = 0;
                     Array.Clear(_pointValid, 0, _pointValid.Length);
                 }
                 int slots = Math.Min(sampler.Slots, 4);
                 int rounds = (_layoutPoints + slots - 1) / slots;
-                while (_running && !token.IsCancellationRequested && shouldCapture())
+                while (_running && !token.IsCancellationRequested && demand() != CaptureDemand.None)
                 {
                     // The room was read or changed, or the picture shape: go round again with the new ring.
                     if (_needsBottom(hc, vc) != _layoutBottom) break;
@@ -164,7 +161,7 @@ namespace HueSyncProbe
                     if (_pictureShape() == Advanced.PictureShapes.Auto && SlotsForProbe(sampler) && Stopwatch.GetTimestamp() >= _nextProbe)
                     {
                         _nextProbe = Stopwatch.GetTimestamp() + ProbeEveryMs * Stopwatch.Frequency / 1000;
-                        if (!Probe(sampler, log, token)) _failedRounds++;
+                        Probe(sampler, log, token);
                         if (token.IsCancellationRequested) return true;
                     }
                     long started = Stopwatch.GetTimestamp();
@@ -199,7 +196,6 @@ namespace HueSyncProbe
                                 : "low input lag no longer reported") + "; waiting " + sampler.SettleMs + " ms per read");
                         }
                         if (!failed) { _roundFailures = 0; continue; }
-                        _failedRounds++;
                         if (++_roundFailures < RoundFailuresBeforeRest) continue;
                         _roundFailures = 0;
                         _restUntil = Stopwatch.GetTimestamp() + RestSeconds * Stopwatch.Frequency;
@@ -208,29 +204,47 @@ namespace HueSyncProbe
                     }
                     sampler.Proven();
                     long returned = Stopwatch.GetTimestamp();
-                    _lastPassMs = (returned - started) * 1000.0 / Stopwatch.Frequency;
                     if (AllPointsValid())
                     {
                         byte[] raw = BuildSampledFrame(packet);
                         if (token.IsCancellationRequested || !_running) return true;
                         bool published = publish(hc, vc, packet, null, raw, started / (double)Stopwatch.Frequency,
                             returned / (double)Stopwatch.Frequency, _layoutBottom);
-                        if (published) _protectedFrames++;
                         // The refused full-frame call started the menu's "No picture"
                         // timer; a sampled frame is a picture and clears it.
                         status?.Attempt(true, published, returned / (double)Stopwatch.Frequency);
+                        // Only waiting for a picture: about one a second is enough.
+                        if (demand() == CaptureDemand.Slow && WaitForNext(token, demand, started, 0)) return true;
                     }
                     if ((returned - entered) * 1000 / Stopwatch.Frequency >= RetryFullFrameMs) break;
                 }
                 return true;
             }
+            catch (Exception ex) when (!IsNativeFault(ex))
+            {
+                // A managed failure, for example in the interpolation or a callback:
+                // rest as after failing rounds, then try the sampler again.
+                _roundFailures = 0;
+                _restUntil = Stopwatch.GetTimestamp() + RestSeconds * Stopwatch.Frequency;
+                log("Sampler", "color sampler call failed (" + ex.GetType().Name + "); resting " + RestSeconds + "s");
+                return false;
+            }
             catch (Exception ex)
             {
+                // The native side faulted: it is not called again in this process.
                 _colourSampler = null;
                 _colourSamplerStatus = "stopped (" + ex.GetType().Name + ")";
                 log("Sampler", "color sampler " + _colourSamplerStatus);
                 return false;
             }
+        }
+
+        /// <summary>Exceptions that come from the native library or its binding, not from managed code.</summary>
+        static bool IsNativeFault(Exception ex)
+        {
+            return ex is AccessViolationException || ex is System.Runtime.InteropServices.SEHException
+                || ex is System.Runtime.InteropServices.MarshalDirectiveException || ex is DllNotFoundException
+                || ex is EntryPointNotFoundException || ex is BadImageFormatException;
         }
 
         /// <summary>
@@ -242,7 +256,7 @@ namespace HueSyncProbe
         /// menu is told there is no picture, as it is for a refused capture.
         /// </summary>
         static void RunSamplerOnly(Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish,
-            Action<string, string> log, CancellationToken token, Func<bool> shouldCapture, CaptureHealth status)
+            Action<string, string> log, CancellationToken token, Func<CaptureDemand> demand, CaptureHealth status)
         {
             _samplerOnly = true;
             if (!_colourSamplerTried)
@@ -252,14 +266,14 @@ namespace HueSyncProbe
             }
             log("Sampler", "no full-frame capture; color sampler "
                 + (_colourSampler == null ? "unavailable: " : "in use: ") + _colourSamplerStatus);
-            if (_colourSampler == null) { status?.MarkUnavailable(); return; }
+            if (_colourSampler == null) { GiveUp(status); return; }
 
             int hc = Config.HorizontalZones, vc = Config.VerticalZones;
             var packet = new byte[(hc + vc) * 2 * 3];
             ResetTemporalState((hc + vc) * 2);
             while (_running && !token.IsCancellationRequested)
             {
-                if (!shouldCapture())
+                if (demand() == CaptureDemand.None)
                 {
                     status?.Paused();
                     _protectedActive = false;
@@ -268,14 +282,21 @@ namespace HueSyncProbe
                 }
                 // FollowProtectedPicture hands back control every RetryFullFrameMs;
                 // with no full-frame path there is nothing to retry, so just go again.
-                if (FollowProtectedPicture(publish, log, token, shouldCapture, hc, vc, packet, status)) continue;
-                if (_colourSampler == null) { status?.MarkUnavailable(); return; }
+                if (FollowProtectedPicture(publish, log, token, demand, hc, vc, packet, status)) continue;
+                if (_colourSampler == null) { GiveUp(status); return; }
                 // Resting after repeated failed rounds, or the sampler was not ready yet.
                 // A stop during the wait is not a capture fault.
                 if (_running && !token.IsCancellationRequested)
                     status?.Attempt(false, false, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
                 token.WaitHandle.WaitOne(1000);
             }
+        }
+
+        /// Neither source works: tell the menu, and stop trying in this process.
+        static void GiveUp(CaptureHealth status)
+        {
+            _captureMissing = true;
+            status?.MarkUnavailable();
         }
 
         /// <summary>
@@ -346,10 +367,8 @@ namespace HueSyncProbe
             {
                 int at = kept[p];
                 pointZone[p] = at;
-                pointX[p] = Clamp((int)(u[at] * sampler.FullWidth) - sampler.BlockWidth / 2, 0,
-                    Math.Max(0, sampler.FullWidth - sampler.BlockWidth));
-                pointY[p] = Clamp((int)(v[at] * sampler.FullHeight) - sampler.BlockHeight / 2, 0,
-                    Math.Max(0, sampler.FullHeight - sampler.BlockHeight));
+                pointX[p] = PointX(sampler, u[at]);
+                pointY[p] = PointY(sampler, v[at]);
             }
 
             var before = new int[zones];
@@ -408,52 +427,7 @@ namespace HueSyncProbe
                 targets[zone * 3 + 1] = colour.G;
                 targets[zone * 3 + 2] = colour.B;
             }
-            ApplyTemporalSmoothing(targets, packet);
-            var raw = new byte[targets.Length];
-            for (int i = 0; i < raw.Length; i++)
-                raw[i] = (byte)Clamp((int)Math.Round(LinearToSrgb(targets[i]) * 255.0), 0, 255);
-            return raw;
+            return FinishFrame(targets, packet);
         }
-
-#if CAPTURE_MEASUREMENT
-        /// Up to three lines for the diagnostic panel; null until a refusal was seen.
-        static string[] ProtectedStatus()
-        {
-            if (!_colourSamplerTried) return null;
-            if (_colourSampler == null) return new[] { "Protected fallback unavailable: " + _colourSamplerStatus };
-            var colours = new StringBuilder("ring " + (_layoutPoints + 1) / 2 + "/" + _layoutPoints + " cw from top-left:");
-            for (int p = 0; p < _layoutPoints; p += 2)
-            {
-                colours.Append(' ');
-                for (int c = 0; c < 3; c++)
-                    colours.Append(Clamp((int)Math.Round(LinearToSrgb(_pointLinear[p * 3 + c]) * 255.0), 0, 255).ToString("X2"));
-            }
-            return new[]
-            {
-                "Protected fallback: " + _colourSamplerStatus,
-                "sampler frames " + _protectedFrames + " · episodes " + _protectedEpisodes + " · last pass "
-                    + _lastPassMs.ToString("F0", CultureInfo.InvariantCulture) + "ms · failed rounds " + _failedRounds
-                    + (_protectedActive ? " · active" : ""),
-                colours.ToString(),
-            };
-        }
-
-        /// Replaces the tail of the bounded panel report with the fallback's lines.
-        static string MergePanel(string panel, string[] extra)
-        {
-            if (extra == null || extra.Length == 0 || panel == null) return panel;
-            string[] report = panel.Split('\n');
-            int keep = Math.Max(0, Math.Min(report.Length, CaptureMeasurement.PanelLines - extra.Length));
-            var text = new StringBuilder();
-            for (int i = 0; i < keep; i++) text.Append(report[i]).Append('\n');
-            for (int i = 0; i < extra.Length; i++)
-            {
-                if (i > 0) text.Append('\n');
-                text.Append(extra[i].Length <= CaptureMeasurement.PanelColumns
-                    ? extra[i] : extra[i].Substring(0, CaptureMeasurement.PanelColumns - 1) + "…");
-            }
-            return text.ToString();
-        }
-#endif
     }
 }

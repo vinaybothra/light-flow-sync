@@ -3,10 +3,14 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>tizen50</TargetFramework>
-    <AssemblyName>HueSyncProbeService</AssemblyName>
-    <RootNamespace>HueSyncProbe</RootNamespace>
-    <!-- Preserve the exact original author key across builds so the TV can
-         update in place. Replace Default with a real profile for the device. -->
+    <AssemblyName>LightFlowSync.Service</AssemblyName>
+    <RootNamespace>LightFlowSync.Service</RootNamespace>
+    <!-- The product version, from VERSION at the repository root unless the build
+         passes one (tv/packaging/build.sh adds "-dev" for development packages).
+         It reaches PanelProtocol.Version through the informational version. -->
+    <!-- packages.lock.json pins every package, including the engine's, by hash. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Version Condition="'$(Version)' == ''">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
@@ -14,13 +18,6 @@
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>None</DebugType>
-  </PropertyGroup>
-
-  <!-- Opt-in diagnostic variant, off unless -p:CaptureMeasurement=true is
-       passed. Without it CaptureMeasurement.cs compiles to nothing and the
-       sampler contains no measurement code. Never for release. -->
-  <PropertyGroup Condition="'$(CaptureMeasurement)' == 'true'">
-    <DefineConstants>$(DefineConstants);CAPTURE_MEASUREMENT</DefineConstants>
   </PropertyGroup>
 
   <!-- Self-test variant for the development build (REPORT_URL set): accepts a
@@ -31,8 +28,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\core\Core.csproj" />
-    <!-- The diagnostic probe is excluded from the production build. -->
-    <Compile Remove="Capture.cs" />
     <Compile Include="..\shared\PanelProtocol.cs" Link="PanelProtocol.cs" />
     <Compile Include="..\shared\StartupDiagnostics.cs" Link="StartupDiagnostics.cs" />
   </ItemGroup>

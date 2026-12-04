@@ -7,7 +7,7 @@ using Tizen.Applications;
 using LightFlowSync.Core;
 using LightFlowSync.Panel;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>Capture and Hue streaming share this process; no host is needed.</summary>
     class ServiceApp : ServiceApplication
@@ -31,9 +31,6 @@ namespace HueSyncProbe
         {
             base.OnCreate();
             Log("Native Hue service " + PanelProtocol.Version + ": loading settings.");
-#if CAPTURE_MEASUREMENT
-            Log(CaptureMeasurement.Label + ": diagnostic capture accounting is compiled in. Not a release build.");
-#endif
             string stage = "creating settings store";
             try
             {
@@ -65,9 +62,11 @@ namespace HueSyncProbe
             // Only the bundled panel controls the stream. No LAN control
             // endpoint and no credential-bearing AppControl messages exist.
             string error = "";
+            bool known = false;
             try
             {
-                if (request.CallerApplicationId != UiAppId)
+                known = request.CallerApplicationId == UiAppId;
+                if (!known)
                     error = "The Hue service did not recognize its control panel. Restart the TV and reopen Light Flow Sync.";
                 else
                 {
@@ -143,14 +142,23 @@ namespace HueSyncProbe
             }
             // Reply once. A transport failure must not throw out of the Tizen
             // event handler or recursively retry the same broken reply.
-            try { Reply(request, error); }
+            try { Reply(request, error, known); }
             catch (Exception ex) { Log("Could not reply to the panel (" + ex.GetType().Name + ")."); }
         }
 
-        private void Reply(ReceivedAppControl request, string error)
+        /// <param name="known">Whether the caller is the bundled launcher. Any other
+        /// caller is told only the error: no settings, rooms, lights or diagnostics.</param>
+        private void Reply(ReceivedAppControl request, string error, bool known)
         {
             if (!request.IsReplyRequest) return;
             var reply = new AppControl();
+            if (!known)
+            {
+                reply.ExtraData.Add("state", "error");
+                reply.ExtraData.Add("error", error);
+                request.ReplyToLaunchRequest(reply, AppControlReplyResult.Failed);
+                return;
+            }
             var setup = _pairing?.Status;
             var runtime = _runtime;
             var sync = runtime?.Sync;
@@ -165,11 +173,8 @@ namespace HueSyncProbe
                     + (edge.Length == 0 ? "" : "\n" + edge)
                     + (sampler.Length == 0 ? "" : "\n" + sampler), sync?.ShutdownReport,
                 sync?.Control.ColourMode, sync?.AreaId, sync?.AreasJson, sync?.AreasError,
-                Volatile.Read(ref _areaRefresh) != 0, sync?.Control.ResponseMode
-#if CAPTURE_MEASUREMENT
-                , capture: runtime?.CaptureReport
-#endif
-                , lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
+                Volatile.Read(ref _areaRefresh) != 0, sync?.Control.ResponseMode,
+                lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
                 brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff,
                 tvOffScene: sync?.TvOffScene, tvOffSceneName: sync?.TvOffSceneName, whenStill: sync?.WhenStill,
                 health: sync?.HealthJson, scenes: sync?.ScenesJson,
