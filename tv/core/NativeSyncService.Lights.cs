@@ -169,6 +169,8 @@ namespace LightFlowSync.Core
         {
             try { _choreBridge?.Dispose(); } catch (Exception) { }
             _choreBridge = null;
+            // What was read through it is read again with the next connection.
+            _areaLights.Clear();
         }
 
         private ILightActions ChoreBridge(CancellationToken token)
@@ -183,12 +185,13 @@ namespace LightFlowSync.Core
             return _choreBridge as ILightActions;
         }
 
+        /// <summary>The area and its lights, read at most every 30 s. Connects first, so the bridge is never missing.</summary>
         private AreaLights LightsOf(string areaId, CancellationToken token)
         {
             double now = _clock.Now;
-            if (_areaLights.TryGetValue(areaId, out AreaLights cached) && now - cached.ReadAt < 30) return cached;
             ILightActions extras = ChoreBridge(token);
             if (extras == null) return null;
+            if (_areaLights.TryGetValue(areaId, out AreaLights cached) && now - cached.ReadAt < 30) return cached;
             JObject area = _choreBridge.Area(areaId, token);
             var read = new AreaLights(area, extras.FixtureLights(area, token), now);
             _areaLights[areaId] = read;
@@ -253,7 +256,7 @@ namespace LightFlowSync.Core
             if (string.IsNullOrEmpty(areaId)) { _healthJson = ""; return; }
             AreaLights lights = LightsOf(areaId, token);
             if (lights == null) return;
-            _healthJson = ((ILightActions)_choreBridge).Health(lights.Lights, token).ToString(Formatting.None);
+            _healthJson = ChoreBridge(token).Health(lights.Lights, token).ToString(Formatting.None);
         }
 
         private void ReadScenes(CancellationToken token)
@@ -262,7 +265,7 @@ namespace LightFlowSync.Core
             if (string.IsNullOrEmpty(areaId)) { _scenesJson = "[]"; return; }
             AreaLights lights = LightsOf(areaId, token);
             if (lights == null) return;
-            _scenesJson = ((ILightActions)_choreBridge).Scenes(lights.Lights, token).ToString(Formatting.None);
+            _scenesJson = ChoreBridge(token).Scenes(lights.Lights, token).ToString(Formatting.None);
         }
     }
 }

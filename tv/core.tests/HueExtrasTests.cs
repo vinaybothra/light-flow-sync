@@ -60,7 +60,7 @@ namespace LightFlowSync.Core.Tests
             public JArray Scenes(IReadOnlyList<string> lights, CancellationToken token)
             { return new JArray(new JObject { ["id"] = SceneId, ["name"] = "Relax", ["room"] = "Living room" }); }
             public JObject Health(IReadOnlyList<string> lights, CancellationToken token)
-            { return new JObject { ["lights"] = new JArray(), ["accessories"] = new JArray(), ["bridge"] = new JObject { ["update"] = "none" } }; }
+            { Reach(); Trace.Add("health"); return new JObject { ["lights"] = new JArray(), ["accessories"] = new JArray(), ["bridge"] = new JObject { ["update"] = "none" } }; }
             public TimeSpan? SunsetTime;
             public TimeSpan? SunsetToday(CancellationToken token) { return SunsetTime; }
             public void Dispose() { }
@@ -384,6 +384,26 @@ namespace LightFlowSync.Core.Tests
         }
 
         // ---- 2. Light health ----
+
+        [Fact]
+        public void ALightRequestAfterAFailedOneConnectsAgain()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            sync.RefreshHealth();
+            sync.ChoreStep(CancellationToken.None);
+            // The bridge drops out for one request, within the 30 s the area's lights are remembered.
+            bridge.Down = true;
+            sync.RefreshHealth();
+            sync.ChoreStep(CancellationToken.None);
+            bridge.Down = false;
+            clock.Advance(5);
+            sync.RefreshHealth();
+            sync.ChoreStep(CancellationToken.None);
+            Assert.Equal(2, bridge.Trace.Count(t => t == "health"));
+        }
 
         [Fact]
         public void TheHealthReportHasStatesAndNamesButNoIdentities()
