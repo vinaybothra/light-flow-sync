@@ -7,7 +7,7 @@ using Tizen.Applications;
 using LightFlowSync.Core;
 using LightFlowSync.Panel;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>Capture and Hue streaming share this process; no host is needed.</summary>
     class ServiceApp : ServiceApplication

@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using LightFlowSync.Core;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>
     /// Copy-protected video. On some firmware secvideo_api_capture_screen

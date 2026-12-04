@@ -4,7 +4,7 @@
 <manifest xmlns="http://tizen.org/ns/packages" package="LtFlowSync" version="0.1.0" api-version="5">
   <profile name="tv" />
   <service-application appid="LtFlowSync.service"
-                       exec="HueSyncProbeService.dll"
+                       exec="LightFlowSync.Service.dll"
                        type="dotnet"
                        multiple="false"
                        taskmanage="false"

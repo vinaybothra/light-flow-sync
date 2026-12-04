@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
-using HueSyncProbe;
+using LightFlowSync.Service;
 using Tizen.Applications;
 using Xunit;
 

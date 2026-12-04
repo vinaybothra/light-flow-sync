@@ -1,4 +1,4 @@
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>Device capture constants. Hue settings live in Tizen Preference.</summary>
     public static class Config

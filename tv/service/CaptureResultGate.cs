@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>
     /// Normal capture wrapper contract, established by SecondCapture. A zero

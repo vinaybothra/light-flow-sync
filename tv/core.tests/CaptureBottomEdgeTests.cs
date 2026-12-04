@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using HueSyncProbe;
+using LightFlowSync.Service;
 using Xunit;
 
 namespace LightFlowSync.Core.Tests

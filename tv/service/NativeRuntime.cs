@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Threading;
 using LightFlowSync.Core;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>One bridge's workers. Replacement requires a complete stop.</summary>
     sealed class NativeRuntime

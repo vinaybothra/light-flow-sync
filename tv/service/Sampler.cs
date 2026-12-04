@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using LightFlowSync.Core;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>
     /// Continuous ambilight edge sampler.

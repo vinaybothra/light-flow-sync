@@ -38,7 +38,7 @@ namespace LightFlowSync.Core.Tests
         {
             var oracle = CaptureOracle;
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-            Type sampler = typeof(HueSyncProbe.Sampler);
+            Type sampler = typeof(LightFlowSync.Service.Sampler);
             foreach (JToken fixture in oracle["cases"])
                 foreach (bool collect in new[] { false, true })
                 {

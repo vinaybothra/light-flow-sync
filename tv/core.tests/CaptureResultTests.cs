@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading;
-using HueSyncProbe;
+using LightFlowSync.Service;
 using Xunit;
 
 namespace LightFlowSync.Core.Tests

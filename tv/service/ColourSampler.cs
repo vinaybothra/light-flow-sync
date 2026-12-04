@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Tizen.Applications;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>
     /// The TV's own colour sampler in libvideoenhance: a few small blocks of
