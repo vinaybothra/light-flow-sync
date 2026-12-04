@@ -18,7 +18,8 @@ assembly the platform loader binds to.
 `PrivateJson.targets` uses Mono.Cecil 0.11.6 at build time to give the upstream 13.0.4
 **netstandard2.0** DLL the assembly name `LightFlowSync.Json`. It keeps the
 implementation and namespaces and removes the original strong-name signature, which no
-longer applies once the identity changes. The package is still signed normally.
+longer applies once the identity changes. The TV package is written unsigned and
+signed by the installer.
 Json.NET's MIT license ships in `tv/licenses/`. Generated binaries stay under the
 ignored `obj/`; Cecil is never packaged.
 

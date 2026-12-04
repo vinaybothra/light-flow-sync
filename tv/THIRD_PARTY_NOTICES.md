@@ -9,14 +9,20 @@ under. Each linked license governs its own component.
 | --- | --- | --- |
 | [tizen-os-ambilight](https://github.com/exzos28/tizen-os-ambilight) by exzos | Adapted capture research/code and its derivatives | [MIT](licenses/tizen-os-ambilight.txt) |
 | [Json.NET](https://github.com/JamesNK/Newtonsoft.Json/tree/13.0.4) | 13.0.4, `netstandard2.0`, shipped as `LightFlowSync.Json.dll` | [MIT notice](licenses/Json.NET.txt) |
-| [Bouncy Castle C#](https://github.com/bcgit/bc-csharp/tree/release-1.9.0) | Portable.BouncyCastle 1.9.0, shipped as `BouncyCastle.Crypto.dll` | [Bouncy Castle license](licenses/BouncyCastle.txt), a permissive MIT-style license |
+| [Bouncy Castle C#](https://github.com/bcgit/bc-csharp) | Portable.BouncyCastle 1.9.0, shipped as `BouncyCastle.Crypto.dll`, or BouncyCastle.Cryptography, shipped as `BouncyCastle.Cryptography.dll` | [Bouncy Castle license](licenses/BouncyCastle.txt) (MIT), with the text of each release |
+| [React](https://github.com/facebook/react) | react and react-dom 19.3.1, scheduler 0.28.0, bundled into the launcher's script | [MIT](app/licenses/React-MIT.txt); see the [launcher notices](app/THIRD_PARTY_NOTICES.md) |
 
-The files in [licenses/](licenses) ship inside the TV package.
+The files in [licenses/](licenses) and [app/licenses/](app/licenses) ship inside the TV
+package, in `res/wgt/licenses/`, together with this project's own
+[LICENSE](../LICENSE) as `LightFlowSync-LICENSE.txt`. The packager refuses a release
+when a production npm dependency or a bundled assembly has no license text there, or
+when a bundled text no longer carries the copyright lines of the NuGet package in use.
 
 Json.NET's assembly name and strong-name metadata are changed at build time to
 avoid binding to the TV's older Newtonsoft.Json assembly. Its implementation,
-namespaces, version and upstream copyright are preserved. The final TPK remains
-signed.
+namespaces, version and upstream copyright are preserved. The packager removes the
+service's build signatures and writes the package unsigned; the installer signs it
+for the TV.
 
 The capture library is supplied by the TV firmware and loaded at runtime.
 This project does not redistribute proprietary Samsung capture binaries.
@@ -39,7 +45,6 @@ are not distributed in this repository or in the TV package.
 | [Python](https://docs.python.org/3/license.html) | Reference client and test harness | Python Software Foundation license and included component notices |
 | [cryptography](https://github.com/pyca/cryptography/tree/46.0.6) | 46.0.6, reference/test cryptography | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
 | [OpenSSL](https://www.openssl.org/source/license.html) | OpenSSL 3, independent DTLS test peer | Apache-2.0 |
-| [Pillow](https://github.com/python-pillow/Pillow/tree/11.3.0) | 11.3.0, optional test tooling | HPND/PIL license and included component notices |
 | [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | Recommended separate TV installer | [MIT](https://github.com/Apps2Samsung/Apps2Samsung/blob/beta/LICENSE); see its own notices |
 
 Package managers also retrieve transitive build/test dependencies under their
