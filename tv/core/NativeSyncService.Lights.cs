@@ -230,13 +230,13 @@ namespace LightFlowSync.Core
                 }
                 _identifyDone = request; _identifyNext = 0;
             }
-            if (request == "stop" || State == "busy") { _identifyNext = 0; return; }
+            if (request == "stop" || _state == SyncState.Busy) { _identifyNext = 0; return; }
             string[] parts = request.Split(':');
             string areaId = parts[1];
             int index = parts.Length > 2 ? int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture) : -1;
             AreaLights lights = LightsOf(areaId, token);
             if (lights == null) return;
-            if (string.Equals(_streamingArea, areaId, StringComparison.OrdinalIgnoreCase) && State == "streaming")
+            if (string.Equals(_streamingArea, areaId, StringComparison.OrdinalIgnoreCase) && _state == SyncState.Streaming)
             {
                 // Streaming lights ignore other commands, so flash them through the stream.
                 Channel[] ordered = BridgeClient.ParseChannels(lights.Area).OrderBy(c => c.ChannelId).ToArray();

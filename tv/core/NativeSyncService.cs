@@ -6,13 +6,13 @@ using Newtonsoft.Json.Linq;
 
 namespace LightFlowSync.Core
 {
-    /// <summary>Owns the bridge session and light restoration, entirely off Tizen.</summary>
     /// <summary>Another app is streaming to the lights. Not an error: sync waits and starts once they are free.</summary>
     public sealed class AreaBusyException : BridgeException
     {
         public AreaBusyException(string message) : base(message) { }
     }
 
+    /// <summary>Owns the bridge session and light restoration, entirely off Tizen.</summary>
     public sealed partial class NativeSyncService
     {
         private readonly SyncConfiguration _config;
@@ -28,7 +28,7 @@ namespace LightFlowSync.Core
         private double _cloudNext = double.NegativeInfinity;
         private readonly object _gate = new object();
         private CancellationTokenSource _session;
-        private volatile string _state = "waiting";
+        private volatile SyncState _state = SyncState.Waiting;
         private volatile string _error = "";
         private sealed class LightSnapshot
         {
@@ -43,7 +43,7 @@ namespace LightFlowSync.Core
                 lock (_gate)
                 {
                     var snapshot = _lightColours;
-                    return Control.Enabled && State == "streaming" && snapshot != null && snapshot.AreaId == _config.Area.Id
+                    return Control.Enabled && _state == SyncState.Streaming && snapshot != null && snapshot.AreaId == _config.Area.Id
                         ? snapshot.Colours : "";
                 }
             }
@@ -65,28 +65,10 @@ namespace LightFlowSync.Core
         private volatile bool _tvStandby;
         private readonly Action<Action> _background;
 
-        /// <summary>
-        /// The lights while the picture is still: the snapshot taken before sync
-        /// first changed them, kept so that the effect playing now is never
-        /// mistaken for the owner's own light state.
-        /// </summary>
-        private sealed class Kept
-        {
-            public readonly string AreaId; public readonly IReadOnlyList<string> Ids; public readonly IReadOnlyList<JObject> Previous;
-            public readonly EdgeFrame Frame; public readonly int Revision;
-            public Kept(string areaId, IReadOnlyList<string> ids, IReadOnlyList<JObject> previous, EdgeFrame frame, int revision)
-            { AreaId = areaId; Ids = ids; Previous = previous; Frame = frame; Revision = revision; }
-        }
-        private volatile Kept _kept;
-        /// <summary>
-        /// The snapshot of a session that lost the bridge and could not give the
-        /// lights back. The next session of that area keeps it instead of taking
-        /// a new one, which would capture sync's own colours as the owner's.
-        /// </summary>
-        private volatile Kept _unrestored;
+        private readonly LightCustody _custody = new LightCustody();
 
         public StreamControl Control { get; }
-        public string State { get { return _state; } }
+        public string State { get { return SyncStates.WireName(_state); } }
         public string Error { get { return _error; } }
         public string SettingsWarning { get { return _settingsWarning; } }
         public string StartupReport { get { return _startupReport; } }
@@ -155,8 +137,7 @@ namespace LightFlowSync.Core
                 _config.Tv.ResponseMode = mode;
                 _frames.Wake();
                 _log("Response mode: " + mode + " (output-clocked uses continuous 25 Hz)");
-                try { _save(_config); _settingsWarning = ""; }
-                catch (Exception) { _settingsWarning = "The response choice could not be saved; a restart may reset it."; }
+                SaveChoice("response choice");
             }
         }
 
@@ -169,8 +150,7 @@ namespace LightFlowSync.Core
                 Control.SetColourMode(mode);
                 _config.Tv.ColourMode = mode;
                 _frames.Wake();
-                try { _save(_config); _settingsWarning = ""; }
-                catch (Exception) { _settingsWarning = "The color choice could not be saved; a restart may reset it."; }
+                SaveChoice("color choice");
             }
         }
 
@@ -184,8 +164,7 @@ namespace LightFlowSync.Core
                 _config.Tv.Brightness = level;
                 _frames.Wake();
                 _log("Brightness: " + level);
-                try { _save(_config); _settingsWarning = ""; }
-                catch (Exception) { _settingsWarning = "The brightness choice could not be saved; a restart may reset it."; }
+                SaveChoice("brightness choice");
             }
         }
 
@@ -222,8 +201,7 @@ namespace LightFlowSync.Core
                 if (action == _config.Tv.WhenTvOff) return;
                 _config.Tv.WhenTvOff = action;
                 _log("When the TV turns off: " + action);
-                try { _save(_config); _settingsWarning = ""; }
-                catch (Exception) { _settingsWarning = "The choice for when the TV turns off could not be saved; a restart may reset it."; }
+                SaveChoice("choice for when the TV turns off");
             }
         }
 
@@ -243,8 +221,7 @@ namespace LightFlowSync.Core
                 if (string.Equals(id, _config.Tv.TvOffScene, StringComparison.OrdinalIgnoreCase) && name == _config.Tv.TvOffSceneName) return;
                 _config.Tv.TvOffScene = id;
                 _config.Tv.TvOffSceneName = name;
-                try { _save(_config); _settingsWarning = ""; }
-                catch (Exception) { _settingsWarning = "The scene for when the TV turns off could not be saved; a restart may reset it."; }
+                SaveChoice("scene for when the TV turns off");
             }
         }
 
@@ -258,8 +235,7 @@ namespace LightFlowSync.Core
                 Control.SetWhenStill(action);
                 _config.Tv.WhenStill = action;
                 _log("When the picture is still: " + action);
-                try { _save(_config); _settingsWarning = ""; }
-                catch (Exception) { _settingsWarning = "The choice for a still picture could not be saved; a restart may reset it."; }
+                SaveChoice("choice for a still picture");
             }
             _frames.Wake();
         }
@@ -298,14 +274,7 @@ namespace LightFlowSync.Core
             _frames.Wake();
             // Begin release before doing synchronous Preference serialization
             // and storage. A slow save must not hold the network session open.
-            lock (_gate)
-            {
-                try { _save(_config); _settingsWarning = ""; }
-                catch (Exception)
-                {
-                    _settingsWarning = "The power setting could not be saved; a restart may reset it.";
-                }
-            }
+            lock (_gate) SaveChoice("power setting");
         }
 
         public void Hold(double seconds)
@@ -402,14 +371,14 @@ namespace LightFlowSync.Core
                 {
                     // An effect is playing because the picture went still: wait for it
                     // to move, or give the lights back if sync no longer wants them.
-                    if (_kept != null && !Rest(token)) continue;
-                    SetState(Control.Enabled ? (UpdateSchedule(true) ? "waiting" : "scheduled") : "off");
+                    if (_custody.Resting != null && !Rest(token)) continue;
+                    if (Control.Enabled) UpdateSchedule(true);
+                    SetState(Idle());
                     // Outside the active hours the lights are left alone: no session starts.
                     while (!token.IsCancellationRequested
                         && (!UpdateSchedule(false) || !Control.Enabled || !Receiving || _tvStandby))
                     {
-                        string idle = !Control.Enabled ? "off" : _open ? "waiting" : "scheduled";
-                        if (State != idle) SetState(idle);
+                        if (_state != Idle()) SetState(Idle());
                         _clock.WaitUntil(_clock.Now + 0.25, token, _frames.Changed);
                     }
                     token.ThrowIfCancellationRequested();
@@ -435,7 +404,7 @@ namespace LightFlowSync.Core
                     // Not an error and no backoff: look again every 10 s, quietly.
                     _error = "";
                     attempt = 0;
-                    SetState("busy");
+                    SetState(SyncState.Busy);
                     _log(ex.Message);
                     try
                     {
@@ -467,7 +436,7 @@ namespace LightFlowSync.Core
                     // Our own exception messages contain no credentials. Never
                     // expose arbitrary network/parser exception text to the UI.
                     _error = ex is BridgeException || ex is DtlsException ? ex.Message : "Hue session failed (" + ex.GetType().Name + ").";
-                    SetState("retrying");
+                    SetState(SyncState.Retrying);
                     _log(_error);
                     try
                     {
@@ -483,7 +452,7 @@ namespace LightFlowSync.Core
                     catch (ConfigurationException failure) { Fail(failure.Message); return; }
                 }
             }
-            SetState("stopped");
+            SetState(SyncState.Stopped);
         }
 
         /// <summary>
@@ -529,52 +498,31 @@ namespace LightFlowSync.Core
             catch (Exception) { _settingsWarning = failure; }
         }
 
+        /// <summary>Saves an owner's choice, warning that a restart may reset it. Call under _gate.</summary>
+        private void SaveChoice(string what) { SaveSetting("The " + what + " could not be saved; a restart may reset it."); }
+
+        /// <summary>The lights of one session: the room's channels and the snapshot to give back.</summary>
+        private sealed class SessionLights
+        {
+            public Channel[] Channels; public IReadOnlyList<string> Ids; public IReadOnlyList<JObject> Previous;
+        }
+
         private void RunSession(CancellationToken token, string areaId, CancellationToken shutdownToken, int areaRevision)
         {
             token.ThrowIfCancellationRequested();
-            SetState("connecting");
+            SetState(SyncState.Connecting);
             var startup = new SessionTiming(_clock, report => _startupReport = report, _log);
             startup.Begin("bridge");
-            var trust = CreateTrust();
-            using (IBridgeClient bridge = _makeBridge(_config.Bridge, trust))
+            using (IBridgeClient bridge = _makeBridge(_config.Bridge, CreateTrust()))
             {
                 bridge.VerifyIdentity(token);
-                Channel[] channels;
-                IReadOnlyList<string> ids;
-                IReadOnlyList<JObject> previous;
-                // Coming back from a still picture: the lights are playing an effect,
-                // so use the snapshot taken before it instead of a new one.
-                Kept kept = _kept;
-                bool reused = kept != null && string.Equals(kept.AreaId, areaId, StringComparison.OrdinalIgnoreCase);
-                Kept unrestored = _unrestored;
-                bool recovered = !reused && unrestored != null && string.Equals(unrestored.AreaId, areaId, StringComparison.OrdinalIgnoreCase);
-                if (recovered) { kept = unrestored; _log("Reconnected; keeping the light states from before the connection was lost."); }
+                // Coming back from a still picture, or after a lost connection, the
+                // lights show sync's colours or an effect: use the snapshot kept before.
+                KeptLights kept = _custody.For(areaId, out bool resting);
+                if (kept != null && !resting) _log("Reconnected; keeping the light states from before the connection was lost.");
                 // Forget the previous room's lights until this session reads its own.
                 _channels = null;
-                while (true)
-                {
-                    // Establish pinned HTTPS while the panel is open. Reading
-                    // identity changes no lights. Fetch the area and snapshot
-                    // only after release, so a long panel visit cannot leave
-                    // us with stale membership or restoration state.
-                    WaitForPlayback(token, startup);
-                    startup.Begin("area read");
-                    JObject area = bridge.Area(areaId, token);
-                    if ((string)area["status"] == "active")
-                        throw new AreaBusyException("Another app is streaming to this entertainment area.");
-                    foreach (JToken other in bridge.Areas(token))
-                        if (other is JObject otherArea && (string)otherArea["status"] == "active")
-                            throw new AreaBusyException("Another app is streaming to an entertainment area.");
-                    channels = BridgeClient.ParseChannels(area);
-                    _channels = channels;
-                    ids = reused || recovered ? kept.Ids : bridge.LightIdsFor(area, token);
-                    startup.Begin("snapshot");
-                    previous = reused || recovered ? kept.Previous : bridge.LightStates(ids, token);
-                    token.ThrowIfCancellationRequested();
-                    // A panel opened during those reads needs a new snapshot
-                    // after it closes, before the first transition write.
-                    if (Control.HoldUntil <= _clock.Now && Receiving) break;
-                }
+                SessionLights lights = ReadLights(bridge, areaId, kept, token, startup);
                 bool modified = false, startAttempted = false;
                 SenderStats stats = null;
                 var shutdown = new SessionTiming(_clock, report => _shutdownReport = report, _log, "stop");
@@ -584,96 +532,147 @@ namespace LightFlowSync.Core
                     // writes and ambiguous start timeouts as well as streaming.
                     token.ThrowIfCancellationRequested();
                     modified = true;
-                    if (reused) _kept = null;
-                    _unrestored = null;
-                    startup.Begin("prepare");
-                    bridge.SetTransitionTimeZero(ids, token);
-                    WaitForPlayback(token, startup, requireCapture: false);
-                    token.ThrowIfCancellationRequested();
-                    if (!Receiving) return;
-                    startAttempted = true;
-                    startup.Begin("area start");
-                    bridge.SetStreaming(areaId, true, token);
-                    _clock.WaitUntil(_clock.Now + 0.35, token);
-                    startup.Begin("DTLS");
-                    using (IDtlsSession transport = Connect(token))
-                    {
-                        try
-                        {
-                            _error = "";
-                            startup.Begin("first frame");
-                            var watch = new TakeoverWatch(bridge, areaId, _background, token);
-                            Latency.Reset();
-                            stats = new SenderLoop(_clock).Run(transport, _frames, channels, areaId,
-                                _config.Output, Control, token, _log, () =>
-                                {
-                                    startup.Complete();
-                                    _streamingArea = areaId;
-                                    SetState("streaming");
-                                    RefreshHealth();
-                                }, colours => _lightColours = new LightSnapshot(areaId, colours), now =>
-                                    // The active hours closing ends the session and gives the lights back.
-                                    !UpdateSchedule(false) ? SessionEnd.Schedule : watch.Check(now), Latency);
-                        }
-                        finally
-                        {
-                            _lightColours = null;
-                            _streamingArea = null;
-                            Control.ClearHighlight();
-                            if (stats?.EndReason != SessionEnd.Taken) SetState("restoring");
-                            shutdown.Begin("DTLS close");
-                        }
-                    }
+                    _custody.Take(resting);
+                    stats = Stream(bridge, areaId, lights, token, startup, shutdown, ref startAttempted);
                 }
                 finally
                 {
-                    string ended = stats?.EndReason;
-                    var extras = bridge as ILightActions;
-                    if (modified && ended == SessionEnd.Taken)
-                    {
-                        // The lights belong to the other app now: neither stop its
-                        // stream nor put our snapshot over its picture.
-                        _lightColours = null;
-                        _log("Another app took over the lights; leaving them as they are.");
-                    }
-                    else if (modified)
-                    {
-                        _lightColours = null;
-                        bool still = ended == SessionEnd.Still && extras != null && Control.Enabled && !_tvStandby
-                            && !shutdownToken.IsCancellationRequested && areaRevision == Volatile.Read(ref _areaRevision);
-                        SetState(still ? "resting" : "restoring");
-                        // Stop/off cancels session work, not the cleanup that
-                        // gives the lights back. Bound teardown independently.
-                        using (var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
-                        {
-                            if (startAttempted)
-                            {
-                                shutdown.Begin("area stop");
-                                try { bridge.SetStreaming(areaId, false, cleanup.Token); }
-                                catch (BridgeIdentityException) { throw; }
-                                catch (Exception) { _log("Could not stop the entertainment stream cleanly."); }
-                            }
-                            if (still)
-                            {
-                                shutdown.Begin("effect");
-                                _kept = new Kept(areaId, ids, previous, stats.StillFrame, areaRevision);
-                                PlayEffect(extras, previous, Control.WhenStill, cleanup.Token);
-                            }
-                            else
-                            {
-                                if (reused && extras != null) ClearEffects(extras, ids, cleanup.Token);
-                                bool tvOff = TvTurnedOff(shutdownToken, areaRevision);
-                                shutdown.Begin(tvOff ? "lights off" : "restore");
-                                // Not given back (the bridge is out of reach): keep the snapshot for the next session.
-                                if (!ApplyEnd(bridge, previous, tvOff, cleanup.Token))
-                                    _unrestored = new Kept(areaId, ids, previous, null, areaRevision);
-                            }
-                            shutdown.Complete();
-                        }
-                    }
+                    if (modified) GiveBack(bridge, areaId, lights, stats, startAttempted, resting, shutdownToken, areaRevision, shutdown);
                 }
                 if (stats?.EndReason == SessionEnd.Taken)
                     throw new AreaBusyException("Another app took over the lights.");
+            }
+        }
+
+        /// <summary>
+        /// Reads the area, checks no other app streams, and takes the snapshot,
+        /// or uses the kept one. Changes no lights.
+        /// </summary>
+        private SessionLights ReadLights(IBridgeClient bridge, string areaId, KeptLights kept, CancellationToken token, SessionTiming startup)
+        {
+            while (true)
+            {
+                // Establish pinned HTTPS while the panel is open. Reading
+                // identity changes no lights. Fetch the area and snapshot
+                // only after release, so a long panel visit cannot leave
+                // us with stale membership or restoration state.
+                WaitForPlayback(token, startup);
+                startup.Begin("area read");
+                JObject area = bridge.Area(areaId, token);
+                if ((string)area["status"] == "active")
+                    throw new AreaBusyException("Another app is streaming to this entertainment area.");
+                foreach (JToken other in bridge.Areas(token))
+                    if (other is JObject otherArea && (string)otherArea["status"] == "active")
+                        throw new AreaBusyException("Another app is streaming to an entertainment area.");
+                var lights = new SessionLights { Channels = BridgeClient.ParseChannels(area) };
+                _channels = lights.Channels;
+                lights.Ids = kept != null ? kept.Ids : bridge.LightIdsFor(area, token);
+                startup.Begin("snapshot");
+                lights.Previous = kept != null ? kept.Previous : bridge.LightStates(lights.Ids, token);
+                token.ThrowIfCancellationRequested();
+                // A panel opened during those reads needs a new snapshot
+                // after it closes, before the first transition write.
+                if (Control.HoldUntil <= _clock.Now && Receiving) return lights;
+            }
+        }
+
+        /// <summary>
+        /// Prepares the lights, starts the area and streams until the session
+        /// ends. Null when the picture stopped before the area was started.
+        /// </summary>
+        private SenderStats Stream(IBridgeClient bridge, string areaId, SessionLights lights, CancellationToken token,
+            SessionTiming startup, SessionTiming shutdown, ref bool startAttempted)
+        {
+            startup.Begin("prepare");
+            bridge.SetTransitionTimeZero(lights.Ids, token);
+            WaitForPlayback(token, startup, requireCapture: false);
+            token.ThrowIfCancellationRequested();
+            if (!Receiving) return null;
+            startAttempted = true;
+            startup.Begin("area start");
+            bridge.SetStreaming(areaId, true, token);
+            _clock.WaitUntil(_clock.Now + 0.35, token);
+            startup.Begin("DTLS");
+            SenderStats stats = null;
+            using (IDtlsSession transport = Connect(token))
+            {
+                try
+                {
+                    _error = "";
+                    startup.Begin("first frame");
+                    var watch = new TakeoverWatch(bridge, areaId, _background, token);
+                    Latency.Reset();
+                    stats = new SenderLoop(_clock).Run(transport, _frames, lights.Channels, areaId,
+                        _config.Output, Control, token, _log, () =>
+                        {
+                            startup.Complete();
+                            _streamingArea = areaId;
+                            SetState(SyncState.Streaming);
+                            RefreshHealth();
+                        }, colours => _lightColours = new LightSnapshot(areaId, colours), now =>
+                            // The active hours closing ends the session and gives the lights back.
+                            !UpdateSchedule(false) ? SessionEnd.Schedule : watch.Check(now), Latency);
+                }
+                finally
+                {
+                    _lightColours = null;
+                    _streamingArea = null;
+                    Control.ClearHighlight();
+                    if (stats?.EndReason != SessionEnd.Taken) SetState(SyncState.Restoring);
+                    shutdown.Begin("DTLS close");
+                }
+            }
+            return stats;
+        }
+
+        /// <summary>
+        /// Ends a session that changed the lights: stops the area, then plays the
+        /// effect for a still picture or gives the lights back. Leaves them alone
+        /// when another app took them over.
+        /// </summary>
+        private void GiveBack(IBridgeClient bridge, string areaId, SessionLights lights, SenderStats stats, bool startAttempted,
+            bool resting, CancellationToken shutdownToken, int areaRevision, SessionTiming shutdown)
+        {
+            string ended = stats?.EndReason;
+            _lightColours = null;
+            if (ended == SessionEnd.Taken)
+            {
+                // The lights belong to the other app now: neither stop its
+                // stream nor put our snapshot over its picture.
+                _log("Another app took over the lights; leaving them as they are.");
+                return;
+            }
+            var extras = bridge as ILightActions;
+            bool still = ended == SessionEnd.Still && extras != null && Control.Enabled && !_tvStandby
+                && !shutdownToken.IsCancellationRequested && areaRevision == Volatile.Read(ref _areaRevision);
+            SetState(still ? SyncState.Resting : SyncState.Restoring);
+            // Stop/off cancels session work, not the cleanup that
+            // gives the lights back. Bound teardown independently.
+            using (var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            {
+                if (startAttempted)
+                {
+                    shutdown.Begin("area stop");
+                    try { bridge.SetStreaming(areaId, false, cleanup.Token); }
+                    catch (BridgeIdentityException) { throw; }
+                    catch (Exception) { _log("Could not stop the entertainment stream cleanly."); }
+                }
+                if (still)
+                {
+                    shutdown.Begin("effect");
+                    _custody.KeepWhileResting(new KeptLights(areaId, lights.Ids, lights.Previous, stats.StillFrame, areaRevision));
+                    PlayEffect(extras, lights.Previous, Control.WhenStill, cleanup.Token);
+                }
+                else
+                {
+                    if (resting && extras != null) ClearEffects(extras, lights.Ids, cleanup.Token);
+                    bool tvOff = TvTurnedOff(shutdownToken, areaRevision);
+                    shutdown.Begin(tvOff ? "lights off" : "restore");
+                    // Not given back (the bridge is out of reach): keep the snapshot for the next session.
+                    if (!ApplyEnd(bridge, lights.Previous, tvOff, cleanup.Token))
+                        _custody.KeepUnrestored(new KeptLights(areaId, lights.Ids, lights.Previous, null, areaRevision));
+                }
+                shutdown.Complete();
             }
         }
 
@@ -767,9 +766,9 @@ namespace LightFlowSync.Core
         /// </summary>
         private bool Rest(CancellationToken token)
         {
-            Kept kept = _kept;
+            KeptLights kept = _custody.Resting;
             if (kept == null) return true;
-            SetState("resting");
+            SetState(SyncState.Resting);
             try
             {
                 // The end of the active hours ends the rest too, and gives the lights back.
@@ -785,7 +784,7 @@ namespace LightFlowSync.Core
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-            SetState("restoring");
+            SetState(SyncState.Restoring);
             bool tvOff = TvTurnedOff(token, kept.Revision), given = false;
             using (var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
             {
@@ -800,10 +799,9 @@ namespace LightFlowSync.Core
                 catch (BridgeIdentityException ex) when (!(ex is BridgeMovedException)) { Fail(ex.Message); }
                 catch (Exception) { _log("Could not give the lights back after the effect."); }
             }
-            _kept = null;
             // Not given back (the bridge is out of reach): keep the snapshot for
             // the next session, which would otherwise take the effect as the owner's.
-            if (!given) _unrestored = new Kept(kept.AreaId, kept.Ids, kept.Previous, null, kept.Revision);
+            _custody.EndRest(given);
             return false;
         }
 
@@ -853,7 +851,10 @@ namespace LightFlowSync.Core
             throw new DtlsException("Could not establish DTLS.");
         }
 
-        private void SetState(string state) { _state = state; _log("Hue: " + state); }
-        private void Fail(string message) { _error = message; SetState("error"); _log(message); }
+        /// <summary>The one place the state changes.</summary>
+        private void SetState(SyncState state) { _state = state; _log("Hue: " + SyncStates.WireName(state)); }
+        private void Fail(string message) { _error = message; SetState(SyncState.Error); _log(message); }
+        /// <summary>The state while no session runs: off, waiting for a picture, or outside the active hours.</summary>
+        private SyncState Idle() { return !Control.Enabled ? SyncState.Off : _open ? SyncState.Waiting : SyncState.Scheduled; }
     }
 }
