@@ -63,7 +63,7 @@ jobs:
         run: |
           awk -v v="$VERSION" '
             /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
-            found { print }
+            found && !/^\[[^]]*\]: / { print }
           ' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
             echo "See [CHANGELOG.md](CHANGELOG.md)." > notes.md
