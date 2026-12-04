@@ -2,13 +2,23 @@ import { uuid } from '../platform';
 import type { Pairs } from './protocol';
 import type { Transport } from './transport';
 
-// A stand-in for the service, for work in a desktop browser. It keeps state, so the
-// setup flow and the pickers behave as they do on a TV. All names are invented.
+// A stand-in for the service, for work in a desktop browser and for the demo build. It
+// keeps state, so the setup flow and the pickers behave as they do on a TV. All names,
+// ids and addresses are invented; addresses are from 192.0.2.0/24, kept for examples.
+// Release builds leave this file out (see main.tsx).
 
-export const SCENARIOS = ['setup', 'idle', 'syncing', 'error', 'busy-area', 'resting', 'lost-light', 'no-picture', 'no-service', 'scheduled', 'advanced'] as const;
+export const SCENARIOS = ['setup', 'idle', 'syncing', 'error', 'busy-area', 'resting', 'lost-light', 'no-picture', 'no-service', 'scheduled', 'advanced', 'many'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
-const AREAS = [
+/** The scenario named by ?state= in the address, or idle. */
+export function scenarioFrom(search: string): Scenario {
+  const wanted = new URLSearchParams(search).get('state');
+  return SCENARIOS.find((s) => s === wanted) ?? 'idle';
+}
+
+type MockArea = { id: string; name: string; lights: number; layout: number[][]; fixtures?: number[][] };
+
+const AREAS: MockArea[] = [
   {
     id: '6f1b2c3d-0001-4a00-8000-000000000001',
     name: 'Living room',
@@ -21,30 +31,69 @@ const AREAS = [
   { id: '6f1b2c3d-0002-4a00-8000-000000000002', name: 'Den', lights: 4, layout: [[-0.5, 0.9, -0.2], [0.5, 0.9, -0.2], [-0.9, -0.6, 0.3], [0.9, -0.6, 0.3]] },
   { id: '6f1b2c3d-0003-4a00-8000-000000000003', name: 'Loft', lights: 2, layout: [[-0.6, 1, 0.1], [0.6, 1, 0.1]] },
 ];
-// ?bridge=pro shows the other bridge model in the setup screens.
-const MODEL = new URLSearchParams(window.location.search).get('bridge') === 'pro' ? 'BSB003' : 'BSB002';
-const BRIDGES = [{ Id: 'mockbridge000001', Ip: '192.0.2.10', Name: 'Hue Bridge', Model: MODEL }];
 const SCENES = [
   { id: '7a2b3c4d-0001-4b00-8000-000000000001', name: 'Relax', room: 'Living room' },
   { id: '7a2b3c4d-0002-4b00-8000-000000000002', name: 'Nightlight', room: 'Living room' },
   { id: '7a2b3c4d-0003-4b00-8000-000000000003', name: 'Sunset glow', room: 'Living room' },
 ];
+
+// ?state=many: a large open-plan area, to try every list at full length. Ten lights with
+// names as long as the Hue app's, twenty accessories and forty scenes. Everything at the
+// top of this file is a plain value, never a call, so a release build drops all of it.
+const MANY_LIGHTS = [
+  ['Signe Gradient Floor Right', 'Hue gradient floor lamp'], ['Signe Gradient Floor Left', 'Hue gradient floor lamp'],
+  ['Play Gradient Lightstrip TV', 'Hue gradient lightstrip'], ['Hue Go Portable Table Lamp', 'Hue Go'],
+  ['Festavia String Lights Window', 'Hue Festavia string lights'], ['Ensis Pendant Dining Table', 'Hue Ensis pendant'],
+  ['Lightguide Bulb Ellipse Large', 'Hue Lightguide bulb'], ['Iris Table Lamp Reading Corner', 'Hue Iris'],
+  ['Centris Ceiling Spot Kitchen 3', 'Hue Centris ceiling light'], ['Gradient Lightstrip Bookshelf', 'Hue gradient lightstrip'],
+];
+const MANY_AREA: MockArea = {
+  id: '6f1b2c3d-0004-4a00-8000-000000000004',
+  name: 'Living room, kitchen and dining',
+  lights: 10,
+  layout: [[0.45, 0.8, -0.4], [0.45, 0.8, 0.4], [-0.45, 0.8, -0.4], [-0.45, 0.8, 0.4], [0, 0.8, 0.45], [-0.85, -0.2, -0.1], [0.85, -0.2, -0.1],
+    [-0.6, -0.8, 0.5], [0.6, -0.8, 0.5], [0, -0.9, 0.6], [-0.95, 0.5, 0.1], [0.95, 0.5, 0.1], [0.3, -0.5, -0.3]],
+  fixtures: [[0, 0, 1, 1], [2, 2, 3, 3], [2, 4, 4, 0], [5], [10], [9], [6], [11], [7], [12]],
+};
+const ACCESSORY_NAMES = [
+  'Dimmer switch hallway', 'Tap dial switch living room', 'Motion sensor staircase upper', 'Motion sensor staircase lower', 'Smart button bedside left',
+  'Smart button bedside right', 'Dimmer switch kitchen island', 'Outdoor motion sensor driveway', 'Tap dial switch dining room', 'Dimmer switch study',
+  'Smart button front door', 'Motion sensor bathroom', 'Dimmer switch garage', 'Smart button back door', 'Motion sensor walk-in wardrobe',
+  'Tap dial switch bedroom', 'Dimmer switch utility room', 'Outdoor motion sensor garden path', 'Smart button nursery', 'Dimmer switch guest room',
+];
+const BATTERIES = [100, 84, 9, 62, 45, 100, 5, 71, 93, 38, 27, 100, 56, 14, 88, 67, 100, 79, 31, 90];
+const manyAccessories = () => ACCESSORY_NAMES.map((name, i) => ({ name, battery: BATTERIES[i] ?? 100, low: (BATTERIES[i] ?? 100) < 15 }));
+const SCENE_NAMES = [
+  'Relax', 'Read', 'Concentrate', 'Energize', 'Nightlight', 'Rest', 'Dimmed', 'Bright', 'Sunset glow', 'Arctic aurora',
+  'Savanna sunset', 'Tropical twilight', 'Spring blossom', 'Golden pond', 'Honolulu', 'Fairfax', 'Tokyo', 'Galaxy', 'Starlight', 'Moonlight',
+  'Film night', 'Game night', 'Dinner party', 'Sunday morning', 'Late breakfast', 'Cooking', 'Cleaning', 'Homework', 'Bedtime story', 'Wake up gently',
+  'Autumn gold', 'Winter frost', 'Summer evening', 'Ocean dawn', 'Forest walk', 'Candlelight dinner', 'Cosy corner', 'Neon city', 'Lake reflection', 'Quiet hour',
+];
+const ROOMS = ['Living room, kitchen and dining', 'Kitchen', 'Dining room', 'Living room'];
+const manyScenes = () => SCENE_NAMES.map((name, i) => ({
+  id: `7a2b3c4d-1${String(i).padStart(3, '0')}-4b00-8000-000000000001`,
+  name,
+  room: ROOMS[i % ROOMS.length] ?? '',
+}));
 const PALETTE = [[255, 150, 60], [255, 70, 150], [60, 200, 255], [150, 100, 255], [80, 230, 170]];
 
 const hex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
 
 export class MockTransport implements Transport {
+  private readonly areas: MockArea[];
+  private readonly bridgeList: { Id: string; Ip: string; Name: string; Model: string }[];
+  private readonly params: URLSearchParams;
   private context = uuid();
   private stage = 'ready';
   private busy = false;
   private message = '';
   private lastRequest = '';
-  private bridges: typeof BRIDGES = [];
-  private setupAreas: typeof AREAS = [];
+  private bridges: { Id: string; Ip: string; Name: string; Model: string }[] = [];
+  private setupAreas: MockArea[] = [];
   private enabled = false;
   private state = 'stopped';
   private error = '';
-  private areaId = AREAS[0].id;
+  private areaId = AREAS[0]!.id;
   private colourMode = 'average';
   private responseMode = 'output-clocked';
   private brightness = 'standard';
@@ -57,15 +106,20 @@ export class MockTransport implements Transport {
   private darkScenes = 'follow';
   private flashLimit = 'off';
   private limits: { index: number; max: number; min: number }[] = [];
-  private limitPreview = '';
   private scenesRead = false;
   private identify = 'stop';
   private preview = '';
   private areasLoading = false;
   private first = true;
+  private manualIp = '';
   private timer = 0;
 
-  constructor(private readonly scenario: Scenario) {
+  constructor(private readonly scenario: Scenario, search = '') {
+    this.params = new URLSearchParams(search);
+    this.areas = scenario === 'many' ? [...AREAS, MANY_AREA] : AREAS;
+    // ?bridge=pro shows the other bridge model in the setup screens; ?bridge=none finds none.
+    this.bridgeList = this.params.get('bridge') === 'none' ? []
+      : [{ Id: 'mockbridge000001', Ip: '192.0.2.10', Name: 'Hue Bridge', Model: this.params.get('bridge') === 'pro' ? 'BSB003' : 'BSB002' }];
     if (scenario === 'setup') {
       this.stage = 'welcome';
       this.state = 'setup';
@@ -99,6 +153,11 @@ export class MockTransport implements Transport {
       this.darkScenes = 'glow';
       this.flashLimit = 'on';
       this.limits = [{ index: 0, max: 60, min: 10 }, { index: 2, max: 100, min: 5 }];
+    } else if (scenario === 'many') {
+      this.enabled = true;
+      this.state = 'streaming';
+      this.areaId = MANY_AREA.id;
+      this.scenesRead = true;
     } else if (scenario === 'error') {
       this.state = 'error';
       this.error = 'The bridge certificate does not match the one saved at pairing.';
@@ -116,22 +175,36 @@ export class MockTransport implements Transport {
       this.stage = 'bridges';
       this.busy = true;
       this.later(1600, () => {
-        this.bridges = BRIDGES;
+        this.bridges = this.bridgeList;
+        if (!this.bridges.length) this.message = 'No bridges found. Check the network, search again, or enter its IP address.';
         this.busy = false;
       });
     } else if (action === 'choose') {
       this.stage = 'button';
+    } else if (action === 'manual') {
+      // Only the documentation range answers, so any other address shows the failure.
+      this.busy = true;
+      this.later(1200, () => {
+        this.busy = false;
+        if (!value.startsWith('192.0.2.')) {
+          this.message = `No Hue Bridge answered at ${value}. Check the address and try again.`;
+          return;
+        }
+        this.bridges = [{ Id: 'mockbridge000002', Ip: value, Name: 'Hue Bridge', Model: 'BSB002' }];
+        this.manualIp = value;
+        this.stage = 'button';
+      });
     } else if (action === 'pair') {
       this.busy = true;
       this.later(4000, () => {
         this.stage = 'areas';
-        this.setupAreas = AREAS;
+        this.setupAreas = this.areas;
         this.busy = false;
       });
     } else if (action === 'areas') {
       this.busy = true;
       this.later(900, () => {
-        this.setupAreas = AREAS;
+        this.setupAreas = this.areas;
         this.busy = false;
       });
     } else if (action === 'area') {
@@ -169,8 +242,14 @@ export class MockTransport implements Transport {
   }
 
   private health(): string {
-    const area = AREAS.find((a) => a.id === this.areaId);
+    const area = this.areas.find((a) => a.id === this.areaId);
     if (!area) return '';
+    if (area === MANY_AREA)
+      return JSON.stringify({
+        lights: MANY_LIGHTS.map(([name, product], i) => ({ index: i, name, product, link: i === 4 ? 'weak' : 'ok', update: i === 7 ? 'installing' : 'none' })),
+        accessories: manyAccessories(),
+        bridge: { update: 'ready' },
+      });
     // In the order of the area's fixtures: the right lamp, the strip, the left lamp. The
     // names are as long as the Hue app's own defaults, so the layout is tried with them.
     const names = ['Signe Gradient Floor Right', 'Play strip light Pro', 'Signe Gradient Floor Left'];
@@ -187,7 +266,7 @@ export class MockTransport implements Transport {
   }
 
   private colours(): string {
-    const area = AREAS.find((a) => a.id === this.areaId);
+    const area = this.areas.find((a) => a.id === this.areaId);
     if (!area || this.state !== 'streaming') return '';
     const t = Date.now() / 2600;
     const flash = this.identify.startsWith('light:') ? Number(this.identify.split(':')[2]) : -1;
@@ -196,11 +275,11 @@ export class MockTransport implements Transport {
     return area.layout
       .map((_, i) => {
         const phase = t + i * 0.55;
-        const a = PALETTE[Math.floor(phase) % PALETTE.length];
-        const b = PALETTE[(Math.floor(phase) + 1) % PALETTE.length];
+        const a = PALETTE[Math.floor(phase) % PALETTE.length] ?? [0, 0, 0];
+        const b = PALETTE[(Math.floor(phase) + 1) % PALETTE.length] ?? [0, 0, 0];
         const k = phase - Math.floor(phase);
         if (flash >= 0 && area.fixtures?.[flash]?.includes(i)) return lit ? 'b3b3b3' : '000000';
-        return [0, 1, 2].map((c) => hex((a[c] + (b[c] - a[c]) * k) * lift * 0.9)).join('');
+        return [0, 1, 2].map((c) => hex(((a[c] ?? 0) + ((b[c] ?? 0) - (a[c] ?? 0)) * k) * lift * 0.9)).join('');
       })
       .join(',');
   }
@@ -229,7 +308,7 @@ export class MockTransport implements Transport {
         if (q.response_mode) this.responseMode = q.response_mode;
         if (q.brightness) this.brightness = q.brightness;
         if (q.tv_off_scene) this.tvOffScene = q.tv_off_scene;
-        if (['restore', 'off', 'sunset', 'scene'].includes(q.when_tv_off)) this.whenTvOff = q.when_tv_off;
+        if (q.when_tv_off && ['restore', 'off', 'sunset', 'scene'].includes(q.when_tv_off)) this.whenTvOff = q.when_tv_off;
         if (q.when_still) this.whenStill = q.when_still;
         if (q.picture_shape) this.pictureShape = q.picture_shape;
         if (q.active_from) this.activeFrom = q.active_from;
@@ -237,10 +316,9 @@ export class MockTransport implements Transport {
         if (q.dark_scenes) this.darkScenes = q.dark_scenes;
         if (q.flash_limit) this.flashLimit = q.flash_limit;
         if (q.light_limit) {
-          const [index, max, min] = q.light_limit.split(':').map(Number);
+          const [index = 0, max = 100, min = 0] = q.light_limit.split(':').map(Number);
           this.limits = [...this.limits.filter((l) => l.index !== index), ...(max === 100 && min === 0 ? [] : [{ index, max, min }])].sort((a, b) => a.index - b.index);
         }
-        this.limitPreview = q.light_limit_preview || '';
         if (q.identify) this.identify = q.identify;
         if (q.scenes_refresh === 'true') window.setTimeout(() => (this.scenesRead = true), 700);
         this.preview = q.brightness_preview || '';
@@ -251,9 +329,9 @@ export class MockTransport implements Transport {
         }
       }
     }
-    const area = AREAS.find((a) => a.id === this.areaId);
+    const area = this.areas.find((a) => a.id === this.areaId);
     const reply: Pairs = {
-      version: '0.1.0',
+      version: __APP_VERSION__,
       enabled: String(this.enabled),
       sending: String(this.state === 'streaming'),
       state: this.state,
@@ -271,20 +349,21 @@ export class MockTransport implements Transport {
     };
     if (this.message) reply.setup_message = this.message;
     if (this.lastRequest) reply.setup_request = this.lastRequest;
-    if (this.stage !== 'welcome' && this.stage !== 'bridges') reply.setup_bridge_ip = BRIDGES[0].Ip;
+    if (this.stage !== 'welcome' && this.stage !== 'bridges') reply.setup_bridge_ip = this.manualIp || '192.0.2.10';
     if (this.error) reply.error = this.error;
     if (area) {
       reply.area = area.name;
       reply.area_id = area.id;
     }
-    if (this.stage === 'ready') reply.areas = JSON.stringify(AREAS);
+    if (this.stage === 'ready') reply.areas = JSON.stringify(this.areas);
     if (this.areasLoading) reply.areas_loading = 'true';
-    const scene = SCENES.find((s) => s.id === this.tvOffScene);
+    const scenes = this.scenario === 'many' ? manyScenes() : SCENES;
+    const scene = scenes.find((s) => s.id === this.tvOffScene);
     if (scene) {
       reply.tv_off_scene = scene.id;
       reply.tv_off_scene_name = scene.name;
     }
-    if (this.scenesRead) reply.scenes = JSON.stringify(SCENES);
+    if (this.scenesRead) reply.scenes = JSON.stringify(scenes);
     if (this.stage === 'ready') {
       const health = this.health();
       if (health) reply.health = health;
@@ -297,7 +376,7 @@ export class MockTransport implements Transport {
     reply.flash_limit = this.flashLimit;
     reply.light_limits = JSON.stringify(this.limits);
     // ?sunset=none shows a bridge without a location.
-    reply.sunset_known = new URLSearchParams(window.location.search).get('sunset') === 'none' ? 'false' : 'true';
+    reply.sunset_known = this.params.get('sunset') === 'none' ? 'false' : 'true';
     if (this.pictureShape === 'auto') reply.shape_detected = 'four_three';
     if (this.activeFrom !== 'always') reply.sync_starts = this.activeFrom === 'sunset' ? '16:42' : this.activeFrom;
     if (this.scenario === 'advanced') reply.night_active = 'true';
