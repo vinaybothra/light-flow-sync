@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "hue/huesync/bridge.py": "ddd503687b486e9115bf2296cfeefd6d1a24c7b3ad6fdb71077f6d5c4c1444a5",
+    "hue/huesync/bridge.py": "e5d38483910addc4589feda719eaab6658f1f77b1817156fbb305e9e5610c3d3",
     "hue/huesync/service.py": "436b2a7b93131f79184bf1416a04b35026f0af132b10bbf089187944699bcf7b",
     "hue/huesync/edges.py": "7b68e5cd7e7cf2308a5ce63b17c4fa89bd53605f2046af9d9daa4acb9e645df9"
   },
