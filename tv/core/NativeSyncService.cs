@@ -22,7 +22,10 @@ namespace LightFlowSync.Core
         private readonly Action<string> _log;
         private readonly Func<BridgeSettings, BridgeTrust, IBridgeClient> _makeBridge;
         private readonly Func<BridgeSettings, CancellationToken, IDtlsSession> _connect;
-        private readonly Func<string, CancellationToken, string> _discover;
+        private readonly Func<string, bool, CancellationToken, string> _discover;
+        // The cloud lookup is asked at most once an hour while reconnecting.
+        private const double CloudLookupSeconds = 3600;
+        private double _cloudNext = double.NegativeInfinity;
         private readonly object _gate = new object();
         private CancellationTokenSource _session;
         private volatile string _state = "waiting";
@@ -105,7 +108,7 @@ namespace LightFlowSync.Core
             Action<SyncConfiguration> save, Action<string> log = null, ISyncClock clock = null,
             Func<BridgeSettings, BridgeTrust, IBridgeClient> makeBridge = null,
             Func<BridgeSettings, CancellationToken, IDtlsSession> connect = null,
-            Func<string, CancellationToken, string> discover = null, Action<Action> background = null, IWallClock wall = null)
+            Func<string, bool, CancellationToken, string> discover = null, Action<Action> background = null, IWallClock wall = null)
         {
             _wall = wall ?? SystemWallClock.Instance;
             config.Validate();
@@ -476,7 +479,13 @@ namespace LightFlowSync.Core
         {
             string id, current;
             lock (_gate) { id = _config.Bridge.Id; current = _config.Bridge.Ip; }
-            string ip = _discover(id, token);
+            // The local network every time; the internet lookup at most once an hour.
+            string ip = _discover(id, false, token);
+            if (ip == null && _clock.Now >= _cloudNext)
+            {
+                _cloudNext = _clock.Now + CloudLookupSeconds;
+                ip = _discover(id, true, token);
+            }
             if (ip == null || ip == current) return;
             BridgeSettings candidate;
             lock (_gate) candidate = _config.Bridge.At(ip);

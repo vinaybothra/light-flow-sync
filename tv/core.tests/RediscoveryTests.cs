@@ -55,7 +55,7 @@ namespace LightFlowSync.Core.Tests
             return new NativeSyncService(cfg, frames, save, clock: clock,
                 makeBridge: (settings, trust) => new Bridge(settings.Ip, net),
                 connect: (_, token) => new RecordingDtls(clock),
-                discover: (id, token) => { net.Lookups.Add(false); return net.Discovers(false); });
+                discover: (id, cloud, token) => { net.Lookups.Add(cloud); return net.Discovers(cloud); });
         }
 
         static void Publish(FrameMailbox frames, double at) { frames.Publish(1, 1, Enumerable.Repeat((byte)90, 12).ToArray(), at); }
@@ -135,7 +135,7 @@ namespace LightFlowSync.Core.Tests
             var net = new Network { Discovers = cloud => Moved };
             var sync = new NativeSyncService(NativeOracle.Config(), frames, _ => { }, clock: clock,
                 makeBridge: (settings, trust) => new PinChanged(),
-                discover: (id, token) => { net.Lookups.Add(false); return Moved; });
+                discover: (id, cloud, token) => { net.Lookups.Add(cloud); return Moved; });
             Publish(frames, 0);
             sync.Run(CancellationToken.None);
             Assert.Equal("error", sync.State);
@@ -154,6 +154,28 @@ namespace LightFlowSync.Core.Tests
             public void SetStreaming(string id, bool start, CancellationToken token) { }
             public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token) { return 0; }
             public void Dispose() { }
+        }
+
+        [Fact]
+        public void ReconnectingAsksTheLocalNetworkEveryTimeAndTheCloudAtMostOnceAnHour()
+        {
+            var clock = new VirtualClock(4000);
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var net = new Network { BridgeAt = null };
+            // A picture that stays current, so every attempt is a reconnect.
+            var sync = Make(clock, frames, net, _ => { }, c => c.Output.IdleAfterSeconds = 10000);
+            Publish(frames, 0);
+            int atHalfHour = 0;
+            clock.At(1800, () => atHalfHour = net.Lookups.Count(cloud => cloud));
+            clock.At(3700, stop.Cancel);
+            sync.Run(stop.Token);
+
+            int local = net.Lookups.Count(cloud => !cloud), viaCloud = net.Lookups.Count(cloud => cloud);
+            Assert.Equal(1, atHalfHour);
+            Assert.Equal(2, viaCloud);
+            // Every attempt looked on the local network; the backoff ends at 30 s.
+            Assert.True(local > 100, "local lookups: " + local);
         }
     }
 }
