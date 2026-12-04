@@ -96,6 +96,28 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void AnOldCertificateFailureIsNotReportedForALaterLostConnection()
+        {
+            var mock = new MockProcess();
+            bool running = true;
+            try
+            {
+                var settings = mock.Config.Bridge;
+                settings.CertificateSha256 = null;
+                int saves = 0;
+                var trust = new BridgeTrust(settings.Id, null, pin => { if (saves++ == 0) throw new IOException("synthetic storage failure"); });
+                using (var client = new BridgeClient(settings, trust))
+                {
+                    Assert.Throws<ConfigurationException>(() => client.VerifyIdentity(CancellationToken.None));
+                    client.VerifyIdentity(CancellationToken.None);
+                    mock.Dispose(); running = false;
+                    Assert.Throws<BridgeConnectionException>(() => client.VerifyIdentity(CancellationToken.None));
+                }
+            }
+            finally { if (running) mock.Dispose(); }
+        }
+
+        [Fact]
         public void PinnedHttpsStartsStreamsAndOpenSslReceivesTheExactPythonPacket()
         {
             using (var mock = new MockProcess())

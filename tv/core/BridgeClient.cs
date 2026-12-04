@@ -31,7 +31,9 @@ namespace LightFlowSync.Core
         private readonly BridgeSettings _settings;
         private readonly HttpClient _http;
         private readonly Action<string> _log;
-        private Exception _trustFailure;
+        // The last certificate check's failure, written on a TLS thread and read
+        // by the request that failed. A later check that passes clears it.
+        private volatile Exception _trustFailure;
 
         public BridgeClient(BridgeSettings settings, BridgeTrust trust, Action<string> log = null)
         {
@@ -40,7 +42,7 @@ namespace LightFlowSync.Core
             var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false };
             handler.ServerCertificateCustomValidationCallback = (request, cert, chain, errors) =>
             {
-                try { trust.Verify(cert == null ? null : cert.RawData); return true; }
+                try { trust.Verify(cert == null ? null : cert.RawData); _trustFailure = null; return true; }
                 catch (Exception ex) { _trustFailure = ex; return false; }
             };
             _http = CreateHttp(handler);
@@ -328,7 +330,8 @@ namespace LightFlowSync.Core
                 }
                 catch (HttpRequestException)
                 {
-                    if (_trustFailure != null) throw _trustFailure;
+                    Exception trustFailure = _trustFailure;
+                    if (trustFailure != null) throw trustFailure;
                     throw new BridgeConnectionException("Could not reach the bridge over HTTPS.");
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is ObjectDisposedException)

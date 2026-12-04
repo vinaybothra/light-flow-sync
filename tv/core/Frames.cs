@@ -107,10 +107,11 @@ namespace LightFlowSync.Core
         private readonly object _gate = new object();
         private readonly AutoResetEvent _changed = new AutoResetEvent(false);
         private EdgeFrame _latest;
-        private long _sequence;
+        private long _sequence, _repaired, _dropped;
         public WaitHandle Changed { get { return _changed; } }
-        public long RepairedZones { get; private set; }
-        public long DroppedFrames { get; private set; }
+        // 64-bit counters are read under the lock: a 32-bit TV could see half a write.
+        public long RepairedZones { get { lock (_gate) return _repaired; } }
+        public long DroppedFrames { get { lock (_gate) return _dropped; } }
 
         public bool Publish(int h, int v, byte[] rgb, double capturedAt, bool repair = true, ColourPalette[] palettes = null, byte[] rawRgb = null,
                             double? captureReturnedAt = null, double? publishedAt = null, bool hasBottom = true)
@@ -156,8 +157,8 @@ namespace LightFlowSync.Core
             }
             lock (_gate)
             {
-                RepairedZones += repaired;
-                if (zones == null) { DroppedFrames++; return false; }
+                _repaired += repaired;
+                if (zones == null) { _dropped++; return false; }
                 _latest = new EdgeFrame(h, v, zones, capturedAt, ++_sequence, palettes, rawZones, returned, published, hasBottom);
                 _changed.Set();
             }

@@ -12,6 +12,7 @@ namespace LightFlowSync.Core
     {
         private readonly IWallClock _wall;
         private volatile bool _open = true;
+        // Guarded by _gate, like everything UpdateSchedule changes.
         private double _scheduleCheckedAt = double.NegativeInfinity;
         // Today's sunset from the bridge, and when it was last read (monotonic).
         // Ticks, or -1 when unknown: read and written whole across threads.
@@ -71,18 +72,20 @@ namespace LightFlowSync.Core
         /// </summary>
         internal bool UpdateSchedule(bool force)
         {
-            double now = _clock.Now;
-            if (!force && now - _scheduleCheckedAt < ScheduleCheckSeconds) return _open;
-            _scheduleCheckedAt = now;
-            DateTime local = LocalNow;
-            string activeFrom, nightFrom;
-            lock (_gate) { activeFrom = _config.Tv.ActiveFrom; nightFrom = _config.Tv.NightFrom; }
-            bool open = Advanced.IsOpen(local, activeFrom, _sunset);
-            if (open != _open) _log(open ? "Active hours: sync may start." : "Outside the active hours; the lights are left alone.");
-            _open = open;
-            bool night = Advanced.NightActive(local, nightFrom);
-            if (night != Control.NightActive) { Control.SetNightActive(night); _log(night ? "Night comfort on." : "Night comfort off."); }
-            return open;
+            // The sender, the chores and the launcher's settings all call this.
+            lock (_gate)
+            {
+                double now = _clock.Now;
+                if (!force && now - _scheduleCheckedAt < ScheduleCheckSeconds) return _open;
+                _scheduleCheckedAt = now;
+                DateTime local = LocalNow;
+                bool open = Advanced.IsOpen(local, _config.Tv.ActiveFrom, _sunset);
+                if (open != _open) _log(open ? "Active hours: sync may start." : "Outside the active hours; the lights are left alone.");
+                _open = open;
+                bool night = Advanced.NightActive(local, _config.Tv.NightFrom);
+                if (night != Control.NightActive) { Control.SetNightActive(night); _log(night ? "Night comfort on." : "Night comfort off."); }
+                return open;
+            }
         }
 
         private void SaveAdvanced(string what)
