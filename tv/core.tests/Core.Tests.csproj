@@ -20,6 +20,14 @@
          here, at the same version as the TV core's, only to hide its compile
          assets, so test code binds to the same private JSON assembly as the TV. -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" ExcludeAssets="compile" />
+    <!-- The TV loads Bouncy Castle's netstandard2.0 build, so the tests load
+         that one too, not the net6.0 build NuGet would pick here. The net6.0
+         build's datagram interface has extra members that Core, built for
+         netstandard2.0, does not implement. Keep the version equal to Core's. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" ExcludeAssets="compile;runtime" GeneratePathProperty="true" />
+    <Reference Include="BouncyCastle.Cryptography">
+      <HintPath>$(PkgBouncyCastle_Cryptography)/lib/netstandard2.0/BouncyCastle.Cryptography.dll</HintPath>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>
