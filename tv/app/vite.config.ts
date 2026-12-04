@@ -1,8 +1,20 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+// The product version comes from VERSION at the repository root. tv/packaging/build.sh
+// passes APP_VERSION, which adds "-dev" for development packages.
+const version = process.env.APP_VERSION || readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
+if (!version) throw new Error('VERSION is empty');
+
+// A release build (APP_RELEASE=1) takes nothing from tv/app/.env* files or from VITE_*
+// variables in the environment: those switch on development features.
+const release = process.env.APP_RELEASE === '1';
+if (release) {
+  const leaked = Object.keys(process.env).filter((name) => name.startsWith('VITE_'));
+  if (leaked.length) throw new Error('release build with ' + leaked.join(', ') + ' set');
+}
 
 // The Tizen web runtime loads the widget from file://, where module scripts and
 // crossorigin requests are refused: ship one classic deferred script instead.
@@ -20,6 +32,8 @@ function tizenWidget(): Plugin {
 
 export default defineConfig({
   base: './',
+  // A folder with no .env files in it, so none are read for a release.
+  envDir: release ? fileURLToPath(new URL('./node_modules/.no-env/', import.meta.url)) : undefined,
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [react(), tizenWidget()],
   server: { host: '127.0.0.1' },

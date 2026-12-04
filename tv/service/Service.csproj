@@ -5,6 +5,10 @@
     <TargetFramework>tizen50</TargetFramework>
     <AssemblyName>LightFlowSync.Service</AssemblyName>
     <RootNamespace>LightFlowSync.Service</RootNamespace>
+    <!-- The product version, from VERSION at the repository root unless the build
+         passes one (tv/packaging/build.sh adds "-dev" for development packages).
+         It reaches PanelProtocol.Version through the informational version. -->
+    <Version Condition="'$(Version)' == ''">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">

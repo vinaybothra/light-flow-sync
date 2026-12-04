@@ -6,7 +6,11 @@ namespace LightFlowSync.Panel
     // the wire contract can be checked without loading native libraries.
     internal static class PanelProtocol
     {
-        public const string Version = "0.1.0";
+        // The product version the build stamped on this assembly (VERSION at the
+        // repository root, with "-dev" on development packages), without build metadata.
+        public static readonly string Version = (System.Reflection.CustomAttributeExtensions
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(PanelProtocol).Assembly)
+            ?.InformationalVersion ?? "").Split('+')[0];
 
         public static void WriteSetup(Action<string, string> add, LightFlowSync.Core.PairingStatus status)
         {
