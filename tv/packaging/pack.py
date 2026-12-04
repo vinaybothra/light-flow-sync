@@ -222,6 +222,9 @@ def main():
     entries["config.xml"] = merged_config(config, manifest).encode("utf-8")
     entries["res/wgt/config.xml"] = config.encode("utf-8")
     entries["res/wgt/icon.png"] = args.icon.read_bytes()
+    # Installers that list the package (Apps2Samsung's signed lists) read the icon the root
+    # config.xml names from the package root, so it is there too.
+    entries["icon.png"] = entries["res/wgt/icon.png"]
     for path in sorted(args.web.rglob("*")):
         if path.is_file():
             entries["res/wgt/" + path.relative_to(args.web).as_posix()] = path.read_bytes()

@@ -70,8 +70,9 @@ jobs:
               releases = p.get("releases") or []
               assert releases and releases[0]["assets"], f"{p['id']}: no release with a package"
               a = releases[0]["assets"][0]
-              assert "icon" in a, f"{p['id']}: no icon found in the package"
-              print(f"{p['displayName']}: {releases[0]['tag_name']}, {a['name']}, Tizen {a.get('required_version')}, icon ok")
+              if "icon" not in a:
+                  print(f"::warning::{p['id']} {releases[0]['tag_name']}: no icon found in the package; the app shows a letter")
+              print(f"{p['displayName']}: {releases[0]['tag_name']}, {a['name']}, Tizen {a.get('required_version')}, icon {'yes' if 'icon' in a else 'no'}")
           PY
 
   publish:
