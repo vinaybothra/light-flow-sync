@@ -286,6 +286,38 @@ namespace LightFlowSync.Core.Tests
             }
         }
 
+        [Fact]
+        public void PicturesTakenWhileTheMenuHoldsTheLightsAreNotCountedAsDropped()
+        {
+            var clock = new VirtualClock();
+            using (var mailbox = new FrameMailbox())
+            {
+                byte[] grey = Enumerable.Repeat((byte)128, 12).ToArray();
+                mailbox.Publish(1, 1, grey, clock.Now);
+                var control = new StreamControl(true, responseMode: ResponseModes.Current);
+                var meter = new LatencyMeter();
+                var transport = new RecordingDtls(clock);
+                transport.AfterSend = () =>
+                {
+                    int n = transport.Sends.Count;
+                    if (n == 2)
+                    {
+                        // The menu holds the lights while 40 pictures arrive.
+                        control.Hold(clock.Now, .5);
+                        for (int i = 0; i < 40; i++) mailbox.Publish(1, 1, grey, clock.Now);
+                    }
+                    // Back to live: two pictures arrive between packets, so one is dropped.
+                    if (n == 30) { mailbox.Publish(1, 1, grey, clock.Now); mailbox.Publish(1, 1, grey, clock.Now); }
+                    if (n == 32) control.SetEnabled(false);
+                };
+                var cfg = NativeOracle.Config();
+                var channels = new[] { new Channel(0, -1, 1, 0, light: LightA) };
+                new SenderLoop(clock).Run(transport, mailbox, channels, cfg.Area.Id, cfg.Output, control, CancellationToken.None, latency: meter);
+                var json = Newtonsoft.Json.Linq.JObject.Parse(meter.Json(clock.Now));
+                Assert.Equal(1, (int)json["skipped_total"]);
+            }
+        }
+
         static double[] Peaks(string hex)
         {
             byte[] message = Convert.FromHexString(hex);

@@ -251,6 +251,9 @@ namespace LightFlowSync.Core
             double nextStats = _clock.Now + output.StatsIntervalSeconds;
             double nextColours = _clock.Now;
             long lastSequence = -1;
+            // Captures missed while the menu held the lights, or while no picture
+            // came, were never meant to be sent, so the latency meter does not count them.
+            bool countGaps = false;
             byte[] lastMessage = null;
             byte[] black = null;
             // What the last picture sent was made from. When the menu starts
@@ -299,6 +302,7 @@ namespace LightFlowSync.Core
                             heldVersion = control.ShapingVersion;
                         }
                         response.Reset(); targets = null;
+                        countGaps = false;
                         if (lastMessage == null)
                         {
                             if (black == null) black = (byte[])encoder.EncodeBlack().Clone();
@@ -324,19 +328,21 @@ namespace LightFlowSync.Core
                         if (black == null) black = (byte[])encoder.EncodeBlack().Clone();
                         lastMessage = black;
                         lastFrame = null;
+                        countGaps = false;
                         stats.Idle++;
                     }
                     else
                     {
                         double age = Math.Max(0, now - frame.CapturedAt);
                         bool fresh = frame.Sequence != lastSequence;
-                        if (fresh) { stats.Fresh++; firstSend = frame; if (lastSequence >= 0 && frame.Sequence > lastSequence + 1) skipped = frame.Sequence - lastSequence - 1; }
+                        if (fresh) { stats.Fresh++; firstSend = frame; if (countGaps && frame.Sequence > lastSequence + 1) skipped = frame.Sequence - lastSequence - 1; }
                         else stats.Repeated++;
                         stats.TotalAgeSeconds += age;
                         stats.TotalPublicationAgeSeconds += Math.Max(0, now - frame.PublishedAt);
                         stats.MaxAgeSeconds = Math.Max(stats.MaxAgeSeconds, age);
                         if (age > period) stats.Late++;
                         lastSequence = frame.Sequence;
+                        countGaps = true;
                         frames.Acknowledge(lastSequence);
                         if (map == null || map.HCount != frame.HCount || map.VCount != frame.VCount || map.HasBottom != frame.HasBottom)
                         {
