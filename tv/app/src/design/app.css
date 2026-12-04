@@ -68,7 +68,8 @@ button:focus { outline: none; }
 .dot.live { animation: pulse 1.8s var(--ease-in-out) infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-.hints { flex: none; height: 32px; display: flex; align-items: center; gap: var(--s-4); color: var(--faint); font-size: var(--t-caption); }
+/* Kept a full step clear of the content above, so nothing, focused or not, runs into it. */
+.hints { flex: none; height: 32px; margin-top: var(--s-4); display: flex; align-items: center; gap: var(--s-4); color: var(--faint); font-size: var(--t-caption); }
 .hints b { color: var(--muted); font-weight: 600; margin-right: 8px; }
 
 .eyebrow { font: 600 var(--t-label)/1 var(--font-body); letter-spacing: 3px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 14px; }
@@ -104,6 +105,8 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
   pointer-events: none;
 }
 .focusable[data-focus] { transform: scale(1.045); z-index: 2; }
+/* Wide cards grow less, so a focused option stays inside the safe area and clear of its neighbours. */
+.option.focusable[data-focus] { transform: scale(1.02); }
 .btn { --focus-r: var(--r-pill); }
 .tile, .option { --focus-r: var(--r-m); }
 /* One outline when focused: the ring replaces the card's own hairline. */
@@ -129,7 +132,8 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .btn.quiet { background: var(--surface-strong); border: 1px solid var(--line); }
 .btn.danger { background: rgba(255, 133, 133, 0.16); border: 1px solid rgba(255, 133, 133, 0.5); color: var(--danger-text); }
 .btn svg { width: 34px; height: 34px; }
-.actions { display: flex; gap: var(--s-3); align-items: center; }
+/* Wide enough that a focused button's ring stays clear of the next button. */
+.actions { display: flex; gap: var(--s-4); align-items: center; }
 
 .spinner {
   width: 34px;
@@ -155,7 +159,7 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .hero > *:nth-child(4) { animation-delay: 120ms; }
 @keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
 
-.tiles { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-3); margin: var(--s-4) 0 var(--s-3); }
+.tiles { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-3); margin-top: var(--s-4); }
 .tile {
   display: flex;
   flex-direction: column;
@@ -203,7 +207,10 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .room.wall .room-label.tv { top: 50%; margin-top: -9px; }
 .room.wall .light i { left: -110px; top: -110px; width: 220px; height: 220px; }
 .room.small.wall .light i { left: -30px; top: -30px; width: 60px; height: 60px; }
-.room-caption { position: absolute; left: 28px; bottom: 22px; right: 28px; font-size: var(--t-caption); color: var(--muted); display: flex; justify-content: space-between; }
+.room-caption { position: absolute; left: 28px; bottom: 22px; right: 28px; font-size: var(--t-caption); color: var(--muted); display: flex; justify-content: space-between; gap: var(--s-3); }
+/* Long light names shorten with an ellipsis instead of running past the map's edge. */
+.room-caption > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-caption > :last-child { text-align: right; }
 .light { position: absolute; width: 0; height: 0; }
 .light i {
   position: absolute;
@@ -282,14 +289,15 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 
 .split { flex: 1; display: grid; grid-template-columns: 640px minmax(0, 1fr); gap: var(--s-7); align-items: center; min-height: 0; }
 .split-text { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; }
-.options { display: flex; flex-direction: column; gap: 18px; }
+/* A full step between options: a focused card's ring (7px) still leaves clear space to the next. */
+.options { display: flex; flex-direction: column; gap: var(--s-3); }
 .option {
   display: flex;
   align-items: center;
   gap: var(--s-3);
   width: 100%;
-  min-height: 112px;
-  padding: 18px 30px;
+  min-height: 104px;
+  padding: 14px 30px;
   border-radius: var(--r-m);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -307,6 +315,7 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 
 /* Lights and accessories. */
 .lights-map { width: 100%; height: 330px; }
+.lights-map .room { height: 100%; }
 .option-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--good); flex: none; box-shadow: 0 0 0 6px rgba(95, 227, 161, 0.14); }
 .option-dot.warn { background: var(--warn); box-shadow: 0 0 0 6px rgba(255, 193, 94, 0.14); }
 .option-dot.bad { background: var(--bad); box-shadow: 0 0 0 6px rgba(255, 133, 133, 0.14); }
@@ -316,7 +325,7 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .battery::after { content: ''; position: absolute; right: -6px; top: 5px; width: 3px; height: 8px; border-radius: 0 2px 2px 0; background: var(--muted); }
 .battery i { display: block; height: 100%; border-radius: 2px; background: var(--good); transform-origin: left; transform: scaleX(var(--level, 1)); }
 .battery.low i { background: var(--bad); }
-.skeleton { height: 112px; border-radius: var(--r-m); background: var(--surface); animation: shimmer 1.4s var(--ease-in-out) infinite alternate; }
+.skeleton { height: 104px; border-radius: var(--r-m); background: var(--surface); animation: shimmer 1.4s var(--ease-in-out) infinite alternate; }
 @keyframes shimmer { from { opacity: 0.45; } to { opacity: 1; } }
 .calm .skeleton { animation: none; }
 /* A small link under Home's buttons when a light needs a look. */

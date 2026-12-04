@@ -148,8 +148,9 @@ export class MockTransport implements Transport {
   private health(): string {
     const area = AREAS.find((a) => a.id === this.areaId);
     if (!area) return '';
-    // In the order of the area's fixtures: the right lamp, the strip, the left lamp.
-    const names = ['Floor lamp right', 'TV strip', 'Floor lamp left'];
+    // In the order of the area's fixtures: the right lamp, the strip, the left lamp. The
+    // names are as long as the Hue app's own defaults, so the layout is tried with them.
+    const names = ['Signe Gradient Floor Right', 'Play strip light Pro', 'Signe Gradient Floor Left'];
     const products = ['Hue gradient floor lamp', 'Hue gradient lightstrip', 'Hue gradient floor lamp'];
     const lostLight = this.scenario === 'lost-light';
     return JSON.stringify({
