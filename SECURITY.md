@@ -24,8 +24,18 @@ the advisory is published, with credit to you unless you prefer otherwise.
 
 ## Scope
 
-In scope: the TV service and launcher, the engine in `tv/core/`, the packaging scripts
-and the bridge probe, including how they store the pairing key and verify the bridge.
+| Part | Status |
+| --- | --- |
+| The TV app: the service and launcher in `tv/`, the engine in `tv/core/`, the packaging scripts, including how they store the pairing key and verify the bridge | In scope |
+| The bridge probe in `tools/bridge-probe/` | In scope |
+| `hue/`, an earlier desktop service kept as reference code. It generates the engine's test fixtures and runs the mock bridge in the tests; it is not part of the TV app | Reports accepted; fixed as reference code |
+| The Hue Bridge firmware, Samsung's TV firmware, and the third-party installer used to sideload the package | Out of scope. Report those to their makers |
 
-Out of scope: the Hue Bridge firmware, Samsung's TV firmware, and the third-party
-installer used to sideload the package. Report those to their makers.
+## What the TV app sends outside your home network
+
+Only a lookup of the bridge's address. Setup looks for the bridge on your network first
+(mDNS) and, if that finds nothing, asks Philips' public discovery service
+`discovery.meethue.com`, which answers with the bridge's local address. Automatic
+reconnect uses mDNS on each attempt and that public lookup at most once an hour. Nothing
+else leaves the home network: the pairing key, the picture and the colours go only to
+the bridge.

@@ -63,7 +63,7 @@ sequenceDiagram
 
   rect rgba(127, 127, 127, 0.12)
     Note over S,B: Once, during setup
-    S->>B: Discover (mDNS)
+    S->>B: Discover (mDNS, then the public lookup)
     S->>B: Read the certificate
     Note over S: Certificate must name the bridge id.<br/>Its fingerprint is pinned
     S->>B: Pair, after the link button is pressed
@@ -87,7 +87,7 @@ sequenceDiagram
 
 | Step | Detail |
 | --- | --- |
-| **Discover** | mDNS `_hue._tcp.local`. The engine also accepts a typed address; the launcher does not offer that yet |
+| **Discover** | mDNS `_hue._tcp.local` first. If that finds nothing, Philips' public discovery service `discovery.meethue.com`, which answers with the bridge's local address; see [What leaves the home network](#what-leaves-the-home-network). The engine also accepts a typed address; the launcher does not offer that yet |
 | **Trust** | The bridge certificate's subject CN must equal the bridge id. Its SHA-256 fingerprint is pinned at pairing; a later change fails closed |
 | **Pair** | Link button, then `POST /api` with `generateclientkey`. The bridge returns an application key and a stream key |
 | **Area** | `GET /clip/v2/resource/entertainment_configuration` gives each channel's id and position, and which segment of which light each channel colours. The launcher gets the positions and, per light, the channel of each segment, with no ids, so it can draw every light whole |
@@ -247,6 +247,22 @@ move.
   certificate must name that id and match the pinned fingerprint.
 - **Packages carry no credentials.** Each TV pairs for itself.
 
+### What leaves the home network
+
+Only a lookup of the bridge's address, and only when mDNS on the local network does not
+find the bridge.
+
+| When | Local search | Public lookup (`discovery.meethue.com`) |
+| --- | --- | --- |
+| Setup searches for the bridge | mDNS first | If mDNS finds nothing. The answer is the bridge's address on the local network |
+| Automatic reconnect | mDNS on every attempt | At most once an hour |
+
+The lookup is a plain HTTPS request with no credentials; Philips sees the home's public
+IP address. A bridge found this way goes through the same identity checks as one found
+by mDNS. Everything else stays on the local network: the picture, the colours, the keys
+and the settings travel only between the TV and the bridge. The service also reads the
+TV's own device interface on `127.0.0.1` to notice standby.
+
 > [!IMPORTANT]
 > Certificate renewal on a bridge is treated as a failure that needs pairing again.
 > Relaxing this would mean validating against the bridge root certificate, not accepting
@@ -260,7 +276,7 @@ move.
 | Another client takes the area mid-session | End without stopping or restoring; state `busy` until it is free |
 | A light stops answering | Health marks it `lost`; Home shows a note and the map draws it dashed |
 | Capture stalls or returns errors | Fade the lights rather than hold a stale colour; report capture health |
-| Bridge unreachable during a session | After 20 s of failed reads the session ends (`lost`) and the service reconnects with backoff, finding a moved bridge by mDNS. If the lights could not be restored then, the next session keeps the first snapshot instead of saving sync's own colours |
+| Bridge unreachable during a session | After 20 s of failed reads the session ends (`lost`) and the service reconnects with backoff, finding a moved bridge by mDNS on each attempt and by the public lookup at most once an hour. If the lights could not be restored then, the next session keeps the first snapshot instead of saving sync's own colours |
 | Certificate does not match | Stop before sending; ask for pairing again |
 | Launcher closed | Service continues; reopening shows live state |
 | TV turned off | Measured on a 2024 TV: standby is reported after about 4 s, while the sampler keeps returning frames and the service keeps running for about 20 s before it is frozen without a shutdown call. The power check acts inside that window; without it, the bridge times the stream out and the lights keep their last colour |

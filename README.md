@@ -45,7 +45,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 | --- | --- |
 | 📺 **Runs on the TV** | No HDMI sync box between your sources and the TV, and no camera pointed at the screen |
 | 🎮 **Every source** | Built-in apps, HDMI inputs and protected streaming video all drive the lights |
-| 🏠 **Stays at home** | The TV talks to the bridge on your network. No account, no cloud, no subscription |
+| 🏠 **Stays at home** | The TV streams to the bridge on your network. No account and no subscription. Only a lookup of the bridge's address can go outside ([FAQ](#faq)) |
 | 🔐 **Careful with your bridge** | Checks the bridge's identity before it sends the pairing key, and restores your lights when sync stops |
 | 🎛️ **Made for the remote** | Setup, settings and diagnostics are all driven with the arrows, **OK** and **Back** |
 | 🔓 **Open source** | MIT licensed, with tests that run against a mock bridge on any computer |
@@ -53,7 +53,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 ## How it works
 
 The TV measures its own picture and streams the colours to a Hue Bridge over your home
-network. Nothing leaves your home.
+network. The picture and the colours never leave your home.
 
 ```mermaid
 flowchart LR
@@ -335,9 +335,18 @@ starts again by itself when the other app stops.
 
 <br>
 
-No. The TV talks only to your Hue Bridge, over your local network, and to its own device
-interface on the TV itself to notice when it is turned off. There is no account,
-no analytics and no cloud service.
+Only a lookup of the bridge's address. Everything else stays between the TV and your Hue
+Bridge on your local network.
+
+| When | What the TV does |
+| --- | --- |
+| Setup searches for the bridge | Looks on your network first (mDNS). If that finds nothing, asks Philips' public discovery service, `discovery.meethue.com`, which answers with the bridge's address on your network |
+| The bridge has gone missing | Looks on your network each time it tries again, and asks the public service at most once an hour |
+
+That lookup is an ordinary HTTPS request, so Philips sees your home's public IP address.
+Nothing else leaves your home network: not the picture, the colours, the pairing key or
+your settings. The app also talks to the TV's own device interface to notice when the TV
+turns off. There is no account and no analytics.
 
 </details>
 
