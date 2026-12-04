@@ -25,7 +25,8 @@ namespace LightFlowSync.Panel
             string startup = null, string shutdown = null, string colourMode = null,
             string areaId = null, string areas = null, string areasError = null, bool areasLoading = false, string responseMode = null,
             string capture = null, string lightColours = null, string captureProblem = null, string brightness = null,
-            string updateVersion = null, string whenTvOff = null)
+            string updateVersion = null, string whenTvOff = null, string tvOffScene = null, string tvOffSceneName = null,
+            string whenStill = null, string health = null, string scenes = null)
         {
             add("version", Version);
             add("enabled", enabled ? "true" : "false");
@@ -41,6 +42,12 @@ namespace LightFlowSync.Panel
             Optional(add, "response_mode", responseMode);
             Optional(add, "brightness", brightness);
             Optional(add, "when_tv_off", whenTvOff);
+            Optional(add, "tv_off_scene", tvOffScene);
+            Optional(add, "tv_off_scene_name", tvOffSceneName);
+            Optional(add, "when_still", whenStill);
+            // JSON, present once read: the area's light health, and its scenes.
+            Optional(add, "health", health);
+            Optional(add, "scenes", scenes);
             Optional(add, "area_id", areaId);
             Optional(add, "areas", areas);
             Optional(add, "areas_error", areasError);

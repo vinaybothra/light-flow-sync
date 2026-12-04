@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using LightFlowSync.Core;
+using LightFlowSync.Panel;
 using Xunit;
 
 namespace LightFlowSync.Core.Tests
@@ -413,6 +414,25 @@ namespace LightFlowSync.Core.Tests
             JArray found = BridgeClient.ScenesFor(scenes, groups, new[] { "l1", "l2" });
             Assert.Equal(new[] { "Bright", "Relax" }, found.Select(s => (string)s["name"]));
             Assert.All(found, s => Assert.Equal("Living room", (string)s["room"]));
+        }
+
+        [Fact]
+        public void TheStatusCarriesTheNewChoicesAndReportsOnlyWhenKnown()
+        {
+            var pairs = new Dictionary<string, string>();
+            PanelProtocol.WriteStatus((k, v) => pairs.Add(k, v), true, true, "resting", "Room", "", "", "",
+                whenTvOff: "scene", tvOffScene: SceneId, tvOffSceneName: "Relax", whenStill: "candle",
+                health: "{\"lights\":[]}", scenes: "[]");
+            Assert.Equal("resting", pairs["state"]);
+            Assert.Equal("scene", pairs["when_tv_off"]);
+            Assert.Equal(SceneId, pairs["tv_off_scene"]);
+            Assert.Equal("Relax", pairs["tv_off_scene_name"]);
+            Assert.Equal("candle", pairs["when_still"]);
+            Assert.Equal("{\"lights\":[]}", pairs["health"]);
+            pairs.Clear();
+            PanelProtocol.WriteStatus((k, v) => pairs.Add(k, v), true, true, "streaming", "Room", "", "", "", health: "");
+            Assert.False(pairs.ContainsKey("health"));
+            Assert.False(pairs.ContainsKey("tv_off_scene"));
         }
 
         // ---- What is sent to the bridge ----

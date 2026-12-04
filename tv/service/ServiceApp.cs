@@ -99,7 +99,13 @@ namespace HueSyncProbe
                             if (request.ExtraData.TryGet("colour_mode", out string mode)) sync?.SetColourMode(mode);
                             if (request.ExtraData.TryGet("response_mode", out string response)) sync?.SetResponseMode(response);
                             if (request.ExtraData.TryGet("brightness", out string brightness)) sync?.SetBrightness(brightness);
+                            // The scene first, so choosing "scene" never points at none.
+                            if (request.ExtraData.TryGet("tv_off_scene", out string scene)) sync?.SetTvOffScene(scene);
                             if (request.ExtraData.TryGet("when_tv_off", out string tvOff)) sync?.SetWhenTvOff(tvOff);
+                            if (request.ExtraData.TryGet("when_still", out string still)) sync?.SetWhenStill(still);
+                            if (request.ExtraData.TryGet("identify", out string find)) sync?.Identify(find);
+                            if (request.ExtraData.TryGet("health_refresh", out string health) && health == "true") sync?.RefreshHealth();
+                            if (request.ExtraData.TryGet("scenes_refresh", out string scenes) && scenes == "true") sync?.RefreshScenes();
                             // Sent only while the menu's brightness picker is open. A request
                             // without it, including the close request, ends the preview.
                             request.ExtraData.TryGet("brightness_preview", out string preview);
@@ -145,7 +151,9 @@ namespace HueSyncProbe
                 , capture: runtime?.CaptureReport
 #endif
                 , lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
-                brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff);
+                brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff,
+                tvOffScene: sync?.TvOffScene, tvOffSceneName: sync?.TvOffSceneName, whenStill: sync?.WhenStill,
+                health: sync?.HealthJson, scenes: sync?.ScenesJson);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);

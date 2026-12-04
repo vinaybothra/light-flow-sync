@@ -11,7 +11,7 @@ namespace HueSyncProbe
     {
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
         private readonly FrameMailbox _frames = new FrameMailbox();
-        private readonly Thread _capture, _sender, _power;
+        private readonly Thread _capture, _sender, _power, _chores;
         private readonly object _stopGate = new object();
         private volatile string _captureTiming = "";
         public NativeSyncService Sync { get; }
@@ -29,6 +29,13 @@ namespace HueSyncProbe
             CaptureHealth = new CaptureHealth(() => Sync.Control.HoldUntil > MonotonicClock.Instance.Now);
             Sync.Hold(8);
             _sender = new Thread(() => Sync.Run(_stop.Token)) { IsBackground = true, Name = "huesync-stream" };
+            // Finding lights, health and scenes: bridge reads the stream never waits for.
+            _chores = new Thread(() =>
+            {
+                try { Sync.RunChores(_stop.Token); }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { log("Light requests stopped (" + ex.GetType().Name + ")."); }
+            }) { IsBackground = true, Name = "huesync-lights" };
             _capture = new Thread(() =>
             {
                 double started = MonotonicClock.Instance.Now;
@@ -85,7 +92,7 @@ namespace HueSyncProbe
                         if (on.HasValue) Sync.SetTvPower(on.Value);
                     }
             }) { IsBackground = true, Name = "huesync-power" };
-            _sender.Start(); _capture.Start(); _power.Start();
+            _sender.Start(); _capture.Start(); _power.Start(); _chores.Start();
         }
 
         public bool Stop(bool persistOff = true)
@@ -97,6 +104,7 @@ namespace HueSyncProbe
                 bool senderStopped = _sender.Join(11000);
                 bool captureStopped = _capture.Join(1000);
                 _power.Join(1000);
+                _chores.Join(1000);
                 // Never dispose a mailbox beneath a still-blocked native call.
                 return senderStopped && captureStopped;
             }
