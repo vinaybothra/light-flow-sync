@@ -34,7 +34,9 @@ import socket
 import threading
 from typing import Optional
 
-log = logging.getLogger(__name__)
+from .config import LOOPBACK
+
+log =logging.getLogger(__name__)
 
 DEFAULT_PORT = 9003
 MAGIC = "AMBILIGHT_DISCOVER"
@@ -60,9 +62,13 @@ def local_address_for(peer: str) -> str:
 
 
 class DiscoveryResponder:
-    """Replies to the TV's discovery broadcast so it knows where to send."""
+    """Replies to the TV's discovery broadcast so it knows where to send.
 
-    def __init__(self, port: int = DEFAULT_PORT, bind: str = "0.0.0.0",
+    Binds loopback by default, which hears no broadcast from a TV. The service
+    passes `input.bind`; set that to 0.0.0.0 to answer a TV on the network.
+    """
+
+    def __init__(self, port: int = DEFAULT_PORT, bind: str = LOOPBACK,
                  advertise: Optional[str] = None):
         self.port = port
         self.bind = bind

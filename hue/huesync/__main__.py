@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import signal
 import sys
 import time
@@ -21,7 +22,7 @@ from typing import List, Optional
 
 from . import bridge as bridge_mod
 from . import mapping
-from .config import Config, ConfigError, DEFAULT_PATH
+from .config import Config, ConfigError, DEFAULT_PATH, WEB_BIND_ENV
 from .service import SyncService, parse_channels
 
 log = logging.getLogger("huesync")
@@ -195,7 +196,9 @@ def cmd_run(args, cfg: Config) -> int:
         cfg.output["brightness"] = args.brightness
 
     on_frame = _console_preview if args.preview else None
-    service = SyncService(cfg, dry_run=args.dry_run, on_frame=on_frame)
+    web_bind = args.web_bind or os.environ.get(WEB_BIND_ENV) or None
+    service = SyncService(cfg, dry_run=args.dry_run, on_frame=on_frame,
+                          web_bind=web_bind)
 
     def handle(signum, _frame):
         log.info("signal %d received; shutting down", signum)
@@ -269,6 +272,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="do everything except start the stream and send")
     p.add_argument("--preview", action="store_true",
                    help="print a live colour bar of what each channel receives")
+    p.add_argument("--web-bind", metavar="ADDRESS",
+                   help="address for the control page, which has no login "
+                        "(default 127.0.0.1; also %s)" % WEB_BIND_ENV)
     p.set_defaults(func=cmd_run)
 
     p = sub.add_parser("status", help="show configuration and reachability")

@@ -15,10 +15,11 @@ fifteen-line `rest_command` away if that is ever wanted, and skipping it keeps
 the off switch working while Home Assistant is restarting -- which is precisely
 when someone is most likely to be fiddling with the house.
 
-Deliberately unauthenticated, and bound where you put it.  It controls the
-lights in one room on a home LAN.  It never returns the bridge username or
-clientkey: those are the PSK, and anyone holding them can drive the lights
-directly.
+Deliberately unauthenticated, so it listens on 127.0.0.1 unless told otherwise
+(`huesync run --web-bind`, the HUESYNC_WEB_BIND variable, or `web.bind` in the
+configuration), and says so loudly when it is opened to a network.  It never
+returns the bridge username or clientkey: those are the PSK, and anyone holding
+them can drive the lights directly.
 """
 
 from __future__ import annotations
@@ -29,6 +30,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional
 
+from .config import LOOPBACK, is_loopback
+
 log = logging.getLogger(__name__)
 
 DEFAULT_PORT = 9080
@@ -37,7 +40,7 @@ DEFAULT_PORT = 9080
 class ControlServer:
     """Serves the control page and API for one running SyncService."""
 
-    def __init__(self, service, port: int = DEFAULT_PORT, bind: str = "0.0.0.0"):
+    def __init__(self, service, port: int = DEFAULT_PORT, bind: str = LOOPBACK):
         self.service = service
         self.port = port
         self.bind = bind
@@ -63,6 +66,10 @@ class ControlServer:
         self._thread.start()
         log.info("control page on http://%s:%d/",
                  "<host>" if self.bind == "0.0.0.0" else self.bind, self.port)
+        if not is_loopback(self.bind):
+            log.warning("the control page listens on %s and has no login: anyone "
+                        "who can reach this host on port %d can switch or change "
+                        "the lights", self.bind, self.port)
         return True
 
     def stop(self) -> None:

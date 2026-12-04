@@ -24,7 +24,9 @@ import threading
 import time
 from typing import List, Optional, Tuple
 
-log = logging.getLogger(__name__)
+from .config import LOOPBACK, is_loopback
+
+log =logging.getLogger(__name__)
 
 DEFAULT_PORT = 9001
 HEADER_SIZE = 2
@@ -212,7 +214,7 @@ class LatestFrame:
 class EdgeReceiver:
     """Background UDP listener for the TV's edge frames."""
 
-    def __init__(self, port: int = DEFAULT_PORT, bind: str = "0.0.0.0",
+    def __init__(self, port: int = DEFAULT_PORT, bind: str = LOOPBACK,
                  slot: Optional[LatestFrame] = None,
                  repair_unwritten_zones: bool = True):
         self.port = port
@@ -249,6 +251,10 @@ class EdgeReceiver:
                                         daemon=True)
         self._thread.start()
         log.info("listening for edge frames on %s:%d", self.bind, self.port)
+        if not is_loopback(self.bind):
+            log.warning("edge frames are accepted from any host that can reach "
+                        "%s:%d; bind the interface that faces the TV only",
+                        self.bind, self.port)
 
     def stop(self) -> None:
         self._stop.set()
