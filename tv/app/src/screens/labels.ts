@@ -31,7 +31,7 @@ export const TV_OFF: Record<string, { title: string; desc: string; short: string
 };
 
 export const STILL: Record<string, { title: string; desc: string; short: string }> = {
-  keep: { title: 'Keep the colours', desc: 'The lights hold the last picture, as they do today.', short: 'Keep' },
+  keep: { title: 'Keep the colours', desc: 'The lights hold the colours of the last picture.', short: 'Keep' },
   candle: { title: 'Candle', desc: 'A soft, warm flicker.', short: 'Candle' },
   fire: { title: 'Fireplace', desc: 'Deeper reds and oranges that dance.', short: 'Fireplace' },
   underwater: { title: 'Underwater', desc: 'Slow, shifting blues.', short: 'Underwater' },

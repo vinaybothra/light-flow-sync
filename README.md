@@ -150,21 +150,48 @@ Open the app again and choose **Stop sync**. The lights return to how they were 
 **Back to the picture** closes the menu and leaves sync running.
 
 If you turn the TV off while sync is on, the lights follow your choice under
-**Help → When the TV turns off**: they go back to how they were (the default), or they
-switch off with the TV. Either happens about five seconds after the screen goes dark,
-and sync picks up again when the TV is back on.
+**Help → When the TV turns off**:
 
-### 5. Help
+| Choice | What the lights do |
+| --- | --- |
+| **Restore my lights** (default) | Go back to how they were before sync |
+| **Turn lights off** | Switch off with the TV |
+| **Sunset** | Go back to how they were, then fade to off over 30 minutes, like a sunset |
+| **A scene** | Show a Hue scene you pick. A scene sets every light in its room |
+
+This happens about five seconds after the screen goes dark, and sync picks up again when
+the TV is back on.
+
+### 5. Pauses and other apps
+
+- **When the picture is still.** Choose a light effect under **Help → When the picture is
+  still** (Candle, Fireplace, Underwater, Cosmos or Enchant). After 30 seconds of a paused or
+  unchanging picture, sync rests and the lights play that effect. They follow the picture
+  again within a few seconds of it moving. The default, **Keep the colours**, holds the last colours.
+- **When another app takes the lights.** If the Hue app or another sync app starts on the
+  same lights, this app steps aside without touching them. Home says another app is
+  using your lights, and sync carries on by itself once they are free.
+
+### 6. Help
 
 | Item | What it does |
 | --- | --- |
 | **Diagnostics** | Connection, capture and engine messages |
-| **When the TV turns off** | Restore your lights, or turn them off with the TV |
+| **Lights and accessories** | Each light of the area and whether it answers, plus the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
+| **When the TV turns off** | Restore, turn off, fade out over 30 minutes, or recall a scene |
+| **When the picture is still** | Keep the colours, or play a light effect during a pause |
 | **Appearance** | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
 | **Reduce motion** | Screens change without animation |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
 
-<img src="docs/images/help.jpg" alt="Help screen with Diagnostics, When the TV turns off, Appearance, Reduce motion and Reset pairing" width="720">
+<img src="docs/images/help.jpg" alt="Help screen with Diagnostics, Lights and accessories, When the TV turns off, When the picture is still, Appearance, Reduce motion and Reset pairing" width="720">
+
+If a light stops answering, Home shows a note such as "1 light not responding", and the
+room map draws that light dashed and grey. The note opens **Lights and accessories**.
+Moving through the areas in setup or in the Area picker makes that area's lights flash,
+too.
+
+<img src="docs/images/lights.jpg" alt="Lights and accessories: three lights marked Connected, one with a firmware update ready, a dimmer switch at 100 percent battery, and a room map with the focused lamp highlighted" width="720">
 
 <sub>The pictures come from the launcher running in a browser against its built-in mock of
 the service, so the lights and area names are made up.</sub>
@@ -252,8 +279,10 @@ them. Every command and safety check is described in
 
 - **Several colours a second, not one per frame.** The sampler reads two small blocks at
   a time and needs tens of milliseconds per read. Smoothing fills the gaps.
-- **One app at a time.** Only one client can stream to an entertainment area. This app
-  and the official Hue Sync app must take turns.
+- **One app at a time.** Only one client can stream to an entertainment area. When
+  another app takes the lights, this one waits and starts again once they are free.
+- **Finding a light during setup.** Before setup is finished, moving through the areas
+  does not flash them yet.
 - **The sampler is not a public interface.** A TV firmware update could remove it.
 - **Sideloading only.** Installing needs Developer Mode and a signing certificate bound
   to that TV.
@@ -276,8 +305,9 @@ settles more slowly and the app waits a little longer between readings.
 
 <br>
 
-No. A Hue entertainment area takes one stream at a time, so the two apps take turns.
-Stop one before you start the other.
+Not on the same lights at the same moment: a Hue entertainment area takes one stream at
+a time. If you start the other app, this one steps aside, leaves the lights alone and
+starts again by itself when the other app stops.
 
 </details>
 
@@ -297,9 +327,10 @@ no analytics and no cloud service.
 
 <br>
 
-Yes. Choose **Help → When the TV turns off → Turn lights off**. The TV reports standby a
-few seconds after the power button, and the lights in the entertainment area switch off
-then. **Stop sync** always puts your lights back instead.
+Yes. Choose **Help → When the TV turns off → Turn lights off**, or **Sunset** to let them dim
+over 30 minutes. The TV reports standby a few seconds after the power button, and the
+lights in the entertainment area follow then. **Stop sync** always puts your lights back
+instead.
 
 </details>
 

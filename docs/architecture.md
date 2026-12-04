@@ -97,7 +97,11 @@ sequenceDiagram
 | **Map** | Edge samples are fitted to the area's channels by position, then smoothed and scaled |
 | **Send** | HueStream v2 frames at 25 Hz |
 | **Stop** | Close DTLS, `{"action":"stop"}`, restore the saved state |
-| **TV off** | The service reads `PowerState` from the TV's own device API (`http://127.0.0.1:8001/api/v2/`) once a second. On `standby` it stops as above, then restores the saved state or switches the lights off, as the owner chose (`tv.when_tv_off`). No new session starts until the TV reports `on` |
+| **TV off** | The service reads `PowerState` from the TV's own device API (`http://127.0.0.1:8001/api/v2/`) once a second. On `standby` it stops as above, then applies the owner's choice (`tv.when_tv_off`): `restore`; `off`; `sunset`, which restores and then sends `timed_effects {effect: sunset, duration: 1800000}` to each light that was on; or `scene`, which sends `recall {action: active}` to `tv.tv_off_scene`. A scene that no longer exists falls back to `restore` with a warning. No new session starts until the TV reports `on` |
+| **Still picture** | The sampler keeps reporting while the picture is paused, so stillness is read from the colours: no channel moves more than 2/255 for 30 s. Time the launcher holds the lights does not count. With `tv.when_still` set to an effect, the session ends with the reason `still`, stops the area and sends `effects_v2` to each light. The saved state is kept and the state becomes `resting`. Movement starts a new session that reuses that saved state. Stop sync or an area change restores it, with `no_effect`, so an effect never outlives sync. TV off applies the TV-off choice |
+| **Takeover** | Every 5 s during a session the service reads the area's `status` and `active_streamer`. If another streamer owns the area, or it went inactive while another area is active, the session ends with the reason `taken`: no stop and no restore, because the lights now belong to the other app. The state is `busy`, and starting retries quietly every 10 s. An area that simply went inactive restores as usual |
+| **Find** | `identify` asks the service to show which light or area is meant. An idle area gets `signaling alternating` in the app's two accent colours for 6 s; a light gets `identify`, repeated every 2 s while focused. CLIP writes are ignored while an area streams, so for the streaming area the sender flashes those channels white over the held colours instead |
+| **Health** | `zigbee_connectivity`, `device_software_update` and `device_power` give each area light a link (`ok`, `weak`, `lost`) and update state, and each accessory its battery. The launcher gets them in fixture order, without ids |
 
 <details>
 <summary><b>HueStream v2 frame layout</b></summary>
@@ -164,8 +168,8 @@ service reports, as string key and value pairs.
 
 | Direction | Examples |
 | --- | --- |
-| Launcher → service | Enable or disable sync, choose area, colour style, brightness, response mode, pairing actions |
-| Service → launcher | Sync state, active area, capture health and timings, light colours for the preview, pairing stage, warnings and errors |
+| Launcher → service | Enable or disable sync, choose area, colour style, brightness, response mode, TV-off and still-picture choices, find a light or area (`identify`), refresh health or scenes, pairing actions |
+| Service → launcher | Sync state (including `busy` and `resting`), active area, capture health and timings, light colours for the preview, light health, the area's scenes, pairing stage, warnings and errors |
 
 The transport is an application-control request with a reply. The launcher sends a
 request to the service's app id with the command as extra data, and the reply carries
@@ -248,7 +252,9 @@ move.
 
 | Situation | Behaviour |
 | --- | --- |
-| Area already streaming from another client | Do not start; report it |
+| Area already streaming from another client | Do not start; state `busy`, retry every 10 s |
+| Another client takes the area mid-session | End without stopping or restoring; state `busy` until it is free |
+| A light stops answering | Health marks it `lost`; Home shows a note and the map draws it dashed |
 | Capture stalls or returns errors | Fade the lights rather than hold a stale colour; report capture health |
 | Bridge unreachable during a session | Retry with backoff; restore the lights when the session ends |
 | Certificate does not match | Stop before sending; ask for pairing again |

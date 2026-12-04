@@ -24,7 +24,9 @@ Off a TV the launcher uses a mock of the service. Pick its state in the address:
 | `setup` | First run: find the bridge, press its button, choose the entertainment area |
 | `idle` (default) | Paired, sync off |
 | `syncing` | Sync on, light colours moving |
-| `busy-area` | Another device is using the area |
+| `busy-area` | Another app is using the lights; sync waits |
+| `resting` | The picture is still and the lights play an effect |
+| `lost-light` | Sync on, one light not responding |
 | `no-picture` | Sync on, nothing to read from the source |
 | `error` | The service reports an error |
 | `no-service` | The service does not answer |
