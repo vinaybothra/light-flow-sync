@@ -20,6 +20,29 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void SwitchingSyncOffWhileItWaitsForAPictureShowsOff()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            string waiting = null, off = null, again = null;
+            clock.At(2, () => waiting = sync.State);
+            clock.At(3, () => sync.SetEnabled(false));
+            clock.At(4, () => off = sync.State);
+            clock.At(5, () => sync.SetEnabled(true));
+            clock.At(6, () => again = sync.State);
+            clock.At(7, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("waiting", waiting);
+            Assert.Equal("off", off);
+            Assert.Equal("waiting", again);
+            Assert.Empty(bridge.Trace);
+        }
+
+        [Fact]
         public void OutsideTheActiveHoursSyncWaitsWithoutTouchingTheLightsThenStartsOnTime()
         {
             var clock = new VirtualClock();

@@ -408,7 +408,8 @@ namespace LightFlowSync.Core
                     while (!token.IsCancellationRequested
                         && (!UpdateSchedule(false) || !Control.Enabled || !Receiving || _tvStandby))
                     {
-                        if (Control.Enabled && State != (_open ? "waiting" : "scheduled")) SetState(_open ? "waiting" : "scheduled");
+                        string idle = !Control.Enabled ? "off" : _open ? "waiting" : "scheduled";
+                        if (State != idle) SetState(idle);
                         _clock.WaitUntil(_clock.Now + 0.25, token, _frames.Changed);
                     }
                     token.ThrowIfCancellationRequested();
