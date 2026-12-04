@@ -335,7 +335,7 @@ for testing on more TVs.
 | Option | Best for |
 | --- | --- |
 | **GitHub Sponsors** | You have a GitHub account. One-off or monthly, and all of it reaches the project |
-| **Polar** | No GitHub account needed. Pay by card |
+| **Polar** | No GitHub account needed. Pay by card, any amount you like |
 
 Not in a position to give? A ⭐ on the repository, or a
 [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)
