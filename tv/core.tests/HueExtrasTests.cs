@@ -345,6 +345,53 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void FindingALightEndsAfterThirtySecondsUnlessAskedAgain()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            int Blinks() => bridge.Trace.Count(t => t == "identify:L1");
+            sync.Identify("light:" + AreaId + ":1");
+            int at29 = 0, at40 = 0;
+            for (double t = 0; t <= 40; t += 1)
+            {
+                clock.Advance(t);
+                sync.ChoreStep(CancellationToken.None);
+                if (t == 29) at29 = Blinks();
+            }
+            at40 = Blinks();
+            Assert.True(at29 >= 14, "blinks by 29 s: " + at29);
+            Assert.Equal(at29, at40);
+
+            // Asked again before the 30 s are up, it keeps blinking.
+            sync.Identify("light:" + AreaId + ":2");
+            for (double t = 41; t <= 100; t += 1)
+            {
+                clock.Advance(t);
+                if (t == 65) sync.Identify("light:" + AreaId + ":2");
+                sync.ChoreStep(CancellationToken.None);
+            }
+            int late = bridge.Trace.Count(t => t == "identify:L2");
+            Assert.InRange(late, 25, 28);
+        }
+
+        [Fact]
+        public void TheTvTurningOffStopsFindingLights()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            sync.Identify("area:" + AreaId);
+            sync.ChoreStep(CancellationToken.None);
+            Assert.Equal(8, bridge.Trace.Count(t => t.StartsWith("signal:alternating:")));
+            sync.SetTvPower(false);
+            sync.ChoreStep(CancellationToken.None);
+            Assert.Equal(8, bridge.Trace.Count(t => t.StartsWith("signal:no_signal:")));
+        }
+
+        [Fact]
         public void FindingALightThatStreamsFlashesItsChannelsInTheStream()
         {
             var clock = new VirtualClock();

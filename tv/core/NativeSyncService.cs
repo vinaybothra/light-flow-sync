@@ -206,6 +206,7 @@ namespace LightFlowSync.Core
             }
             try { cancel?.Cancel(); }
             catch (ObjectDisposedException) { }
+            if (!on) StopFinding();
             _frames.Wake();
         }
 

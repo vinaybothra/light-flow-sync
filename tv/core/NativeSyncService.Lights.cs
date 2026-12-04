@@ -84,6 +84,8 @@ namespace LightFlowSync.Core
     public sealed partial class NativeSyncService
     {
         private const double AreaFlashSeconds = LightFinding.AreaFlashMs / 1000.0, LightFlashSeconds = 2.5, LightRepeatSeconds = 2;
+        /// <summary>How long a find request lasts unless the launcher sends it again.</summary>
+        private const double FindSeconds = 30;
         private static readonly Regex IdentifyRequest = new Regex(
             "^(?:stop|area:[0-9a-fA-F-]{36}|light:[0-9a-fA-F-]{36}:[0-9]{1,2})$", RegexOptions.CultureInvariant);
 
@@ -91,7 +93,7 @@ namespace LightFlowSync.Core
         private readonly object _choreGate = new object();
         private readonly AutoResetEvent _choresWake = new AutoResetEvent(false);
         private string _identify = "stop", _identifyDone = "stop";
-        private double _identifyNext;
+        private double _identifyNext, _identifyAt;
         private bool _healthWanted, _scenesWanted;
         private volatile string _healthJson = "", _scenesJson = "";
         private IBridgeClient _choreBridge;
@@ -116,7 +118,16 @@ namespace LightFlowSync.Core
         public void Identify(string request)
         {
             if (request == null || !IdentifyRequest.IsMatch(request)) throw new ConfigurationException("Unknown light to find.");
-            lock (_choreGate) { if (request == _identify) return; _identify = request.ToLowerInvariant(); }
+            request = request.ToLowerInvariant();
+            // Sending the same request again keeps it going for another 30 s.
+            lock (_choreGate) { _identifyAt = _clock.Now; if (request == _identify) return; _identify = request; }
+            _choresWake.Set();
+        }
+
+        /// <summary>Ends any find request, as when the TV turns off.</summary>
+        private void StopFinding()
+        {
+            lock (_choreGate) _identify = "stop";
             _choresWake.Set();
         }
 
@@ -145,6 +156,7 @@ namespace LightFlowSync.Core
             string request; bool health, scenes;
             lock (_choreGate)
             {
+                if (_identify != "stop" && now - _identifyAt >= FindSeconds) _identify = "stop";
                 request = _identify; health = _healthWanted; scenes = _scenesWanted;
                 _healthWanted = false; _scenesWanted = false;
             }
@@ -162,7 +174,10 @@ namespace LightFlowSync.Core
                 _log("Light request failed (" + (ex is BridgeException ? ex.Message : ex.GetType().Name) + ").");
                 DropChoreBridge();
             }
-            return _identifyNext > 0 ? Math.Max(0, _identifyNext - _clock.Now) : 5;
+            double wait = _identifyNext > 0 ? Math.Max(0, _identifyNext - _clock.Now) : 5;
+            // Wake in time to end a request that is not sent again.
+            lock (_choreGate) if (_identify != "stop") wait = Math.Min(wait, Math.Max(0, _identifyAt + FindSeconds - _clock.Now));
+            return wait;
         }
 
         private void DropChoreBridge()
