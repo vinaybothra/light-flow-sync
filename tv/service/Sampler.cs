@@ -28,8 +28,9 @@ namespace LightFlowSync.Service
         static volatile bool _running;
         static double[] _smoothedZones;
         static double[] _previousTargets;
-        static DateTime _lastSmoothAt;
-        static DateTime _fastSmoothUntil;
+        /// Monotonic seconds (Stopwatch), so a wall-clock change cannot stall or jump the smoothing.
+        static double _lastSmoothAt = double.NaN;
+        static double _fastSmoothUntil;
 
         public static void Stop() => _running = false;
 
@@ -132,6 +133,9 @@ namespace LightFlowSync.Service
                     if (!shouldCapture())
                     {
                         status?.Paused();
+                        // Never carry ring colours or refusals over a pause.
+                        _protectedActive = false;
+                        refusals = 0;
                         token.WaitHandle.WaitOne(100);
                         continue;
                     }
@@ -447,8 +451,8 @@ namespace LightFlowSync.Service
         {
             _smoothedZones = new double[zoneCount * 3];
             _previousTargets = new double[zoneCount * 3];
-            _lastSmoothAt = DateTime.MinValue;
-            _fastSmoothUntil = DateTime.MinValue;
+            _lastSmoothAt = double.NaN;
+            _fastSmoothUntil = double.NegativeInfinity;
         }
 
         /// Smooth in linear light so interpolation does not reintroduce the gamma bug.
@@ -456,8 +460,8 @@ namespace LightFlowSync.Service
         /// ordinary drift deliberately settles slowly to keep the wall light from strobing.
         static void ApplyTemporalSmoothing(double[] targets, byte[] packet)
         {
-            DateTime now = DateTime.UtcNow;
-            if (_lastSmoothAt == DateTime.MinValue || _smoothedZones.Length != targets.Length)
+            double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+            if (double.IsNaN(_lastSmoothAt) || _smoothedZones.Length != targets.Length)
             {
                 if (_smoothedZones.Length != targets.Length) ResetTemporalState(targets.Length / 3);
                 Array.Copy(targets, _smoothedZones, targets.Length);
@@ -480,9 +484,9 @@ namespace LightFlowSync.Service
                 int requiredZones = Math.Max(1, zoneCount * Config.SceneCutZonePercent / 100);
                 if (frameDelta / zoneCount >= Config.SceneCutThreshold
                     && abruptlyChanged >= requiredZones)
-                    _fastSmoothUntil = now.AddMilliseconds(Config.SceneCutHoldMs);
+                    _fastSmoothUntil = now + Config.SceneCutHoldMs / 1000.0;
 
-                double dt = (now - _lastSmoothAt).TotalSeconds;
+                double dt = now - _lastSmoothAt;
                 dt = Clamp(dt, 0.010, 0.250);
                 bool sceneCutResponse = now <= _fastSmoothUntil;
                 for (int zone = 0; zone < zoneCount; zone++)
