@@ -273,6 +273,32 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void LightsThatCouldNotBeGivenBackAfterAnEffectKeepTheFirstSnapshot()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            byte[] picture = Picture(90);
+            var sync = Make(clock, frames, bridge, c => c.Tv.WhenStill = "candle",
+                (transport, s) => Publish(frames, picture, clock.Now));
+            Publish(frames, picture, 0);
+            string resting = null;
+            // The effect plays; then sync is stopped while the bridge is out of reach.
+            clock.At(35, () => { resting = sync.State; bridge.Down = true; sync.SetEnabled(false); });
+            clock.At(40, () => { bridge.Down = false; picture = Picture(200); Publish(frames, picture, 40); sync.SetEnabled(true); });
+            clock.At(45, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("resting", resting);
+            Assert.Contains("unreachable", bridge.Trace);
+            Assert.Equal(2, bridge.Trace.Count(t => t == "start"));
+            // The effect was never taken for the owner's own light state.
+            Assert.Single(bridge.Trace, "snapshot");
+            NativeOracle.EqualJson(NativeOracle.Data["states"], bridge.Restored.Last());
+        }
+
+        [Fact]
         public void TheLatencyMeterReportsCaptureWaitAndSkippedFrames()
         {
             var meter = new LatencyMeter();

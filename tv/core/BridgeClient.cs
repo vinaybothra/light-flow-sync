@@ -18,7 +18,12 @@ namespace LightFlowSync.Core
         IReadOnlyList<JObject> LightStates(IReadOnlyList<string> ids, CancellationToken token);
         void SetTransitionTimeZero(IReadOnlyList<string> ids, CancellationToken token);
         void SetStreaming(string id, bool start, CancellationToken token);
-        void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token);
+        /// <summary>
+        /// Writes each light's saved state back and returns how many lights were
+        /// written. Fewer than the lights asked for means the owner's state was
+        /// not fully given back.
+        /// </summary>
+        int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token);
     }
 
     public sealed partial class BridgeClient : IBridgeClient, ILightActions
@@ -149,15 +154,38 @@ namespace LightFlowSync.Core
                     "Could not set a light's transition duration to zero.");
         }
 
-        public void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
+        public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
         {
+            int written = 0;
             foreach (JObject state in states)
             {
                 string id = (string)state["id"];
                 if (string.IsNullOrEmpty(id)) continue;
-                TryLight(() => Clip(HttpMethod.Put, "light/" + EscapeId(id), RestoreBody(state), token),
-                    "Could not restore a light.");
+                // A light that fails is tried once more. A bridge still out of
+                // reach after that ends it: the other lights would only wait too.
+                for (int attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        Clip(HttpMethod.Put, "light/" + EscapeId(id), RestoreBody(state), token);
+                        written++;
+                        break;
+                    }
+                    catch (BridgeIdentityException) { throw; }
+                    catch (BridgeException) when (attempt == 0) { }
+                    catch (BridgeConnectionException) { _log("Could not reach the bridge to restore the lights."); return written; }
+                    catch (BridgeException) { _log("Could not restore a light."); break; }
+                }
             }
+            return written;
+        }
+
+        /// <summary>How many of these states name a light, so restoring them should write that many.</summary>
+        public static int LightsIn(IReadOnlyList<JObject> states)
+        {
+            int count = 0;
+            foreach (JObject state in states) if (!string.IsNullOrEmpty((string)state["id"])) count++;
+            return count;
         }
 
         private void TryLight(Action action, string failure)

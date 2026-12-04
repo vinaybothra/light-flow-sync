@@ -88,15 +88,41 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void RestorationContinuesPastAnIndividualLightFailure()
+        public void RestorationContinuesPastAnIndividualLightFailureAndCountsIt()
         {
             var handler = new ScriptedHttp();
             handler.Respond = request => request.RequestUri.AbsolutePath.EndsWith("/off")
                 ? ScriptedHttp.Json("{}", HttpStatusCode.NotFound) : ScriptedHttp.Json("{\"errors\":[],\"data\":[]}");
             var states = NativeOracle.Data["states"].Cast<JObject>().ToArray();
+            int written;
             using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
-                client.RestoreLightStates(states, CancellationToken.None);
-            Assert.Equal(states.Length, handler.Requests.Count);
+                written = client.RestoreLightStates(states, CancellationToken.None);
+            // The failed light is tried once more; the others once each.
+            Assert.Equal(states.Length + 1, handler.Requests.Count);
+            Assert.Equal(states.Length - 1, written);
+        }
+
+        [Fact]
+        public void ALightThatFailsOnceIsWrittenOnTheSecondTry()
+        {
+            int failures = 0;
+            var handler = new ScriptedHttp();
+            handler.Respond = request => request.RequestUri.AbsolutePath.EndsWith("/white") && failures++ == 0
+                ? ScriptedHttp.Json("{}", HttpStatusCode.ServiceUnavailable) : ScriptedHttp.Json("{\"errors\":[],\"data\":[]}");
+            var states = NativeOracle.Data["states"].Cast<JObject>().ToArray();
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Equal(states.Length, client.RestoreLightStates(states, CancellationToken.None));
+        }
+
+        [Fact]
+        public void ABridgeOutOfReachRestoresNothingAndSaysSo()
+        {
+            var handler = new ScriptedHttp { Respond = _ => throw new System.Net.Http.HttpRequestException("unreachable") };
+            var states = NativeOracle.Data["states"].Cast<JObject>().ToArray();
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Equal(0, client.RestoreLightStates(states, CancellationToken.None));
+            // One try and one retry, then the other lights are not waited on.
+            Assert.Equal(2, handler.Requests.Count);
         }
 
         [Fact]

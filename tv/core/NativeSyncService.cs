@@ -674,11 +674,8 @@ namespace LightFlowSync.Core
                     action = TvOffActions.Restore;
                 }
                 if (action == TvOffActions.Off || action == TvOffActions.Sunset && extras == null)
-                {
-                    bridge.RestoreLightStates(LightsOff(previous), token);
-                    return true;
-                }
-                bridge.RestoreLightStates(previous, token);
+                    return Restore(bridge, LightsOff(previous), tvOff, token);
+                if (!Restore(bridge, previous, tvOff, token)) return false;
                 if (action != TvOffActions.Sunset) return true;
                 // From the restored look, each light that was on fades out slowly.
                 foreach (JObject state in previous)
@@ -697,6 +694,14 @@ namespace LightFlowSync.Core
             catch (BridgeIdentityException) { throw; }
             catch (Exception) { _log(tvOff ? "Could not apply the choice for when the TV turns off." : "Light restoration was incomplete."); return false; }
             return true;
+        }
+
+        /// <summary>Writes the states back; true only when every light was written.</summary>
+        private bool Restore(IBridgeClient bridge, IReadOnlyList<JObject> states, bool tvOff, CancellationToken token)
+        {
+            if (bridge.RestoreLightStates(states, token) >= BridgeClient.LightsIn(states)) return true;
+            _log(tvOff ? "Could not apply the choice for when the TV turns off." : "Light restoration was incomplete.");
+            return false;
         }
 
         /// <summary>
@@ -724,9 +729,8 @@ namespace LightFlowSync.Core
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-            _kept = null;
             SetState("restoring");
-            bool tvOff = TvTurnedOff(token, kept.Revision);
+            bool tvOff = TvTurnedOff(token, kept.Revision), given = false;
             using (var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
             {
                 try
@@ -734,12 +738,16 @@ namespace LightFlowSync.Core
                     using (IBridgeClient bridge = _makeBridge(_config.Bridge, CreateTrust()))
                     {
                         if (bridge is ILightActions extras) ClearEffects(extras, kept.Ids, cleanup.Token);
-                        ApplyEnd(bridge, kept.Previous, tvOff, cleanup.Token);
+                        given = ApplyEnd(bridge, kept.Previous, tvOff, cleanup.Token);
                     }
                 }
                 catch (BridgeIdentityException ex) { Fail(ex.Message); }
                 catch (Exception) { _log("Could not give the lights back after the effect."); }
             }
+            _kept = null;
+            // Not given back (the bridge is out of reach): keep the snapshot for
+            // the next session, which would otherwise take the effect as the owner's.
+            if (!given) _unrestored = new Kept(kept.AreaId, kept.Ids, kept.Previous, null, kept.Revision);
             return false;
         }
 

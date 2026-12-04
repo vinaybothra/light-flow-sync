@@ -36,8 +36,13 @@ namespace LightFlowSync.Core.Tests
             }
             public void SetTransitionTimeZero(IReadOnlyList<string> ids, CancellationToken token) { }
             public void SetStreaming(string id, bool start, CancellationToken token) { Reach(); Trace.Add(start ? "start" : "stop"); }
-            public void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
-            { Reach(); Trace.Add("restore"); Restored.Add(new JArray(states.Select(s => s.DeepClone()))); }
+            /// <summary>Like the real client: a bridge out of reach writes no light, and the count says so.</summary>
+            public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
+            {
+                if (Down) { Trace.Add("unreachable"); return 0; }
+                Trace.Add("restore"); Restored.Add(new JArray(states.Select(s => s.DeepClone())));
+                return states.Count;
+            }
             public IReadOnlyList<string> FixtureLights(JObject area, CancellationToken token)
             { return Enumerable.Range(0, 8).Select(i => "L" + i).ToArray(); }
             public void Identify(string light, CancellationToken token) { Trace.Add("identify:" + light); }

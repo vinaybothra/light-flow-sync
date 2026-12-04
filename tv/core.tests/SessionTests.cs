@@ -34,10 +34,11 @@ namespace LightFlowSync.Core.Tests
             public void SetTransitionTimeZero(IReadOnlyList<string> ids, CancellationToken token) { Step("transition", token); }
             public void SetStreaming(string id, bool start, CancellationToken token)
             { AreaTrace.Add((start ? "start:" : "stop:") + id); Step(start ? "start" : "stop", token); }
-            public void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
+            public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
             {
                 Step("restore", token);
                 NativeOracle.EqualJson(NativeOracle.Data["states"], new JArray(states));
+                return states.Count;
             }
             public void Dispose() { Trace.Add("dispose"); }
         }
