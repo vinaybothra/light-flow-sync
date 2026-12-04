@@ -37,7 +37,7 @@ export function Help({ status, go }: { status: Status; go: (r: Route) => void })
           <Focusable focusId="advanced" className="option" onClick={() => go('advanced')}>
             <span className="option-text">
               <span className="option-title">Advanced</span>
-              <span className="option-desc" style={{ display: 'block' }}>TV off, pauses, each light's range, dark scenes, hours, picture shape and appearance.</span>
+              <span className="option-desc" style={{ display: 'block' }}>Lights, picture shape, hours and how the app looks.</span>
             </span>
             <Icon name="chevron" className="chevron" />
           </Focusable>

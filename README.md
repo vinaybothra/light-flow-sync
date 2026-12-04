@@ -150,7 +150,7 @@ Open the app again and choose **Stop sync**. The lights return to how they were 
 **Back to the picture** closes the menu and leaves sync running.
 
 If you turn the TV off while sync is on, the lights follow your choice under
-**Help → When the TV turns off**:
+**Help → Advanced → When the TV turns off**:
 
 | Choice | What the lights do |
 | --- | --- |
@@ -164,8 +164,8 @@ the TV is back on.
 
 ### 5. Pauses and other apps
 
-- **When the picture is still.** Choose a light effect under **Help → When the picture is
-  still** (Candle, Fireplace, Underwater, Cosmos or Enchant). After 30 seconds of a paused or
+- **When the picture is still.** Choose a light effect under **Help → Advanced → When the
+  picture is still** (Candle, Fireplace, Underwater, Cosmos or Enchant). After 30 seconds of a paused or
   unchanging picture, sync rests and the lights play that effect. They follow the picture
   again within a few seconds of it moving. The default, **Keep the colours**, holds the last colours.
 - **When another app takes the lights.** If the Hue app or another sync app starts on the
@@ -176,15 +176,12 @@ the TV is back on.
 
 | Item | What it does |
 | --- | --- |
-| **Diagnostics** | Connection, capture and engine messages |
+| **Diagnostics** | Connection, capture, capture-to-light latency and dropped frames, and engine messages |
 | **Lights and accessories** | Each light of the area and whether it answers, plus the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
-| **When the TV turns off** | Restore, turn off, fade out over 30 minutes, or recall a scene |
-| **When the picture is still** | Keep the colours, or play a light effect during a pause |
-| **Appearance** | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
-| **Reduce motion** | Screens change without animation |
+| **Advanced** | The settings below. Left alone, sync works exactly as it always has |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
 
-<img src="docs/images/help.jpg" alt="Help screen with Diagnostics, Lights and accessories, When the TV turns off, When the picture is still, Appearance, Reduce motion and Reset pairing" width="720">
+<img src="docs/images/help.jpg" alt="Help screen with Diagnostics, Lights and accessories, Advanced and Reset pairing" width="720">
 
 If a light stops answering, Home shows a note such as "1 light not responding", and the
 room map draws that light dashed and grey. The note opens **Lights and accessories**.
@@ -192,6 +189,30 @@ Moving through the areas in setup or in the Area picker makes that area's lights
 too.
 
 <img src="docs/images/lights.jpg" alt="Lights and accessories: three lights marked Connected, one with a firmware update ready, a dimmer switch at 100 percent battery, and a room map with the focused lamp highlighted" width="720">
+
+### 7. Advanced
+
+Ten settings on one screen. Each default is how sync has always behaved. Back on any
+screen names where it goes.
+
+| Setting | Default | Choices |
+| --- | --- | --- |
+| **When the TV turns off** | Restore my lights | Restore, turn off, fade out over 30 minutes, or recall a scene |
+| **When the picture is still** | Keep the colours | Keep, or play Candle, Fireplace, Underwater, Cosmos or Enchant |
+| **Brightness per light** | Full range | For each light, a most (100, 80, 60, 40 or 20 %) and a least (off, 5, 10 or 20 %). The least keeps the light in the colour it last showed. Moving through the values shows them on that light |
+| **Dark scenes** | Follow the picture | **Go dark**: a light switches off when its part of the picture is nearly black. **Warm glow**: when the whole picture is dark, every light keeps a soft 2700 K glow |
+| **Flash limiter** | Off | **On**: a sudden full-screen flash brightens over about 400 ms instead of at once. Colour still changes at once, and nothing slows a fall to dark |
+| **Picture shape** | Full screen | **Cinema** reads inside bars above and below (up to 2.76:1). **4:3** reads inside bars at the sides. **Auto** finds the bars itself, and a dark scene is never taken for bars |
+| **Active hours** | Always | **After sunset** (from the bridge's location) or **from 17:00, 18:00, 19:00 or 20:00**, until 05:00. Outside them, sync waits and leaves your lights alone, and Home says when it starts. At 05:00 the lights are restored, even while a still-picture effect plays |
+| **Night comfort** | Off | **From 22:00, 23:00 or 00:00** until 06:00: 40 % dimmer, with the flash limiter on |
+| **Appearance** | Auto | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
+| **Reduce motion** | Off | **On**: screens change without animation |
+
+<img src="docs/images/advanced.jpg" alt="Advanced screen: ten cards, each with its current value, for when the TV turns off, when the picture is still, brightness per light, dark scenes, flash limiter, picture shape, active hours, night comfort, appearance and reduce motion" width="720">
+
+After sunset needs the bridge to know where it is: set the location in the Hue app. If the
+bridge drops off the network while sync runs (a reboot, a new address, Wi-Fi gone), sync
+ends the session after 20 seconds, finds the bridge again, and carries on by itself.
 
 <sub>The pictures come from the launcher running in a browser against its built-in mock of
 the service, so the lights and area names are made up.</sub>
