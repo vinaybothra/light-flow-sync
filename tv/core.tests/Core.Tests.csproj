@@ -35,7 +35,6 @@
   <ItemGroup>
     <ProjectReference Include="..\core\Core.csproj" />
     <Compile Include="..\shared\PanelProtocol.cs" Link="PanelProtocol.cs" />
-    <Compile Include="..\shared\PanelColourChoice.cs" Link="PanelColourChoice.cs" />
     <!-- Capture P/Invoke is not invoked by these tests. Its pure frame analysis
          is compiled here to check the exact sampler shipped to the TV. -->
     <Compile Include="..\service\Sampler.cs" Link="Sampler.cs" />

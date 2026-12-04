@@ -35,7 +35,7 @@ namespace LightFlowSync.Service
             try
             {
                 stage = "starting on-TV setup";
-                _pairing = new PairingController(new PreferenceConfiguration().Store,
+                _pairing = new PairingController(new PreferenceConfiguration(Log).Store,
                     new HuePairingNetwork(), StartRuntime, StopRuntime);
                 _loadTiming = "Service load " + StartupWatch.Elapsed.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s";
                 Log("Startup " + _loadTiming);
