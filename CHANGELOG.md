@@ -6,13 +6,62 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
+
+- **Advanced settings** under Help → Advanced: what happens when the TV turns off
+  (restore, off, a 30-minute sunset or a scene), an effect when the picture is still,
+  brightness limits per light, dark scenes, a flash limiter, picture shape (full screen,
+  cinema, 4:3 or automatic), active hours, night comfort, and Appearance and Reduce motion,
+  which moved here from Help. Every default matches how 0.1.0 behaved.
+- **Find a light or area**: moving to an area or a light makes it flash, in setup too.
+- **Light health**: each light's connection and firmware state, and accessory batteries.
+- **Latency** in Diagnostics: capture to light time, pictures and packets a second, and
+  dropped frames. Diagnostics messages can be opened and read in full.
+- **Enter the bridge's address** with the remote when the search finds nothing.
+- **Sharing the lights**: when another app takes the area, sync waits and starts again by
+  itself.
+- **Reconnect**: when the bridge stops answering or moves to a new address, it is found
+  again and sync carries on, then restores the lights to how they were before sync.
+- Long lists of lights, accessories and scenes scroll, keeping the focused row in view.
+- A screen that says when the service stops answering, and comes back by itself.
+- The Back hint names where Back goes.
 
 ### Changed
 
+- Capture runs at full rate only while the lights follow the picture, slowly while
+  waiting for a picture, and not at all outside active hours or with the TV off.
+- Automatic reconnect looks for the bridge on the home network each time and asks Philips'
+  discovery service at most once an hour. Setup asks it only when you search.
+- A key the bridge refuses, or a deleted room, stops sync with a plain message instead of
+  retrying forever.
+- Settings saved by a newer version keep the pairing after a downgrade.
+- The version lives in one `VERSION` file; development builds show `-dev`.
+- DTLS now uses BouncyCastle.Cryptography 2.7.0; .NET and npm packages are locked.
+- The Python reference code under `hue/` is labelled legacy and listens on loopback only
+  by default.
+
 ### Fixed
 
+- The colour sampler can no longer lock itself out after the service stops at the wrong
+  moment.
+- The lights' first snapshot is kept when giving the lights back fails, so a later try
+  restores the right colours.
+- A room changed while idle now uses its own TV-off and still-picture choices.
+- A picture that stops arriving is no longer taken for a still picture.
+- Focus stays on Start or Stop while sync changes state; closing the app no longer takes
+  the lights back; Reset no longer flashes Home.
+- The flash limiter now acts on the flash itself; the end of active hours stops a
+  still-picture effect.
+
 ### Security
+
+- The launcher has a content security policy, and a caller that is not the launcher gets
+  only an error.
+- Release packages are refused when they contain development settings or lack a licence
+  notice; React's licence and the project licence now ship in the package.
+- CI actions are pinned to commit hashes, and every release is built from its tag.
 
 ## [0.1.0] - 2026-12-04
 
@@ -40,5 +89,6 @@ First public pre-release. Tested on one 2024 TV (Tizen 9.0) with a Hue Bridge Pr
 - Engine tests against a mock bridge with real HTTPS and DTLS, and a command-line bridge
   probe for checking a bridge from a computer.
 
-[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/vinaybothra/light-flow-sync/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vinaybothra/light-flow-sync/releases/tag/v0.1.0
