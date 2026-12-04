@@ -146,16 +146,22 @@ picture. Colours hold still while the menu is open.
 Open the app again and choose **Stop sync**. The lights return to how they were before.
 **Back to the picture** closes the menu and leaves sync running.
 
+If you turn the TV off while sync is on, the lights follow your choice under
+**Help → When the TV turns off**: they go back to how they were (the default), or they
+switch off with the TV. Either happens about five seconds after the screen goes dark,
+and sync picks up again when the TV is back on.
+
 ### 5. Help
 
 | Item | What it does |
 | --- | --- |
 | **Diagnostics** | Connection, capture and engine messages |
+| **When the TV turns off** | Restore your lights, or turn them off with the TV |
 | **Appearance** | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
 | **Reduce motion** | Screens change without animation |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
 
-<img src="docs/images/help.jpg" alt="Help screen with Diagnostics, Appearance, Reduce motion and Reset pairing" width="720">
+<img src="docs/images/help.jpg" alt="Help screen with Diagnostics, When the TV turns off, Appearance, Reduce motion and Reset pairing" width="720">
 
 <sub>The pictures come from the launcher running in a browser against its built-in mock of
 the service, so the lights and area names are made up.</sub>
@@ -277,8 +283,20 @@ Stop one before you start the other.
 
 <br>
 
-No. The TV talks only to your Hue Bridge, over your local network. There is no account,
+No. The TV talks only to your Hue Bridge, over your local network, and to its own device
+interface on the TV itself to notice when it is turned off. There is no account,
 no analytics and no cloud service.
+
+</details>
+
+<details>
+<summary><b>Can my lights turn off when I turn the TV off?</b></summary>
+
+<br>
+
+Yes. Choose **Help → When the TV turns off → Turn lights off**. The TV reports standby a
+few seconds after the power button, and the lights in the entertainment area switch off
+then. **Stop sync** always puts your lights back instead.
 
 </details>
 

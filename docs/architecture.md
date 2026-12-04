@@ -97,6 +97,7 @@ sequenceDiagram
 | **Map** | Edge samples are fitted to the area's channels by position, then smoothed and scaled |
 | **Send** | HueStream v2 frames at 25 Hz |
 | **Stop** | Close DTLS, `{"action":"stop"}`, restore the saved state |
+| **TV off** | The service reads `PowerState` from the TV's own device API (`http://127.0.0.1:8001/api/v2/`) once a second. On `standby` it stops as above, then restores the saved state or switches the lights off, as the owner chose (`tv.when_tv_off`). No new session starts until the TV reports `on` |
 
 <details>
 <summary><b>HueStream v2 frame layout</b></summary>
@@ -252,3 +253,4 @@ move.
 | Bridge unreachable during a session | Retry with backoff; restore the lights when the session ends |
 | Certificate does not match | Stop before sending; ask for pairing again |
 | Launcher closed | Service continues; reopening shows live state |
+| TV turned off | Measured on a 2024 TV: standby is reported after about 4 s, while the sampler keeps returning frames and the service keeps running for about 20 s before it is frozen without a shutdown call. The power check acts inside that window; without it, the bridge times the stream out and the lights keep their last colour |
