@@ -23,10 +23,29 @@
 .pv-glow.b-average { --l: #3d7a50; --t: #2c5a3c; --r: #8c8a3a; }
 
 /* Response: how the light catches up after a cut. Slowed down so the eye can tell. */
-.pv[data-response='output-clocked'] .pv-glow { transition: opacity 520ms var(--ease-in-out); }
-.pv[data-response='fast'] .pv-glow { transition: opacity 220ms var(--ease-out); }
+.pv[data-response='output-clocked'] .pv-glow { transition: opacity 900ms var(--ease-in-out); }
+.pv[data-response='fast'] .pv-glow { transition: opacity 300ms var(--ease-in-out); }
 .pv[data-response='direct'] .pv-glow { transition: none; }
-.pv[data-response='current'] .pv-glow { transition: opacity 520ms steps(4, end); }
+.pv[data-response='direct'] .pv-glow.on { animation: pv-flicker 600ms linear; }
+.pv[data-response='current'] .pv-glow { transition: opacity 900ms steps(5, end); }
+@keyframes pv-flicker { 0% { opacity: 1; } 15% { opacity: 0.82; } 30% { opacity: 1; } 45% { opacity: 0.9; } 60%, 100% { opacity: 1; } }
+
+/* The response graph: the picture's cuts and the light catching up, with a playhead. */
+.pv[data-response] { height: 420px; }
+.pv[data-response] .pv-tv { top: 40%; }
+.pv-graph { position: absolute; left: 40px; right: 40px; bottom: 14px; height: 88px; }
+.pv-graph svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 64px; overflow: visible; }
+.pv-graph path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.pv-graph path.cut { stroke: rgba(255, 255, 255, 0.42); stroke-width: 2; stroke-dasharray: 5 6; }
+.pv-graph path.follow { stroke: #ffb454; stroke-width: 4; }
+.pv-key { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 28px; font: 600 16px/1 var(--font-body); letter-spacing: 1px; text-transform: uppercase; color: rgba(255, 255, 255, 0.6); }
+.pv-key > span { display: inline-flex; align-items: center; gap: 10px; }
+.pv-key i { display: block; width: 26px; height: 0; border-top: 2px dashed rgba(255, 255, 255, 0.5); }
+.pv-key i.follow { border-top: 4px solid #ffb454; border-radius: 2px; }
+.pv-head { position: absolute; left: 0; bottom: 0; width: 2px; height: 64px; background: rgba(255, 255, 255, 0.85); border-radius: 1px; animation: pv-head linear infinite; will-change: transform; }
+@keyframes pv-head { from { transform: translateX(0); } to { transform: translateX(560px); } }
+.calm .pv-head { animation: none; opacity: 0; }
+.asleep .pv-head { animation-play-state: paused; }
 
 .pv-tv {
   position: absolute;
