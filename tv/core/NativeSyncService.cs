@@ -414,7 +414,10 @@ namespace LightFlowSync.Core
                         lock (_gate)
                         {
                             _session = session;
+                            // The area and its revision together: the room may have
+                            // changed while sync waited above.
                             areaId = _config.Area.Id;
+                            areaRevision = _areaRevision;
                             if (!Control.Enabled || _tvStandby) session.Cancel();
                         }
                         try { RunSession(session.Token, areaId, token, areaRevision); attempt = 0; }

@@ -299,6 +299,35 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void TheTvOffChoiceAppliesAfterTheRoomWasChangedWhileIdle()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var first = (JObject)NativeOracle.Data["parsed"][0]["area"].DeepClone();
+            first["metadata"] = new JObject { ["name"] = "Upstairs" };
+            var second = (JObject)first.DeepClone();
+            second["id"] = "00000000-0000-0000-0000-000000000099";
+            second["metadata"] = new JObject { ["name"] = "Downstairs" };
+            var bridge = new FakeHue { AreasReply = () => new JArray(first.DeepClone(), second.DeepClone()) };
+            var sync = Make(clock, frames, bridge, c => c.Tv.WhenTvOff = TvOffActions.Off,
+                (transport, s) => Publish(frames, Picture(90), clock.Now));
+            sync.RefreshAreas(CancellationToken.None);
+            // No picture yet: the room is changed while sync waits, then the TV is used and turned off.
+            clock.At(1, () => sync.SelectArea((string)second["id"]));
+            clock.At(2, () => Publish(frames, Picture(90), 2));
+            string state = null;
+            clock.At(4, () => state = sync.State);
+            clock.At(5, () => sync.SetTvPower(false));
+            clock.At(6, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("streaming", state);
+            Assert.Equal((string)second["id"], sync.AreaId);
+            Assert.True(bridge.Restored.Single().All(s => (bool)s["on"] == false));
+        }
+
+        [Fact]
         public void TheLatencyMeterReportsCaptureWaitAndSkippedFrames()
         {
             var meter = new LatencyMeter();
