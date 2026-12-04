@@ -711,7 +711,8 @@ namespace LightFlowSync.Core
             SetState("resting");
             try
             {
-                while (Control.Enabled && !_tvStandby && kept.Revision == Volatile.Read(ref _areaRevision))
+                // The end of the active hours ends the rest too, and gives the lights back.
+                while (Control.Enabled && !_tvStandby && kept.Revision == Volatile.Read(ref _areaRevision) && UpdateSchedule(false))
                 {
                     EdgeFrame latest = _frames.Latest;
                     if (latest != null && Receiving && SenderLoop.Moved(kept.Frame, latest))

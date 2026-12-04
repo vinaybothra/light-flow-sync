@@ -73,6 +73,31 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void WhenTheActiveHoursEndDuringAStillEffectTheEffectStopsAndTheLightsAreRestored()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            byte[] picture = Picture(90);
+            // A still picture from 04:59: the effect starts, then 05:00 closes the window.
+            var sync = Make(clock, frames, bridge, c => { c.Tv.ActiveFrom = "18:00"; c.Tv.WhenStill = "candle"; },
+                (transport, s) => Publish(frames, picture, clock.Now), new FakeWall(clock, 4, 59));
+            Publish(frames, picture, 0);
+            string resting = null, afterwards = null;
+            clock.At(40, () => resting = sync.State);
+            clock.At(75, () => afterwards = sync.State);
+            clock.At(80, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("resting", resting);
+            Assert.Equal("scheduled", afterwards);
+            Assert.Single(bridge.Restored);
+            NativeOracle.EqualJson(NativeOracle.Data["states"], bridge.Restored[0]);
+            Assert.True(bridge.Trace.IndexOf("restore") > bridge.Trace.IndexOf("effect:candle:white:54"));
+        }
+
+        [Fact]
         public void NightComfortFollowsTheWallClockWhileStreaming()
         {
             var clock = new VirtualClock();
