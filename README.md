@@ -13,6 +13,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-f59e0b">
 <img alt="Runs on Tizen 9" src="https://img.shields.io/badge/Tizen-9.0-1428a0">
 <img alt="Hue Entertainment API" src="https://img.shields.io/badge/Hue-Entertainment%20API-7c3aed">
+<a href="#support-the-project"><img alt="Buy me a coffee" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-support-ffdd00"></a>
 </p>
 
 <p>
@@ -22,7 +23,8 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 <a href="#how-to-use">How to use</a> ·
 <a href="#build-from-source">Build</a> ·
 <a href="#faq">FAQ</a> ·
-<a href="CONTRIBUTING.md">Contribute</a>
+<a href="CONTRIBUTING.md">Contribute</a> ·
+<a href="#support-the-project">Support</a>
 </p>
 
 <picture>
@@ -318,6 +320,26 @@ Bug reports, TV compatibility reports and pull requests are welcome.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first pull request. Everyone taking
 part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Support the project
+
+Light Flow Sync is free and stays free. If it saved you a sync box or a subscription and
+you'd like to say thanks, you can buy me a coffee. It keeps the project going and pays
+for testing on more TVs.
+
+<p>
+<a href="https://github.com/sponsors/vinaybothra"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white&style=for-the-badge"></a>
+<a href="https://polar.sh/POLAR_NAME"><img alt="Buy me a coffee on Polar" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-Polar-0062ff?style=for-the-badge"></a>
+</p>
+
+| Option | Best for |
+| --- | --- |
+| **GitHub Sponsors** | You have a GitHub account. One-off or monthly, and all of it reaches the project |
+| **Polar** | No GitHub account needed. Pay by card |
+
+Not in a position to give? A ⭐ on the repository, or a
+[compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)
+for your TV, helps just as much.
 
 ## License
 
