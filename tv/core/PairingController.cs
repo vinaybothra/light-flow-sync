@@ -61,10 +61,12 @@ namespace LightFlowSync.Core
             _store = store; _network = network; _start = start; _stop = stop;
             _buttonWindow = buttonWindow ?? TimeSpan.FromSeconds(30);
             try { _record = store.Load(); }
-            catch (Exception)
+            catch (Exception ex)
             {
                 _record = new PairingRecord();
-                _message = "Saved setup could not be read. Find your bridge to set up again.";
+                // A setup from a newer version says so; anything else is simply unreadable.
+                _message = ex is ConfigurationException && ex.Message == PairingStore.Newer ? ex.Message
+                    : "Saved setup could not be read. Find your bridge to set up again.";
             }
             _stage = SavedStage();
             if (_record.Ready) StartRuntime();

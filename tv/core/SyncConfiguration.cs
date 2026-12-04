@@ -104,8 +104,21 @@ namespace LightFlowSync.Core
 
     public sealed class TvSettings
     {
-        [JsonProperty("response_mode")] public string ResponseMode { get; set; } = ResponseModes.Default;
-        [JsonProperty("colour_mode")] public string ColourMode { get; set; } = ColourModes.Average;
+        private string _responseMode = ResponseModes.Default, _colourMode = ColourModes.Average;
+        /// <summary>A ResponseModes name. Like Brightness, a name this version does not know reads as the default.</summary>
+        [JsonProperty("response_mode")]
+        public string ResponseMode
+        {
+            get { return _responseMode; }
+            set { _responseMode = ResponseModes.IsValid(value) ? value : ResponseModes.Default; }
+        }
+        /// <summary>A ColourModes name. Like Brightness, a name this version does not know reads as the default.</summary>
+        [JsonProperty("colour_mode")]
+        public string ColourMode
+        {
+            get { return _colourMode; }
+            set { _colourMode = ColourModes.IsValid(value) ? value : ColourModes.Average; }
+        }
         private string _brightness = BrightnessLevels.Default;
         /// <summary>
         /// A BrightnessLevels name, chosen in the TV menu. Separate from

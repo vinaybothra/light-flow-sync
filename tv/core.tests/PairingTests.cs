@@ -60,6 +60,7 @@ namespace LightFlowSync.Core.Tests
             public bool FailWrite, CanStop = true;
             public int Starts, Stops;
             public readonly List<string> Events = new List<string>();
+            public readonly List<string> Log = new List<string>();
             public readonly Network Network = new Network();
             public PairingStore Store;
             public PairingController Controller;
@@ -73,7 +74,7 @@ namespace LightFlowSync.Core.Tests
                 {
                     if (FailWrite) throw new IOException("synthetic secret must not appear");
                     Saved = value; Events.Add("save");
-                });
+                }, Log.Add);
                 Controller = new PairingController(Store, Network, (config, save) =>
                 {
                     Events.Add("start"); Starts++; Running = config; SaveRunning = save;
@@ -338,6 +339,64 @@ namespace LightFlowSync.Core.Tests
             var h = new Harness { Saved = "{invalid synthetic secret" }; h.Restart();
             Assert.Equal("welcome", h.Controller.Status.Stage); Assert.Equal(0, h.Starts);
             Assert.DoesNotContain("synthetic secret", h.Controller.Status.Message);
+        }
+
+        [Fact]
+        public async Task ASetupSavedByANewerVersionKeepsItsPairing()
+        {
+            var h = new Harness();
+            await h.Ready();
+            int starts = h.Starts;
+            JObject json = JObject.Parse(h.Saved);
+            json["Schema"] = 3;
+            json["Configuration"]["tv"]["colour_mode"] = "vivid";
+            json["Configuration"]["tv"]["response_mode"] = "instant";
+            json["Configuration"]["tv"]["brand_new_choice"] = "on";
+            h.Saved = json.ToString();
+            h.Restart();
+            Assert.Equal("ready", h.Controller.Status.Stage);
+            Assert.Equal(starts + 1, h.Starts);
+            Assert.Equal(ColourModes.Average, h.Running.Tv.ColourMode);
+            Assert.Contains(h.Log, l => l.Contains("newer"));
+        }
+
+        [Fact]
+        public async Task NewerSettingsThisVersionCannotUseAreResetButThePairingStays()
+        {
+            var h = new Harness();
+            await h.Ready();
+            JObject json = JObject.Parse(h.Saved);
+            json["Schema"] = 2;
+            json["Configuration"]["output"]["fit"] = "squish";
+            json["Configuration"]["output"]["rate_hz"] = 50;
+            h.Saved = json.ToString();
+            h.Restart();
+            Assert.Equal("ready", h.Controller.Status.Stage);
+            Assert.Equal(ZoneMap.FitStretch, h.Running.Output.Fit);
+            Assert.Equal(RoomId, h.Running.Area.Id);
+            Assert.Contains(h.Log, l => l.Contains("newer"));
+        }
+
+        [Fact]
+        public async Task AnUnreadableSetupIsToldApartFromANewerOne()
+        {
+            var h = new Harness();
+            await h.Ready();
+            JObject json = JObject.Parse(h.Saved);
+            json["Schema"] = 2;
+            json["Configuration"]["bridge"]["id"] = "not-a-bridge";
+            h.Saved = json.ToString();
+            h.Restart();
+            Assert.Equal("welcome", h.Controller.Status.Stage);
+            Assert.Contains("newer version", h.Controller.Status.Message);
+
+            h.Saved = "{not json";
+            h.Log.Clear();
+            h.Restart();
+            Assert.Equal("welcome", h.Controller.Status.Stage);
+            Assert.DoesNotContain("newer", h.Controller.Status.Message);
+            Assert.Contains(h.Log, l => l.Contains("could not be read"));
+            Assert.DoesNotContain(h.Log, l => l.Contains("newer"));
         }
 
         [Fact]

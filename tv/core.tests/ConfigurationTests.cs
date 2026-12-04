@@ -68,13 +68,23 @@ namespace LightFlowSync.Core.Tests
         [InlineData("bridge.cert_sha256", "short")]
         [InlineData("area.id", "short")]
         [InlineData("output.fit", "squish")]
-        [InlineData("tv.colour_mode", "unknown")]
         public void InvalidConfigurationErrorsNeverEchoSensitiveValues(string path, string value)
         {
             JObject json = JObject.Parse(NativeOracle.Config().Serialize());
             json.SelectToken(path).Replace(value);
             var error = Assert.Throws<ConfigurationException>(() => SyncConfiguration.Parse(json.ToString()));
             Assert.DoesNotContain(value, error.Message);
+        }
+
+        [Fact]
+        public void UnknownColourAndResponseModesReadAsTheDefault()
+        {
+            JObject json = JObject.Parse(NativeOracle.Config().Serialize());
+            json["tv"]["colour_mode"] = "vivid";
+            json["tv"]["response_mode"] = "instant";
+            TvSettings tv = SyncConfiguration.Parse(json.ToString()).Tv;
+            Assert.Equal(ColourModes.Average, tv.ColourMode);
+            Assert.Equal(ResponseModes.Default, tv.ResponseMode);
         }
 
         [Theory]
