@@ -45,16 +45,37 @@ Download it from the
 [Apps2Samsung releases](https://github.com/Apps2Samsung/Apps2Samsung/releases) for your
 computer, and follow its own instructions to open it the first time.
 
-## 3. Add Light Flow Sync as a source
+## 3. Add the Light Flow Sync list
 
-Light Flow Sync is not in Apps2Samsung's community list. You add it yourself, once:
+Light Flow Sync has its own signed list for Apps2Samsung. You add it once:
 
 1. In Apps2Samsung, open **Settings**, then **Installing**, then **Your sources**.
-2. Add this link: `github.com/vinaybothra/light-flow-sync`
+2. Add this address:
 
-Apps2Samsung then lists **Light Flow Sync** with the newest version from our
-[releases](https://github.com/vinaybothra/light-flow-sync/releases), and checks for new
-ones each time it reads the list.
+   ```text
+   https://vinaybothra.github.io/light-flow-sync/repository.json.signed
+   ```
+
+3. Apps2Samsung shows the list's key fingerprint. Check that it matches this one, then
+   approve it:
+
+   ```text
+   FINGERPRINT_PENDING
+   ```
+
+**Light Flow Sync** then appears with its icon, description and picture, under its own
+name. The list is signed again every day and picks up each new release, so updates reach
+you without doing anything.
+
+<details>
+<summary><b>The plain GitHub link also works</b></summary>
+
+<br>
+
+Adding `github.com/vinaybothra/light-flow-sync` as a source lists the newest release too,
+but marked "Unverified" and without the icon, description or picture.
+
+</details>
 
 ## 4. Install
 
@@ -101,7 +122,7 @@ as they are.
 | Apps2Samsung does not find the TV | Check that the TV and computer are on the same network, that Developer Mode is on with the computer's current IP, and that the TV was restarted fully after switching it on |
 | Install or update is refused with a certificate message | The certificate differs from the one the app was installed with. Import your backed-up certificate, or uninstall the app first (this removes its pairing) |
 | The command line cannot reach the TV | The TV's debug port serves one client at a time. Close the Apps2Samsung desktop app and try again |
-| Light Flow Sync is missing from the list | Check the source link in **Your sources**. GitHub limits how often it can be read; Apps2Samsung says when to try again |
+| Light Flow Sync is missing from the list | Check the address in **Your sources**, and that its status says it is signed. If the key fingerprint changed, do not approve it before checking this guide |
 | The app installs but the lights never change | Your TV may not have the colour sampler. **Help → Diagnostics** in the app says what it sees. Please send a [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
 
 <details>
@@ -111,7 +132,7 @@ as they are.
 
 ```bash
 apps2samsung-cli scan
-apps2samsung-cli sources add github.com/vinaybothra/light-flow-sync --name "Light Flow Sync" --category home
+apps2samsung-cli sources add https://vinaybothra.github.io/light-flow-sync/repository.json.signed --fingerprint <fingerprint above>
 apps2samsung-cli install "Light Flow Sync" --tv <tv-ip>
 ```
 

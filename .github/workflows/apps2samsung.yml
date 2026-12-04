@@ -1,0 +1,142 @@
+name: Apps2Samsung list
+
+# Publishes the signed app list that Apps2Samsung users add once to install and update
+# Light Flow Sync (docs/install.md). The list is built from apps2samsung/repository.input.json,
+# signed with the REPO_SIGNING_KEY secret of the github-pages environment, and served on
+# this repository's GitHub Pages as repository.json.signed.
+#
+# It runs when a release is published, when the list changes, by hand, and once a day:
+# Apps2Samsung stops trusting a list older than 7 days. A pull request that changes the
+# list is checked with a throwaway key, so no secret is used and nothing is published.
+#
+# Adapted from Apps2Samsung/tizen-community-packages (templates/independent-repo, MIT).
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: [apps2samsung/**, .github/workflows/apps2samsung.yml]
+  pull_request:
+    paths: [apps2samsung/**, .github/workflows/apps2samsung.yml]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps2samsung-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+env:
+  # The generator runs with the signing key in its environment, so it is pinned to a
+  # commit that was read, and moved on deliberately.
+  TOOLS_REPOSITORY: Apps2Samsung/tizen-community-packages
+  TOOLS_REF: 94f5afbd1564e5e0363f08ece55b2119b9f889a7
+
+jobs:
+  check:
+    name: Check the list
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.TOOLS_REPOSITORY }}
+          ref: ${{ env.TOOLS_REF }}
+          path: _tcp
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install jsonschema==4.26.0
+      - name: Build with a throwaway key
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$RUNNER_TEMP/test.pem" 2>/dev/null
+          REPO_SIGNING_KEY="$(cat "$RUNNER_TEMP/test.pem")" python3 -I _tcp/scripts/repo-generate.py \
+            --input apps2samsung/repository.input.json --out "$RUNNER_TEMP/site" \
+            --site-url "https://example.invalid/list"
+          python3 - "$RUNNER_TEMP/site/repository.json" <<'PY'
+          import json, sys
+          manifest = json.load(open(sys.argv[1]))
+          for p in manifest["providers"]:
+              releases = p.get("releases") or []
+              assert releases and releases[0]["assets"], f"{p['id']}: no release with a package"
+              a = releases[0]["assets"][0]
+              assert "icon" in a, f"{p['id']}: no icon found in the package"
+              print(f"{p['displayName']}: {releases[0]['tag_name']}, {a['name']}, Tizen {a.get('required_version')}, icon ok")
+          PY
+
+  publish:
+    name: Publish the list
+    if: github.event_name != 'pull_request' && github.repository == 'vinaybothra/light-flow-sync'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.TOOLS_REPOSITORY }}
+          ref: ${{ env.TOOLS_REF }}
+          path: _tcp
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install jsonschema==4.26.0
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Build and sign
+        env:
+          REPO_SIGNING_KEY: ${{ secrets.REPO_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -o pipefail
+          if [ -z "$REPO_SIGNING_KEY" ]; then
+            echo "::error::The REPO_SIGNING_KEY secret of the github-pages environment is missing."
+            exit 1
+          fi
+          python3 -I _tcp/scripts/repo-generate.py \
+            --input apps2samsung/repository.input.json --out _site \
+            --site-url "$SITE" --previous "$SITE/repository.json.signed" 2>&1 | tee "$RUNNER_TEMP/log"
+          fp=$(sed -n 's/^key fingerprint: //p' "$RUNNER_TEMP/log")
+          {
+            echo "## Published"
+            echo
+            echo "Address: \`$SITE/repository.json.signed\`"
+            echo
+            echo "Key fingerprint: \`$fp\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # GitHub turns off scheduled workflows in a repository with no activity for 60 days, and
+  # deploying Pages does not count. This turns the daily run back on each day.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/apps2samsung.yml/enable"

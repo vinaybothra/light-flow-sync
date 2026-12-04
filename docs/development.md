@@ -166,10 +166,16 @@ The workflow (`.github/workflows/release.yml`) stops if the tag does not equal `
 followed by the contents of `VERSION`. The draft's notes are the version's section of
 [`CHANGELOG.md`](../CHANGELOG.md).
 
-Apps2Samsung users who added this repository as a source see a new version once the
-release is published: it picks the one `.wgt` of the newest release, pre-releases included,
-and ignores the `.sha256`. Keep exactly one `.wgt` on each release. Before publishing, check
-what users will see:
+Publishing a release also runs `.github/workflows/apps2samsung.yml`, which rebuilds the
+signed Apps2Samsung list from [`apps2samsung/repository.input.json`](../apps2samsung/repository.input.json)
+and serves it on GitHub Pages; a daily run keeps its signature fresh. The list takes the
+newest release with a `.wgt`, pre-releases included, so keep exactly one `.wgt` on each
+release. The signing key is the `REPO_SIGNING_KEY` secret of the `github-pages`
+environment, which only `main` and `v*` tags may deploy from, and its backup stays with
+the owner, never in the repository. The generator is pinned to a commit of
+`Apps2Samsung/tizen-community-packages`; read the changes before moving `TOOLS_REF`.
+
+Before publishing, check what users will see:
 
 ```bash
 apps2samsung-cli catalog light flow

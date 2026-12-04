@@ -45,6 +45,7 @@ are not distributed in this repository or in the TV package.
 | [cryptography](https://github.com/pyca/cryptography/tree/51.0.1) | 51.0.1, reference/test cryptography | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
 | [OpenSSL](https://www.openssl.org/source/license.html) | OpenSSL 3, independent DTLS test peer | Apache-2.0 |
 | [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | Recommended separate TV installer | [GPL-3.0](https://github.com/Apps2Samsung/Apps2Samsung/blob/beta/LICENSE); not shipped in the package, see its own notices |
+| [tizen-community-packages](https://github.com/Apps2Samsung/tizen-community-packages/tree/94f5afbd1564e5e0363f08ece55b2119b9f889a7) | The signed-list generator, run by `.github/workflows/apps2samsung.yml` (adapted from its `templates/independent-repo`); not shipped in the package | [MIT](https://github.com/Apps2Samsung/tizen-community-packages/blob/main/LICENSE), Copyright (c) 2025 Patrick Stel |
 
 Package managers also retrieve transitive build/test dependencies under their
 own terms. Consult their package metadata and included notices when redistributing

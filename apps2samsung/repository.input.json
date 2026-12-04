@@ -1,0 +1,26 @@
+{
+  "repository": {
+    "id": "io.github.vinaybothra.lightflowsync",
+    "name": "Light Flow Sync",
+    "maintainer": "vinaybothra",
+    "description": "Light Flow Sync for Samsung TVs: Philips Hue lights that follow the picture.",
+    "homepage": "https://github.com/vinaybothra/light-flow-sync"
+  },
+  "providers": [
+    {
+      "id": "light-flow-sync",
+      "category": "home",
+      "url": "vinaybothra/light-flow-sync",
+      "displayName": "Light Flow Sync",
+      "take": 1,
+      "prerelease": true,
+      "match": "\\.wgt$",
+      "source_url": "https://github.com/vinaybothra/light-flow-sync",
+      "buildInfo": {
+        "name": "Light Flow Sync",
+        "description": "Syncs Philips Hue lights with the TV picture: built-in apps, HDMI inputs and streaming. Runs on the TV itself, with no sync box, no camera and no account. Pair the bridge and pick an entertainment area with the remote. Tested on a 2024 Samsung TV.",
+        "previewImage": "https://raw.githubusercontent.com/vinaybothra/light-flow-sync/main/docs/images/home-syncing.jpg"
+      }
+    }
+  ]
+}

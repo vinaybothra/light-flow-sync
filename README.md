@@ -109,7 +109,8 @@ installer for Samsung TVs. The [install guide](docs/install.md) walks through ea
 
 1. Turn on Developer Mode on the TV, with your computer's IP address, and restart the TV.
 2. Get Apps2Samsung for Mac, Windows or Linux.
-3. Under **Settings → Installing → Your sources**, add `github.com/vinaybothra/light-flow-sync`.
+3. Under **Settings → Installing → Your sources**, add the Light Flow Sync list:
+   `https://vinaybothra.github.io/light-flow-sync/repository.json.signed`
 4. Pick your TV, pick **Light Flow Sync** and choose **Install**. The first time, you sign
    in to Samsung once so Apps2Samsung can make the signing certificate for your TV.
 

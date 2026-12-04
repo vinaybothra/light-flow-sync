@@ -8,9 +8,11 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Added
 
-- **Install guide** (`docs/install.md`): install and update from Apps2Samsung by adding
-  this repository as a source, with Developer Mode steps, certificate backup, removal and
-  troubleshooting.
+- **Install guide** (`docs/install.md`): install and update from Apps2Samsung, with
+  Developer Mode steps, certificate backup, removal and troubleshooting.
+- **A signed Apps2Samsung list**, published on this repository's GitHub Pages. Added once,
+  it shows Light Flow Sync with its icon, description and picture, and updates it within a
+  day of each release, or at once when a release is published.
 
 ### Changed
 
@@ -20,6 +22,7 @@ All notable changes to Light Flow Sync are listed here. The format follows
 ### Fixed
 
 - Apps2Samsung's licence is listed as GPL-3.0, not MIT.
+- The package asks for Tizen 5.0, which the service needs, instead of 2.3.
 - The README linked to a "latest release" that GitHub does not show for pre-releases; it
   now links to the releases page.
 
