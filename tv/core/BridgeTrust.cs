@@ -12,9 +12,20 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>Fatal until configuration is explicitly replaced, never retried.</summary>
-    public sealed class BridgeIdentityException : BridgeException
+    public class BridgeIdentityException : BridgeException
     {
         public BridgeIdentityException(string message) : base(message) { }
+    }
+
+    /// <summary>
+    /// Something other than this bridge answers at its saved address, as when
+    /// the router gave the address to another device. Nothing is sent to it,
+    /// but unlike a changed certificate this is not fatal: the bridge may be
+    /// found again at a new address.
+    /// </summary>
+    public sealed class BridgeMovedException : BridgeIdentityException
+    {
+        public BridgeMovedException(string message) : base(message) { }
     }
 
     public sealed class BridgeConnectionException : BridgeException
@@ -53,8 +64,9 @@ namespace LightFlowSync.Core
             if (der == null || der.Length == 0)
                 throw new BridgeIdentityException("The bridge presented no certificate.");
             string commonName = CommonName(der);
+            // Another device at this address: refused, but the bridge may be found elsewhere.
             if (!string.Equals(commonName, _bridgeId, StringComparison.OrdinalIgnoreCase))
-                throw new BridgeIdentityException("The certificate subject does not identify the configured bridge.");
+                throw new BridgeMovedException("The certificate subject does not identify the configured bridge.");
             string seen = Sha256(der);
             lock (_gate)
             {

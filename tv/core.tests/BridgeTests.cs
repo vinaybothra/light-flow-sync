@@ -33,8 +33,9 @@ namespace LightFlowSync.Core.Tests
             trust.Verify(NativeOracle.Certificate("bridge"));
             Assert.Single(saved);
             Assert.Equal((string)NativeOracle.Data["certificates"][0]["sha256"], saved[0]);
+            // The bridge with another certificate is fatal; another device is not this bridge.
             Assert.Throws<BridgeIdentityException>(() => trust.Verify(NativeOracle.Certificate("changed")));
-            Assert.Throws<BridgeIdentityException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
+            Assert.Throws<BridgeMovedException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
             Assert.Single(saved);
         }
 
@@ -43,8 +44,8 @@ namespace LightFlowSync.Core.Tests
         {
             var trust = new BridgeTrust("001788fffe000001", null, _ => Assert.True(false, "must not persist an untrusted certificate"));
             Assert.Throws<BridgeIdentityException>(() => trust.Verify(null));
-            Assert.Throws<BridgeIdentityException>(() => trust.Verify(new byte[] { 0, 1, 2 }));
-            Assert.Throws<BridgeIdentityException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
+            Assert.Throws<BridgeMovedException>(() => trust.Verify(new byte[] { 0, 1, 2 }));
+            Assert.Throws<BridgeMovedException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
         }
 
         [Fact]
@@ -100,6 +101,14 @@ namespace LightFlowSync.Core.Tests
             // The failed light is tried once more; the others once each.
             Assert.Equal(states.Length + 1, handler.Requests.Count);
             Assert.Equal(states.Length - 1, written);
+        }
+
+        [Fact]
+        public void AnotherBridgeAtTheSavedAddressMeansTheBridgeMoved()
+        {
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json("{\"bridgeid\":\"001788FFFE00FFFF\"}") };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Throws<BridgeMovedException>(() => client.VerifyIdentity(CancellationToken.None));
         }
 
         [Fact]

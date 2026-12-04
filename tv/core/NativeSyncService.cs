@@ -440,7 +440,8 @@ namespace LightFlowSync.Core
                     }
                     catch (OperationCanceledException) { break; }
                 }
-                catch (BridgeIdentityException ex) { Fail(ex.Message); return; }
+                // Another device at the saved address is not fatal: it is retried below.
+                catch (BridgeIdentityException ex) when (!(ex is BridgeMovedException)) { Fail(ex.Message); return; }
                 catch (ConfigurationException ex) { Fail(ex.Message); return; }
                 catch (Exception ex)
                 {
@@ -451,29 +452,56 @@ namespace LightFlowSync.Core
                     _log(_error);
                     try
                     {
-                        if (ex is BridgeConnectionException && _config.Bridge.HttpsPort == 443)
-                        {
-                            string ip = _discover(_config.Bridge.Id, token);
-                            if (ip != null && ip != _config.Bridge.Ip)
-                            {
-                                lock (_gate)
-                                {
-                                    _config.Bridge.Ip = ip;
-                                    try { _save(_config); }
-                                    catch (Exception) { throw new ConfigurationException("Could not save the rediscovered bridge address."); }
-                                }
-                            }
-                        }
+                        if ((ex is BridgeConnectionException || ex is BridgeMovedException) && _config.Bridge.HttpsPort == 443)
+                            Rediscover(token);
                         double deadline = _clock.Now + backoff[Math.Min(attempt++, backoff.Length - 1)];
                         // Incoming video must not defeat reconnect backoff.
                         while (Control.Enabled && _clock.Now < deadline && areaRevision == Volatile.Read(ref _areaRevision))
                             _clock.WaitUntil(Math.Min(deadline, _clock.Now + 0.25), token);
                     }
                     catch (OperationCanceledException) { break; }
+                    catch (BridgeIdentityException failure) { Fail(failure.Message); return; }
                     catch (ConfigurationException failure) { Fail(failure.Message); return; }
                 }
             }
             SetState("stopped");
+        }
+
+        /// <summary>
+        /// Looks for the bridge at a new address. An address found is used only
+        /// once the bridge there passes the same pinned identity check as every
+        /// connection; a failed save of it is a warning, not an error.
+        /// </summary>
+        private void Rediscover(CancellationToken token)
+        {
+            string id, current;
+            lock (_gate) { id = _config.Bridge.Id; current = _config.Bridge.Ip; }
+            string ip = _discover(id, token);
+            if (ip == null || ip == current) return;
+            BridgeSettings candidate;
+            lock (_gate) candidate = _config.Bridge.At(ip);
+            try
+            {
+                using (IBridgeClient bridge = _makeBridge(candidate, CreateTrust()))
+                    bridge.VerifyIdentity(token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            // The bridge itself with a changed certificate stays fatal, wherever it is.
+            catch (BridgeIdentityException ex) when (!(ex is BridgeMovedException)) { throw; }
+            catch (Exception) { _log("The address found is not this bridge; looking again later."); return; }
+            lock (_gate)
+            {
+                _config.Bridge.Ip = ip;
+                SaveSetting("The bridge's new address could not be saved; it will be looked for again after a restart.");
+            }
+            _log("Found the bridge at a new address.");
+        }
+
+        /// <summary>Saves the configuration; a failure becomes the settings warning. Call under _gate.</summary>
+        private void SaveSetting(string failure)
+        {
+            try { _save(_config); _settingsWarning = ""; }
+            catch (Exception) { _settingsWarning = failure; }
         }
 
         private void RunSession(CancellationToken token, string areaId, CancellationToken shutdownToken, int areaRevision)
@@ -744,7 +772,7 @@ namespace LightFlowSync.Core
                         given = ApplyEnd(bridge, kept.Previous, tvOff, cleanup.Token);
                     }
                 }
-                catch (BridgeIdentityException ex) { Fail(ex.Message); }
+                catch (BridgeIdentityException ex) when (!(ex is BridgeMovedException)) { Fail(ex.Message); }
                 catch (Exception) { _log("Could not give the lights back after the effect."); }
             }
             _kept = null;

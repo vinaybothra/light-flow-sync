@@ -253,6 +253,14 @@ namespace LightFlowSync.Core
         [JsonProperty("stream_port")] public int StreamPort { get; set; } = 2100;
         [JsonProperty("http_timeout_ms")] public int HttpTimeoutMs { get; set; } = 6000;
         [JsonProperty("handshake_timeout_ms")] public int HandshakeTimeoutMs { get; set; } = 10000;
+
+        /// <summary>The same bridge at another address, to try it before the address is saved.</summary>
+        internal BridgeSettings At(string ip)
+        {
+            var copy = (BridgeSettings)MemberwiseClone();
+            copy.Ip = ip;
+            return copy;
+        }
     }
 
     public sealed class AreaSettings

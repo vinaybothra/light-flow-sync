@@ -69,7 +69,7 @@ namespace LightFlowSync.Core
         {
             var config = Request(HttpMethod.Get, "/api/config", null, false, token) as JObject;
             if (!string.Equals((string)config?["bridgeid"], _settings.Id, StringComparison.OrdinalIgnoreCase))
-                throw new BridgeIdentityException("The address belongs to a different Hue bridge.");
+                throw new BridgeMovedException("The address belongs to a different Hue bridge.");
         }
 
         public JObject Area(string id, CancellationToken token)
