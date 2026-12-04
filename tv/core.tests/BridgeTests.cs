@@ -42,7 +42,7 @@ namespace LightFlowSync.Core.Tests
         [Fact]
         public void MissingOrWrongSubjectAndMalformedCertificatesFailClosed()
         {
-            var trust = new BridgeTrust("001788fffe000001", null, _ => Assert.True(false, "must not persist an untrusted certificate"));
+            var trust = new BridgeTrust("001788fffe000001", null, _ => Assert.Fail("must not persist an untrusted certificate"));
             Assert.Throws<BridgeIdentityException>(() => trust.Verify(null));
             Assert.Throws<BridgeMovedException>(() => trust.Verify(new byte[] { 0, 1, 2 }));
             Assert.Throws<BridgeMovedException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));

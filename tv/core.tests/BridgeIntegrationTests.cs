@@ -249,13 +249,16 @@ namespace LightFlowSync.Core.Tests
                     var requests = (JArray)state["requests"];
                     int firstTransition = requests.Select((r, i) => new { r, i }).First(x =>
                         (string)x.r[0] == "PUT" && x.r[2]?["dynamics"] != null).i;
-                    Assert.Single(requests.Take(firstTransition).Where(r =>
-                        (string)r[0] == "GET" && (string)r[1] == "/clip/v2/resource/light"));
+                    Assert.Single(requests.Take(firstTransition), r =>
+                        (string)r[0] == "GET" && (string)r[1] == "/clip/v2/resource/light");
                 }
                 finally
                 {
                     stop.Cancel(); mailbox.Wake();
+                    // A bounded wait, so a session that never stops fails the test instead of hanging it.
+#pragma warning disable xUnit1031
                     Assert.True(Task.WaitAll(new[] { run, capture }, TimeSpan.FromSeconds(15)), "Native session did not stop.");
+#pragma warning restore xUnit1031
                 }
             }
         }
