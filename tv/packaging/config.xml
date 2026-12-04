@@ -3,7 +3,7 @@
      service's tizen-manifest.xml; the version is VERSION at the repository root, which
      build.sh writes here and pack.py checks. The launcher makes no requests: pack.py
      opens connect-src only for development packages that report to a computer. -->
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://lightflowsync.invalid/launcher" version="0.2.0" viewmodes="maximized">
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://lightflowsync.invalid/launcher" version="0.2.1" viewmodes="maximized">
    <name>Light Flow Sync</name>
    <icon src="icon.png"></icon>
    <content src="index.html"></content>

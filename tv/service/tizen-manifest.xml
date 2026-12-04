@@ -2,7 +2,7 @@
 <!-- The service half of the hybrid package. The package id and version must match the
      launcher's config.xml; the version is VERSION at the repository root, which build.sh
      writes here and the packager checks. -->
-<manifest xmlns="http://tizen.org/ns/packages" package="LtFlowSync" version="0.2.0" api-version="5">
+<manifest xmlns="http://tizen.org/ns/packages" package="LtFlowSync" version="0.2.1" api-version="5">
   <profile name="tv" />
   <service-application appid="LtFlowSync.service"
                        exec="LightFlowSync.Service.dll"

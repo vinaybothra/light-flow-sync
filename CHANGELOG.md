@@ -6,23 +6,29 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
 ### Added
 
 - **Install guide** (`docs/install.md`): install and update from Apps2Samsung, with
   Developer Mode steps, certificate backup, removal and troubleshooting.
 - **A signed Apps2Samsung list**, published on this repository's GitHub Pages. Added once,
-  it shows Light Flow Sync with its icon, description and picture, and updates it within a
-  day of each release, or at once when a release is published.
+  it shows Light Flow Sync under its own name with the publisher's shield and its icon, and
+  updates it within a day of each release, or at once when a release is published.
+- **One-click buttons** in the README and the guide: one adds the list in Apps2Samsung,
+  the other opens Light Flow Sync's install sheet.
 
 ### Changed
 
-- The README's install section is four steps and a link to the guide. The roadmap's
-  installer item is now a one-click installer of our own.
+- The README's install section is three steps, two buttons and a link to the guide. The
+  roadmap's installer item is now a one-click installer of our own.
+- Releases are titled "Light Flow Sync", without the version.
 
 ### Fixed
 
 - Apps2Samsung's licence is listed as GPL-3.0, not MIT.
 - The package asks for Tizen 5.0, which the service needs, instead of 2.3.
+- The package carries its icon where installers that list it look for it.
 - The README linked to a "latest release" that GitHub does not show for pre-releases; it
   now links to the releases page.
 
@@ -109,6 +115,7 @@ First public pre-release. Tested on one 2024 TV (Tizen 9.0) with a Hue Bridge Pr
 - Engine tests against a mock bridge with real HTTPS and DTLS, and a command-line bridge
   probe for checking a bridge from a computer.
 
-[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/vinaybothra/light-flow-sync/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vinaybothra/light-flow-sync/releases/tag/v0.1.0
