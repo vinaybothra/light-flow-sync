@@ -43,7 +43,7 @@ are not distributed in this repository or in the TV package.
 | [xunit.runner.visualstudio](https://www.nuget.org/packages/xunit.runner.visualstudio/2.4.5) | 2.4.5, test adapter | MIT |
 | [Json.NET 9](https://www.nuget.org/packages/Newtonsoft.Json/9.0.1) | 9.0.1, isolated legacy-loader test fixture only | MIT; never packaged for the TV |
 | [Python](https://docs.python.org/3/license.html) | Reference client and test harness | Python Software Foundation license and included component notices |
-| [cryptography](https://github.com/pyca/cryptography/tree/46.0.6) | 46.0.6, reference/test cryptography | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
+| [cryptography](https://github.com/pyca/cryptography/tree/51.0.1) | 51.0.1, reference/test cryptography | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
 | [OpenSSL](https://www.openssl.org/source/license.html) | OpenSSL 3, independent DTLS test peer | Apache-2.0 |
 | [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | Recommended separate TV installer | [MIT](https://github.com/Apps2Samsung/Apps2Samsung/blob/beta/LICENSE); see its own notices |
 
