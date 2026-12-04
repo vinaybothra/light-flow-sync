@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef } from 'react';
-import { Focusable, Hints, Icon, Logo, RoomMap } from '../design/components';
+import { Focusable, Hints, Icon, Logo, RoomMap, useScreenIds } from '../design/components';
 import type { ServiceClient } from '../service/client';
 import type { Status } from '../service/protocol';
-import { BRIGHTNESS, COLOUR, RESPONSE, STILL, areaLine, healthLine } from './labels';
+import { BRIGHTNESS, COLOUR, RESPONSE, STILL, areaLine, healthLine, sentence } from './labels';
+import { useAnnounce } from './context';
 import type { Route } from '../App';
 
 type Tone = '' | 'good' | 'warn' | 'bad';
@@ -23,7 +24,7 @@ function story(s: Status, starting: boolean, confirmed: boolean, failure: string
   if (s.enabled && s.state === 'busy')
     return { tone: 'warn', eyebrow: 'Lights in use', title: 'Another app is using your lights.', body: 'Sync continues by itself when it stops.' };
   if (s.enabled && s.state === 'resting')
-    return { tone: '', eyebrow: 'Paused picture', title: 'Your lights are resting.', body: `${(STILL[s.whenStill] || STILL.candle).title} plays until the picture moves again.` };
+    return { tone: '', eyebrow: 'Paused picture', title: 'Your lights are resting.', body: `${STILL[s.whenStill].title} plays until the picture moves again.` };
   if (s.enabled && s.state === 'scheduled')
     return { tone: '', eyebrow: 'Scheduled', title: s.syncStarts ? `Sync starts at ${s.syncStarts}.` : 'Sync starts later.', body: 'Until then your lights are left alone. Active hours are in Help, Advanced.' };
   if (s.enabled && s.state === 'retrying')
@@ -37,6 +38,7 @@ function story(s: Status, starting: boolean, confirmed: boolean, failure: string
 }
 
 export function Home({ status, client, go, leave }: { status: Status; client: ServiceClient; go: (r: Route) => void; leave: () => void }) {
+  const ids = useScreenIds();
   const [starting, setStarting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [failure, setFailure] = useState('');
@@ -50,7 +52,10 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
     return () => window.clearTimeout(id);
   }, [confirmed, leave]);
 
-  const s = story(status, starting, confirmed, failure);
+  const on = status.enabled;
+  // A start that timed out may still have gone through: once sync is on, the failure is old news.
+  const s = story(status, starting, confirmed, on ? '' : failure);
+  useAnnounce(s.busy || s.tone === 'bad' || confirmed ? `${s.eyebrow}. ${s.title}` : '');
   const area = status.areas.find((a) => a.id === status.areaId);
   // The map needs the area's layout, which the service reads from the bridge when asked.
   const asked = useRef(false);
@@ -59,10 +64,12 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
     asked.current = true;
     client.command({ areas_refresh: 'true' });
   }, [status.areaId, area, client]);
-  const on = status.enabled;
   const live = on && status.state === 'streaming';
+  const problem = status.health ? healthLine(status.health.lights) : '';
+  const lost = status.health?.lights.filter((l) => l.link === 'lost').map((l) => l.index) ?? [];
+  const blocked = !status.areaId || outdated(status) || status.captureProblem === 'unavailable' || status.state === 'restoring' || status.state === 'error';
   const toggle = () => {
-    if (starting || confirmed) return;
+    if (starting || confirmed || (blocked && !on)) return;
     setFailure('');
     if (on) {
       client.command({ enabled: 'false' });
@@ -76,12 +83,9 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
       else setConfirmed(true);
     });
   };
-  const problem = status.health ? healthLine(status.health.lights) : '';
-  const lost = status.health?.lights.filter((l) => l.link === 'lost').map((l) => l.index) ?? [];
-  const blocked = !status.areaId || outdated(status) || status.captureProblem === 'unavailable' || status.state === 'restoring' || status.state === 'error';
 
   return (
-    <section className="screen">
+    <section className="screen" aria-labelledby={ids.title} aria-describedby={ids.lead}>
       <header className="topbar">
         <div className="brand"><Logo />Light Flow Sync</div>
         <div className="pill">
@@ -92,24 +96,27 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
       </header>
 
       <div className="home-main">
-        <div className="hero" key={s.eyebrow}>
-          <div className={'eyebrow ' + s.tone}>{s.busy && <i className="spinner" />}{s.eyebrow}</div>
-          <h1>{s.title}</h1>
-          <p className="lead">{s.body}</p>
+        {/* Only the words are redrawn when the story changes, so they rise in again while
+            the buttons, and the focus on one of them, stay where they are. */}
+        <div className="hero">
+          <div key={'eyebrow-' + s.eyebrow} className={'eyebrow ' + s.tone}>{s.busy && <i className="spinner" />}{s.eyebrow}</div>
+          <h1 key={'title-' + s.eyebrow} id={ids.title}>{s.title}</h1>
+          <p key={'lead-' + s.eyebrow} className="lead" id={ids.lead}>{s.body}</p>
           <div className="actions">
             {on && !starting && !confirmed && (
               <Focusable focusId="watch" autoFocusHere className="btn primary" onClick={leave}>
                 <Icon name="play" />Back to the picture
               </Focusable>
             )}
-            <Focusable focusId="power" autoFocusHere={!on} className={'btn ' + (on ? 'quiet' : 'primary')} onClick={toggle} disabled={blocked && !on}>
+            <Focusable focusId="power" autoFocusHere={!on} className={'btn ' + (on ? 'quiet' : 'primary')} onClick={toggle}
+              aria-disabled={(blocked && !on) || starting || confirmed}>
               {starting ? <i className="spinner" /> : <Icon name={on ? 'stop' : 'play'} />}
               {starting ? 'Starting…' : on ? 'Stop sync' : 'Start sync'}
             </Focusable>
           </div>
           {problem && !starting && !confirmed && (
             <Focusable focusId="lights" className="notice" onClick={() => go('lights')}>
-              <i className={'dot ' + (lost.length ? 'bad' : 'warn')} />{problem[0].toUpperCase() + problem.slice(1)}
+              <i className={'dot ' + (lost.length ? 'bad' : 'warn')} />{sentence(problem)}
               <Icon name="chevron" className="chevron" />
             </Focusable>
           )}
@@ -128,11 +135,11 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
         />
       </div>
 
-      <nav className="tiles">
+      <nav className="tiles" aria-label="Settings">
         <Tile id="room" label="Area" icon="room" value={status.area || 'Choose'} onClick={() => go('room')} />
-        <Tile id="colour" label="Colour" icon="colour" value={COLOUR[status.colourMode]?.title || status.colourMode} onClick={() => go('colour')} />
-        <Tile id="response" label="Response" icon="response" value={RESPONSE[status.responseMode]?.title || status.responseMode} onClick={() => go('response')} />
-        <Tile id="brightness" label="Brightness" icon="brightness" value={BRIGHTNESS[status.brightness]?.title || status.brightness} onClick={() => go('brightness')} />
+        <Tile id="colour" label="Colour" icon="colour" value={COLOUR[status.colourMode].title} onClick={() => go('colour')} />
+        <Tile id="response" label="Response" icon="response" value={RESPONSE[status.responseMode].title} onClick={() => go('response')} />
+        <Tile id="brightness" label="Brightness" icon="brightness" value={BRIGHTNESS[status.brightness].title} onClick={() => go('brightness')} />
         <Tile id="help" label="Help" icon="help" value="Details & reset" onClick={() => go('help')} />
       </nav>
       <Hints back="Close" />
@@ -142,7 +149,7 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
 
 function Tile({ id, label, icon, value, onClick }: { id: string; label: string; icon: string; value: string; onClick: () => void }) {
   return (
-    <Focusable focusId={id} className="tile" onClick={onClick}>
+    <Focusable focusId={id} className="tile" onClick={onClick} aria-label={`${label}: ${value}`}>
       <span className="tile-top">{label}<Icon name={icon} /></span>
       <span className="tile-value">{value}</span>
     </Focusable>

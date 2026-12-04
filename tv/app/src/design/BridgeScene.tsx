@@ -10,10 +10,32 @@ export function bridgeModel(modelId?: string): BridgeModel {
 }
 
 // Light on a wall facing plane angle phi (degrees, y down), lit from the front left.
-const light = (phi: number) => ((1 + Math.cos(((phi - 186) * Math.PI) / 180)) / 2).toFixed(3);
-// Each facet blends from the light at its left edge to its right edge, so
-// neighbours meet at the same shade and the seams disappear.
-const shade = (phi: number, half: number) => ({ '--k1': light(phi + half), '--k2': light(phi - half) });
+const light = (phi: number) => (1 + Math.cos(((phi - 186) * Math.PI) / 180)) / 2;
+
+// The sides' two shades, lit and in shadow, for each theme. A facet's colour is a blend of
+// the two by how much light it catches; it is worked out here because the TV's Chromium
+// 108 has no color-mix(). The top rim (--bs-side-a in bridge-scene.css) matches SIDE.
+const SIDE = { dark: ['#e8ebf0', '#6f7585'], light: ['#e3e6ec', '#555b69'] } as const;
+const CAP_SIDE = { dark: ['#e4e7ee', '#9097a5'], light: ['#e4e7ee', '#7d8494'] } as const;
+type Pair = readonly [string, string];
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** a at k (0 to 1), b at the rest: what color-mix(in srgb, a k, b) gives. */
+export function mix(a: string, b: string, k: number): string {
+  const cb = rgb(b);
+  return '#' + rgb(a).map((v, i) => Math.round(v * k + (cb[i] ?? 0) * (1 - k)).toString(16).padStart(2, '0')).join('');
+}
+
+// Each facet blends from the light at its left edge to its right edge, so neighbours
+// meet at the same shade and the seams disappear.
+const shade = (phi: number, half: number, { dark, light: pale }: { dark: Pair; light: Pair }) => {
+  const k1 = light(phi + half);
+  const k2 = light(phi - half);
+  return {
+    '--c1d': mix(dark[0], dark[1], k1), '--c2d': mix(dark[0], dark[1], k2),
+    '--c1l': mix(pale[0], pale[1], k1), '--c2l': mix(pale[0], pale[1], k2),
+  };
+};
 
 type Wall = { sx: number; sy: number; phi: number; edge?: boolean };
 
@@ -66,7 +88,7 @@ export function BridgeScene({ phase, model = 'v2', detail = DETAIL }: { phase: B
             <i
               key={w.phi}
               className={'bs-wall' + (w.edge ? ' bs-wall-edge' : '')}
-              style={vars({ '--sx': w.sx, '--sy': w.sy, '--a': `${w.phi - 90}deg`, ...shade(w.phi, w.edge ? 0 : cornerHalf), ...(w.edge ? {} : cornerFacet) })}
+              style={vars({ '--sx': w.sx, '--sy': w.sy, '--a': `${w.phi - 90}deg`, ...shade(w.phi, w.edge ? 0 : cornerHalf, SIDE), ...(w.edge ? {} : cornerFacet) })}
             />
           ))}
           <i className="bs-top" />
@@ -79,7 +101,7 @@ export function BridgeScene({ phase, model = 'v2', detail = DETAIL }: { phase: B
           <i className="bs-led bs-led-3" />
           <div className="bs-btn">
             {buttonSide(detail.button).map((phi) => (
-              <i key={phi} className="bs-btn-side" style={vars({ '--a': `${phi - 90}deg`, ...shade(phi, buttonHalf), ...buttonFacet })} />
+              <i key={phi} className="bs-btn-side" style={vars({ '--a': `${phi - 90}deg`, ...shade(phi, buttonHalf, CAP_SIDE), ...buttonFacet })} />
             ))}
             <i className="bs-btn-cap" />
           </div>

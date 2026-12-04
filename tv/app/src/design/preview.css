@@ -38,13 +38,16 @@
 .pv-graph path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .pv-graph path.cut { stroke: rgba(255, 255, 255, 0.42); stroke-width: 2; stroke-dasharray: 5 6; }
 .pv-graph path.follow { stroke: #ffb454; stroke-width: 4; }
-.pv-key { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 28px; font: 600 16px/1 var(--font-body); letter-spacing: 1px; text-transform: uppercase; color: rgba(255, 255, 255, 0.6); }
+.pv-key { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 28px; font: 600 var(--t-caption)/1 var(--font-body); letter-spacing: 1px; text-transform: uppercase; color: rgba(255, 255, 255, 0.6); }
 .pv-key > span { display: inline-flex; align-items: center; gap: 10px; }
 .pv-key i { display: block; width: 26px; height: 0; border-top: 2px dashed rgba(255, 255, 255, 0.5); }
 .pv-key i.follow { border-top: 4px solid #ffb454; border-radius: 2px; }
 .pv-head { position: absolute; left: 0; bottom: 0; width: 2px; height: 64px; background: rgba(255, 255, 255, 0.85); border-radius: 1px; animation: pv-head linear infinite; will-change: transform; }
 @keyframes pv-head { from { transform: translateX(0); } to { transform: translateX(560px); } }
 .calm .pv-head { animation: none; opacity: 0; }
+/* Reduce motion: the glow changes at once, without a fade or a flicker. */
+.calm .pv-glows, .calm .pv-glow, .calm .pv[data-response] .pv-glow { transition: none; }
+.calm .pv[data-response] .pv-glow.on { animation: none; }
 .asleep .pv-head { animation-play-state: paused; }
 
 .pv-tv {

@@ -4,6 +4,10 @@
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 
+/** Sent, bubbling, from the control the remote moves to. A list scrolls it into view; the
+ *  app remembers it, so focus can come back to it. */
+export const FOCUS_EVENT = 'remotefocus';
+
 const SELECTOR = '[data-focusable]:not([disabled])';
 
 export function focusables(root: ParentNode): HTMLElement[] {
@@ -13,18 +17,19 @@ export function focusables(root: ParentNode): HTMLElement[] {
 /** The control the remote is on. Kept in data-focus, because :focus is dropped whenever
  *  the window is not the active one, and the highlight must never disappear. */
 export function focused(root: ParentNode): HTMLElement | null {
-  return root.querySelector<HTMLElement>('[data-focus]' + ':not([disabled])');
+  return root.querySelector<HTMLElement>('[data-focus]:not([disabled])');
 }
 
 function setFocus(root: ParentNode, target: HTMLElement): void {
   root.querySelectorAll('[data-focus]').forEach((el) => el !== target && el.removeAttribute('data-focus'));
   const changed = !target.hasAttribute('data-focus');
   target.setAttribute('data-focus', '');
+  // Never scroll: the stage is a fixed canvas, and a list keeps its own rows in view.
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  if (changed) target.dispatchEvent(new CustomEvent('remotefocus'));
+  if (changed) target.dispatchEvent(new CustomEvent(FOCUS_EVENT, { bubbles: true }));
 }
 
+/** Focuses the control with preferId, else the one marked data-autofocus, else the first. */
 export function focusDefault(root: ParentNode, preferId?: string): void {
   const all = focusables(root);
   const target =

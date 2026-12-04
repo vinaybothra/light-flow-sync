@@ -16,13 +16,14 @@ interface Props {
 }
 
 export function SettingPreview({ colour, brightness, response }: Props) {
-  const [second, setSecond] = useState(false);
+  // Which picture shows, for the response it belongs to: a new response starts on the first.
+  const [cut, setCut] = useState({ response, second: false });
+  const second = cut.response === response && cut.second;
   useEffect(() => {
-    setSecond(false);
     if (!response) return;
     // Stands still while the launcher is hidden or motion is reduced.
     const id = window.setInterval(() => {
-      if (!document.hidden && !document.querySelector('.calm')) setSecond((s) => !s);
+      if (!document.hidden && !document.querySelector('.calm')) setCut((c) => ({ response, second: c.response === response ? !c.second : true }));
     }, CUT_MS);
     return () => window.clearInterval(id);
   }, [response]);
