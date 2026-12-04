@@ -443,8 +443,22 @@ namespace LightFlowSync.Core
                     }
                     catch (OperationCanceledException) { break; }
                 }
+                catch (AreaMissingException ex)
+                {
+                    // Retrying cannot bring the room back. Wait for the owner to
+                    // choose another, or to switch sync off and on to try again.
+                    Fail(ex.Message);
+                    attempt = 0;
+                    try
+                    {
+                        while (Control.Enabled && areaRevision == Volatile.Read(ref _areaRevision))
+                            _clock.WaitUntil(_clock.Now + 0.25, token);
+                    }
+                    catch (OperationCanceledException) { break; }
+                }
                 // Another device at the saved address is not fatal: it is retried below.
                 catch (BridgeIdentityException ex) when (!(ex is BridgeMovedException)) { Fail(ex.Message); return; }
+                catch (BridgeAccessException ex) { Fail(ex.Message); return; }
                 catch (ConfigurationException ex) { Fail(ex.Message); return; }
                 catch (Exception ex)
                 {

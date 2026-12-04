@@ -34,6 +34,31 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>
+    /// The bridge refuses this TV's key (HTTP 401 or 403). Retrying cannot help:
+    /// the owner has to pair again.
+    /// </summary>
+    public sealed class BridgeAccessException : BridgeException
+    {
+        public BridgeAccessException() : base("The Hue Bridge no longer accepts this TV. Pair it again.") { }
+    }
+
+    /// <summary>
+    /// The chosen entertainment area is gone from the bridge. Retrying cannot
+    /// help: the owner has to choose a room again.
+    /// </summary>
+    public sealed class AreaMissingException : BridgeException
+    {
+        public AreaMissingException() : base("The chosen room is gone from the Hue Bridge. Choose a room again.") { }
+    }
+
+    /// <summary>A reply that is not a success, with its HTTP status.</summary>
+    public sealed class BridgeHttpException : BridgeException
+    {
+        public int Status { get; }
+        public BridgeHttpException(int status) : base("Bridge returned HTTP " + status + ".") { Status = status; }
+    }
+
+    /// <summary>
     /// Subject-CN verification and TOFU leaf pinning. Called on EVERY TLS
     /// connection, including reconnects. The spike's accept-all callback must
     /// never be used in production. Persistence must succeed before trusting

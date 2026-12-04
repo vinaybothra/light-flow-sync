@@ -328,6 +328,54 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void ARefusedKeyStopsSyncWithAPlainMessageInsteadOfRetrying()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            int reads = 0;
+            var bridge = new FakeHue { AreaReply = () => { reads++; throw new BridgeAccessException(); } };
+            var sync = Make(clock, frames, bridge);
+            Publish(frames, Picture(90), 0);
+            sync.Run(CancellationToken.None);
+            Assert.Equal("error", sync.State);
+            Assert.Contains("Pair it again", sync.Error);
+            Assert.Equal(1, reads);
+        }
+
+        [Fact]
+        public void AMissingRoomWaitsForANewChoiceInsteadOfRetrying()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var first = (JObject)NativeOracle.Data["parsed"][0]["area"].DeepClone();
+            var second = (JObject)first.DeepClone();
+            second["id"] = "00000000-0000-0000-0000-000000000099";
+            bool gone = true;
+            int reads = 0;
+            var bridge = new FakeHue
+            {
+                AreasReply = () => new JArray(first.DeepClone(), second.DeepClone()),
+                AreaReply = () => { reads++; return gone ? throw new AreaMissingException() : (JObject)second.DeepClone(); }
+            };
+            var sync = Make(clock, frames, bridge, null, (transport, s) => Publish(frames, Picture(90), clock.Now));
+            sync.RefreshAreas(CancellationToken.None);
+            for (int t = 0; t <= 20; t++) { double at = t; clock.At(at, () => Publish(frames, Picture(90), at)); }
+            string missing = null, error = null, after = null;
+            int readsBefore = 0;
+            clock.At(8, () => { missing = sync.State; error = sync.Error; readsBefore = reads; });
+            clock.At(9, () => { gone = false; sync.SelectArea((string)second["id"]); });
+            clock.At(14, () => after = sync.State);
+            clock.At(15, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("error", missing);
+            Assert.Contains("Choose a room again", error);
+            Assert.Equal(1, readsBefore);
+            Assert.Equal("streaming", after);
+        }
+
+        [Fact]
         public void TheLatencyMeterReportsCaptureWaitAndSkippedFrames()
         {
             var meter = new LatencyMeter();

@@ -103,6 +103,50 @@ namespace LightFlowSync.Core.Tests
             Assert.Equal(states.Length - 1, written);
         }
 
+        [Theory]
+        [InlineData(HttpStatusCode.Unauthorized)]
+        [InlineData(HttpStatusCode.Forbidden)]
+        public void ARefusedKeyAsksTheOwnerToPairAgain(HttpStatusCode status)
+        {
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json("{}", status) };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+            {
+                Assert.Throws<BridgeAccessException>(() => client.Areas(CancellationToken.None));
+                // Restoring is not a place to hide it either.
+                Assert.Throws<BridgeAccessException>(() =>
+                    client.RestoreLightStates(NativeOracle.Data["states"].Cast<JObject>().ToArray(), CancellationToken.None));
+                // The unauthenticated identity check is just a failed request.
+                Assert.IsType<BridgeHttpException>(Assert.ThrowsAny<BridgeException>(() => client.VerifyIdentity(CancellationToken.None)));
+            }
+        }
+
+        [Fact]
+        public void AMissingAreaAsksForARoomAgainButAMissingLightDoesNot()
+        {
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json("{}", HttpStatusCode.NotFound) };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+            {
+                Assert.Throws<AreaMissingException>(() => client.Area("00000000-0000-0000-0000-000000000099", CancellationToken.None));
+                Assert.Throws<AreaMissingException>(() => client.SetStreaming("00000000-0000-0000-0000-000000000099", true, CancellationToken.None));
+                Assert.Equal(0, client.RestoreLightStates(NativeOracle.Data["states"].Cast<JObject>().ToArray(), CancellationToken.None));
+            }
+            handler.Respond = _ => ScriptedHttp.Json("{\"errors\":[],\"data\":[]}");
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Throws<AreaMissingException>(() => client.Area("00000000-0000-0000-0000-000000000099", CancellationToken.None));
+        }
+
+        [Fact]
+        public void AReplyOverTheSizeLimitIsNotTakenForALostBridge()
+        {
+            string huge = "{\"errors\":[],\"data\":[\"" + new string('x', 1024 * 1024 + 16) + "\"]}";
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json(huge) };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+            {
+                var error = Assert.ThrowsAny<BridgeException>(() => client.Areas(CancellationToken.None));
+                Assert.IsNotType<BridgeConnectionException>(error);
+            }
+        }
+
         [Fact]
         public void AnotherBridgeAtTheSavedAddressMeansTheBridgeMoved()
         {
@@ -218,14 +262,16 @@ namespace LightFlowSync.Core.Tests
                 Assert.Throws<BridgeException>(() => client.SetStreaming(cfg.Area.Id, true, CancellationToken.None));
         }
 
-        [Fact]
-        public void HttpFailuresDoNotExposeResponseBodiesOrCredentials()
+        [Theory]
+        [InlineData(HttpStatusCode.Forbidden)]
+        [InlineData(HttpStatusCode.InternalServerError)]
+        public void HttpFailuresDoNotExposeResponseBodiesOrCredentials(HttpStatusCode status)
         {
             var cfg = NativeOracle.Config();
-            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json(cfg.Bridge.ClientKey, HttpStatusCode.Forbidden) };
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json(cfg.Bridge.ClientKey, status) };
             using (var client = new BridgeClient(cfg.Bridge, handler))
             {
-                var error = Assert.Throws<BridgeException>(() => client.SetStreaming(cfg.Area.Id, true, CancellationToken.None));
+                var error = Assert.ThrowsAny<BridgeException>(() => client.SetStreaming(cfg.Area.Id, true, CancellationToken.None));
                 Assert.DoesNotContain(cfg.Bridge.ClientKey, error.Message);
                 Assert.DoesNotContain(cfg.Bridge.Username, error.Message);
             }
