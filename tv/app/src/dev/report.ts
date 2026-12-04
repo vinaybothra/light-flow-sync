@@ -9,6 +9,12 @@ import { runProbe, type Pausable } from './probe';
 const URL: string = import.meta.env.VITE_REPORT_URL || '';
 
 let context: () => Record<string, unknown> = () => ({});
+let extra: Record<string, unknown> = {};
+
+/** Adds to what the next reports carry, for the test patterns. */
+export function reportExtra(values: Record<string, unknown>) {
+  extra = { ...extra, ...values };
+}
 
 export function reportContext(read: () => Record<string, unknown>) {
   context = read;
@@ -16,8 +22,8 @@ export function reportContext(read: () => Record<string, unknown>) {
 
 export function startReport(client: Pausable) {
   if (!URL) return;
-  const post = (event: string, extra: Record<string, unknown> = {}) =>
-    fetch(URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ stage: event, payload: { ...context(), ...extra } }) }).catch(() => undefined);
+  const post = (event: string, more: Record<string, unknown> = {}) =>
+    fetch(URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ stage: event, payload: { ...context(), ...extra, ...more } }) }).catch(() => undefined);
   void post('boot', { engine: engineVersion(), ua: navigator.userAgent, viewport: `${window.innerWidth}x${window.innerHeight}` });
   subscribeFrameRate(() => void post('tick', { ...frameRate() }));
   window.addEventListener('keydown', (e) => window.setTimeout(() => void post('key', { key: e.keyCode }), 400));

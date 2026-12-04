@@ -62,3 +62,43 @@ export function areaLine(area: Area): string {
   if (!area.lights) return count(zones, 'colour zone');
   return zones > area.lights ? `${count(area.lights, 'light')} · ${count(zones, 'colour zone')}` : count(area.lights, 'light');
 }
+
+export const SHAPE: Record<string, { title: string; desc: string; short: string }> = {
+  full: { title: 'Full screen', desc: 'Reads the whole picture, as most shows fill it.', short: 'Full screen' },
+  auto: { title: 'Auto', desc: 'Finds black bars by itself and reads around them.', short: 'Auto' },
+  cinema: { title: 'Cinema', desc: 'For wide films with bars above and below.', short: 'Cinema' },
+  four_three: { title: '4:3', desc: 'For older shows with bars at the sides.', short: '4:3' },
+};
+/** What Auto found, for Diagnostics and the Picture shape card. */
+export const DETECTED: Record<string, string> = {
+  full: 'No bars', cinema: 'Bars above and below', four_three: 'Bars at the sides', boxed: 'Bars on every side',
+};
+
+export const DARK: Record<string, { title: string; desc: string; short: string }> = {
+  follow: { title: 'Follow the picture', desc: 'Dark scenes stay dimly lit, as the picture is.', short: 'Follow' },
+  dark: { title: 'Go dark', desc: 'A light switches off when its part of the picture is nearly black.', short: 'Go dark' },
+  glow: { title: 'Warm glow', desc: 'When the whole picture is dark, every light keeps a soft warm glow.', short: 'Warm glow' },
+};
+
+export const FLASH: Record<string, { title: string; desc: string; short: string }> = {
+  off: { title: 'Off', desc: 'Lights follow every change at once.', short: 'Off' },
+  on: { title: 'On', desc: 'Sudden full-screen flashes brighten over about half a second. Colour still changes at once.', short: 'On' },
+};
+
+/** "From 18:00", "After sunset", "Always". */
+export function activeLabel(value: string): { title: string; desc: string; short: string } {
+  if (value === 'always') return { title: 'Always', desc: 'Sync runs whenever it is on.', short: 'Always' };
+  if (value === 'sunset') return { title: 'After sunset', desc: 'From sunset where your bridge is, until 5:00.', short: 'After sunset' };
+  return { title: 'From ' + value, desc: `Sync starts at ${value} and stops at 5:00.`, short: 'From ' + value };
+}
+
+export function nightLabel(value: string): { title: string; desc: string; short: string } {
+  if (value === 'off') return { title: 'Off', desc: 'The same brightness all night.', short: 'Off' };
+  return { title: 'From ' + value, desc: `Dimmer and calmer from ${value} until 6:00.`, short: 'From ' + value };
+}
+
+/** "Max 60 % · Floor 10 %", or "Full range". */
+export function limitLabel(max: number, min: number): string {
+  if (max >= 100 && min <= 0) return 'Full range';
+  return [max < 100 ? `Max ${max} %` : '', min > 0 ? `Floor ${min} %` : ''].filter(Boolean).join(' · ');
+}

@@ -369,3 +369,79 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .calm .focusable { transition-duration: 1ms; }
 /* Only the looping animations: pausing an entrance would leave a screen invisible. */
 .asleep .light i, .asleep .lamp b, .asleep .dot.live, .asleep .spinner { animation-play-state: paused; }
+
+/* ---------- Advanced ---------- */
+
+/* Eight cards in two columns and four rows, so nothing scrolls. */
+.split.advanced { grid-template-columns: 560px minmax(0, 1fr); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.card {
+  --focus-r: var(--r-m);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 170px;
+  padding: 20px 28px 22px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.card[data-focus] { border-color: transparent; }
+.card.focusable[data-focus] { transform: scale(1.03); }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); width: 100%; margin-bottom: 10px; }
+.card-text { display: block; width: 100%; }
+.card-title { display: block; }
+.card-group { font: 600 var(--t-caption)/1 var(--font-body); letter-spacing: 2.4px; text-transform: uppercase; color: var(--muted); }
+.card .chip { min-width: 0; max-width: 300px; overflow: hidden; }
+.card-title { font: 500 var(--t-lead)/1.2 var(--font-display); letter-spacing: -0.4px; }
+.card-desc { display: block; margin-top: 4px; font-size: var(--t-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Per-light limits: two rows of values. */
+.limit-rows { display: flex; flex-direction: column; gap: var(--s-3); }
+.segments { display: flex; gap: var(--s-3); flex-wrap: wrap; }
+.segment {
+  --focus-r: var(--r-m);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 156px;
+  height: 96px;
+  padding: 0 26px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font: 500 var(--t-lead)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.segment svg { width: 30px; height: 30px; color: var(--good); }
+.segment.current { background: var(--surface-strong); border-color: var(--good); }
+.segment[data-focus] { border-color: transparent; }
+.lights-map.small { height: 260px; }
+
+/* Picture shape: a 16:9 picture, its bars, and the points the lights read. */
+.shape-diagram { position: relative; width: 480px; height: 270px; border-radius: var(--r-s); background: linear-gradient(135deg, #3a6df0, #c04ad8 55%, #ffb04a); overflow: hidden; margin-top: var(--s-2); }
+.shape-diagram .bar { position: absolute; background: #05060a; transform: scale(0); transition: transform var(--d-base) var(--ease-out); }
+.shape-diagram .bar.top, .shape-diagram .bar.bottom { left: 0; right: 0; height: 17.8%; transform-origin: center top; transform: scaleY(0); }
+.shape-diagram .bar.top { top: 0; }
+.shape-diagram .bar.bottom { bottom: 0; transform-origin: center bottom; }
+.shape-diagram .bar.left, .shape-diagram .bar.right { top: 0; bottom: 0; width: 12.5%; transform-origin: left center; transform: scaleX(0); }
+.shape-diagram .bar.left { left: 0; }
+.shape-diagram .bar.right { right: 0; transform-origin: right center; }
+.shape-diagram.cinema .bar.top, .shape-diagram.cinema .bar.bottom { transform: scaleY(1); }
+.shape-diagram.side .bar.left, .shape-diagram.side .bar.right { transform: scaleX(1); }
+.shape-diagram .picture { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 var(--t-caption)/1 var(--font-body); color: #fff; }
+.shape-diagram .probe { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.35); transition: left var(--d-base) var(--ease-out), top var(--d-base) var(--ease-out); }
+/* Full: 15 % from top and bottom, 4 % from the sides. */
+.shape-diagram .p0 { left: 25%; top: 15%; } .shape-diagram .p1 { left: 75%; top: 15%; }
+.shape-diagram .p2 { left: 96%; top: 35%; } .shape-diagram .p3 { left: 96%; top: 65%; }
+.shape-diagram .p4 { left: 75%; top: 85%; } .shape-diagram .p5 { left: 25%; top: 85%; }
+.shape-diagram .p6 { left: 4%; top: 65%; } .shape-diagram .p7 { left: 4%; top: 35%; }
+.shape-diagram.cinema .p0, .shape-diagram.cinema .p1 { top: 19%; } .shape-diagram.cinema .p4, .shape-diagram.cinema .p5 { top: 81%; }
+.shape-diagram.side .p2, .shape-diagram.side .p3 { left: 83.5%; } .shape-diagram.side .p6, .shape-diagram.side .p7 { left: 16.5%; }
+.shape-diagram.side .p0, .shape-diagram.side .p5 { left: 31%; } .shape-diagram.side .p1, .shape-diagram.side .p4 { left: 69%; }
+.calm .shape-diagram * { transition: none; }
+
+.big-inline { font: 500 var(--t-title)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }

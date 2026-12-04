@@ -24,6 +24,8 @@ function story(s: Status, starting: boolean, confirmed: boolean, failure: string
     return { tone: 'warn', eyebrow: 'Lights in use', title: 'Another app is using your lights.', body: 'Sync continues by itself when it stops.' };
   if (s.enabled && s.state === 'resting')
     return { tone: '', eyebrow: 'Paused picture', title: 'Your lights are resting.', body: `${(STILL[s.whenStill] || STILL.candle).title} plays until the picture moves again.` };
+  if (s.enabled && s.state === 'scheduled')
+    return { tone: '', eyebrow: 'Scheduled', title: s.syncStarts ? `Sync starts at ${s.syncStarts}.` : 'Sync starts later.', body: 'Until then your lights are left alone. Active hours are in Help, Advanced.' };
   if (s.enabled && s.state === 'retrying')
     return { tone: 'warn', eyebrow: 'Reconnecting', title: 'Looking for your bridge.', body: s.error || 'Check that the bridge has power and network. This keeps trying.' };
   // "Starting: panel" is the service waiting for this menu to close before it sends.
@@ -85,7 +87,7 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
         <div className="pill">
           <i className={'dot ' + (live ? 'good live' : s.tone === 'bad' ? 'bad' : s.tone === 'warn' ? 'warn' : '')} />
           {status.area ? status.area : 'No area chosen'}
-          {live ? ' · syncing' : on ? ' · on' : ' · off'}
+          {live ? (status.nightActive ? ' · night comfort' : ' · syncing') : on ? (status.state === 'scheduled' ? ' · scheduled' : ' · on') : ' · off'}
         </div>
       </header>
 

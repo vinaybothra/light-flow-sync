@@ -7,9 +7,12 @@ import { Setup } from './screens/Setup';
 import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker, ScenePicker, StillPicker, TvOffPicker } from './screens/Pickers';
 import { Lights } from './screens/Lights';
 import { Boot, Diagnostics, Help, ResetConfirm } from './screens/Help';
+import { ActivePicker, Advanced, DarkPicker, FlashPicker, LightLimitPicker, LightLimits, NightPicker, ShapePicker } from './screens/Advanced';
 import { reportContext } from './dev/report';
+import { PatternScreen } from './dev/Pattern';
 
-export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics' | 'reset';
+export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics' | 'reset'
+  | 'advanced' | 'limits' | 'limit' | 'shape' | 'dark' | 'flash' | 'active' | 'night' | 'pattern';
 
 const ARROWS: Record<number, Direction> = { [KEY.left]: 'left', [KEY.right]: 'right', [KEY.up]: 'up', [KEY.down]: 'down' };
 const CALM_KEY = 'light-flow-sync.reduce-motion';
@@ -30,6 +33,8 @@ export function App({ client }: { client: ServiceClient }) {
   const [day, setDay] = useState(isDay);
   const root = useRef<HTMLDivElement>(null);
   const remembered = useRef<Record<string, string>>({});
+  // The light whose limits the 'limit' screen edits.
+  const [limitIndex, setLimitIndex] = useState(0);
 
   const inSetup = !!status && status.setup.stage !== 'ready';
   const route = stack[stack.length - 1];
@@ -129,6 +134,11 @@ export function App({ client }: { client: ServiceClient }) {
     connection: snapshot.connection,
     connectionError: snapshot.connectionError,
     engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff, status.whenStill].join(' '),
+    advanced: status && [status.pictureShape, status.activeFrom, status.nightFrom, status.darkScenes, status.flashLimit,
+      JSON.stringify(status.lightLimits), 'sunset=' + status.sunsetKnown, 'shape=' + status.shapeDetected, 'starts=' + status.syncStarts,
+      'night=' + status.nightActive].join(' '),
+    lightColours: status?.lightColours.join(','),
+    latency: status?.latency,
     health: status?.health ? status.health.lights.map((l) => l.link).join(',') : '',
     stats: status?.stats,
     startup: status?.startup,
@@ -165,8 +175,26 @@ export function App({ client }: { client: ServiceClient }) {
         <Lights key="lights" status={status} client={client} />
       ) : route === 'help' ? (
         <Help key="help" status={status} go={go} calm={calm} setCalm={setCalm} theme={theme} setTheme={setTheme} />
+      ) : route === 'advanced' ? (
+        <Advanced key="advanced" status={status} go={go} />
+      ) : route === 'limits' ? (
+        <LightLimits key="limits" status={status} client={client} open={(i) => { setLimitIndex(i); go('limit'); }} />
+      ) : route === 'limit' ? (
+        <LightLimitPicker key={'limit-' + limitIndex} status={status} client={client} index={limitIndex} />
+      ) : route === 'shape' ? (
+        <ShapePicker key="shape" status={status} client={client} back={back} />
+      ) : route === 'dark' ? (
+        <DarkPicker key="dark" status={status} client={client} back={back} />
+      ) : route === 'flash' ? (
+        <FlashPicker key="flash" status={status} client={client} back={back} />
+      ) : route === 'active' ? (
+        <ActivePicker key="active" status={status} client={client} back={back} />
+      ) : route === 'night' ? (
+        <NightPicker key="night" status={status} client={client} back={back} />
+      ) : route === 'pattern' && import.meta.env.VITE_REPORT_URL ? (
+        <PatternScreen key="pattern" client={client} />
       ) : route === 'diagnostics' ? (
-        <Diagnostics key="diagnostics" snapshot={snapshot} />
+        <Diagnostics key="diagnostics" snapshot={snapshot} go={go} />
       ) : (
         <ResetConfirm key="reset" client={client} back={back} done={() => setStack(['home'])} />
       )}

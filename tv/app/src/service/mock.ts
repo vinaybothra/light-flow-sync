@@ -5,7 +5,7 @@ import type { Transport } from './transport';
 // A stand-in for the service, for work in a desktop browser. It keeps state, so the
 // setup flow and the pickers behave as they do on a TV. All names are invented.
 
-export const SCENARIOS = ['setup', 'idle', 'syncing', 'error', 'busy-area', 'resting', 'lost-light', 'no-picture', 'no-service'] as const;
+export const SCENARIOS = ['setup', 'idle', 'syncing', 'error', 'busy-area', 'resting', 'lost-light', 'no-picture', 'no-service', 'scheduled', 'advanced'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 const AREAS = [
@@ -51,6 +51,13 @@ export class MockTransport implements Transport {
   private whenTvOff = 'restore';
   private tvOffScene = '';
   private whenStill = 'keep';
+  private pictureShape = 'full';
+  private activeFrom = 'always';
+  private nightFrom = 'off';
+  private darkScenes = 'follow';
+  private flashLimit = 'off';
+  private limits: { index: number; max: number; min: number }[] = [];
+  private limitPreview = '';
   private scenesRead = false;
   private identify = 'stop';
   private preview = '';
@@ -76,6 +83,22 @@ export class MockTransport implements Transport {
     } else if (scenario === 'lost-light') {
       this.enabled = true;
       this.state = 'streaming';
+    } else if (scenario === 'scheduled') {
+      this.enabled = true;
+      this.state = 'scheduled';
+      this.activeFrom = '19:00';
+    } else if (scenario === 'advanced') {
+      // Every Advanced setting away from its default, while streaming at night.
+      this.enabled = true;
+      this.state = 'streaming';
+      this.whenTvOff = 'sunset';
+      this.whenStill = 'fire';
+      this.pictureShape = 'auto';
+      this.activeFrom = 'sunset';
+      this.nightFrom = '23:00';
+      this.darkScenes = 'glow';
+      this.flashLimit = 'on';
+      this.limits = [{ index: 0, max: 60, min: 10 }, { index: 2, max: 100, min: 5 }];
     } else if (scenario === 'error') {
       this.state = 'error';
       this.error = 'The bridge certificate does not match the one saved at pairing.';
@@ -208,6 +231,16 @@ export class MockTransport implements Transport {
         if (q.tv_off_scene) this.tvOffScene = q.tv_off_scene;
         if (['restore', 'off', 'sunset', 'scene'].includes(q.when_tv_off)) this.whenTvOff = q.when_tv_off;
         if (q.when_still) this.whenStill = q.when_still;
+        if (q.picture_shape) this.pictureShape = q.picture_shape;
+        if (q.active_from) this.activeFrom = q.active_from;
+        if (q.night_from) this.nightFrom = q.night_from;
+        if (q.dark_scenes) this.darkScenes = q.dark_scenes;
+        if (q.flash_limit) this.flashLimit = q.flash_limit;
+        if (q.light_limit) {
+          const [index, max, min] = q.light_limit.split(':').map(Number);
+          this.limits = [...this.limits.filter((l) => l.index !== index), ...(max === 100 && min === 0 ? [] : [{ index, max, min }])].sort((a, b) => a.index - b.index);
+        }
+        this.limitPreview = q.light_limit_preview || '';
         if (q.identify) this.identify = q.identify;
         if (q.scenes_refresh === 'true') window.setTimeout(() => (this.scenesRead = true), 700);
         this.preview = q.brightness_preview || '';
@@ -257,6 +290,19 @@ export class MockTransport implements Transport {
       if (health) reply.health = health;
     }
     if (this.state === 'streaming') reply.stats = 'sent=1250 fresh=310 capture=7.4/s';
+    reply.picture_shape = this.pictureShape;
+    reply.active_from = this.activeFrom;
+    reply.night_from = this.nightFrom;
+    reply.dark_scenes = this.darkScenes;
+    reply.flash_limit = this.flashLimit;
+    reply.light_limits = JSON.stringify(this.limits);
+    // ?sunset=none shows a bridge without a location.
+    reply.sunset_known = new URLSearchParams(window.location.search).get('sunset') === 'none' ? 'false' : 'true';
+    if (this.pictureShape === 'auto') reply.shape_detected = 'four_three';
+    if (this.activeFrom !== 'always') reply.sync_starts = this.activeFrom === 'sunset' ? '16:42' : this.activeFrom;
+    if (this.scenario === 'advanced') reply.night_active = 'true';
+    if (this.state === 'streaming')
+      reply.latency = JSON.stringify({ total_ms: 142, total_p95_ms: 188, total_max_ms: 231, capture_ms: 96, wait_ms: 46, frames_hz: 7.4, sent_hz: 25, skipped: 3, skipped_pct: 4, skipped_total: 41 });
     const colours = this.colours();
     if (colours) reply.light_colours = colours;
     if (this.scenario === 'no-picture' && this.state === 'streaming') reply.capture_problem = 'no-picture';

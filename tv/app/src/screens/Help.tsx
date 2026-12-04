@@ -4,7 +4,7 @@ import { engineVersion } from '../platform';
 import type { ServiceClient, Snapshot } from '../service/client';
 import type { Status } from '../service/protocol';
 import type { Route, Theme } from '../App';
-import { STILL, TV_OFF, healthLine } from './labels';
+import { DETECTED, healthLine } from './labels';
 
 
 const THEME_LABEL: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
@@ -39,19 +39,12 @@ export function Help({ status, go, calm, setCalm, theme, setTheme }: {
               ? <span className={'chip ' + (status.health.lights.some((l) => l.link === 'lost') ? 'bad' : 'warn')}>Check</span>
               : <Icon name="chevron" className="chevron" />}
           </Focusable>
-          <Focusable focusId="tvoff" className="option" onClick={() => go('tvoff')}>
+          <Focusable focusId="advanced" className="option" onClick={() => go('advanced')}>
             <span className="option-text">
-              <span className="option-title">When the TV turns off</span>
-              <span className="option-desc" style={{ display: 'block' }}>Restore your lights, turn them off, fade them out or recall a scene.</span>
+              <span className="option-title">Advanced</span>
+              <span className="option-desc" style={{ display: 'block' }}>TV off, pauses, each light's range, dark scenes, hours and picture shape.</span>
             </span>
-            <span className="chip plain">{status.whenTvOff === 'scene' && status.tvOffSceneName ? status.tvOffSceneName : (TV_OFF[status.whenTvOff] || TV_OFF.restore).short}</span>
-          </Focusable>
-          <Focusable focusId="still" className="option" onClick={() => go('still')}>
-            <span className="option-text">
-              <span className="option-title">When the picture is still</span>
-              <span className="option-desc" style={{ display: 'block' }}>Keep the colours, or play a light effect during a pause.</span>
-            </span>
-            <span className="chip plain">{(STILL[status.whenStill] || STILL.keep).short}</span>
+            <Icon name="chevron" className="chevron" />
           </Focusable>
           <Focusable focusId="theme" className="option" onClick={() => setTheme(NEXT_THEME[theme])}>
             <span className="option-text">
@@ -98,19 +91,33 @@ export function ResetConfirm({ client, back, done }: { client: ServiceClient; ba
   );
 }
 
-export function Diagnostics({ snapshot }: { snapshot: Snapshot }) {
+export function Diagnostics({ snapshot, go }: { snapshot: Snapshot; go: (r: Route) => void }) {
   const rate = useFrameRate();
   const s = snapshot.status as Status;
   const engine = engineVersion();
   return (
     <section className="screen">
-      <header className="topbar"><div className="eyebrow">Diagnostics</div></header>
+      <header className="topbar"><div className="eyebrow">Diagnostics</div>
+        {/* Development builds only: test pictures for checking the lights from a desk. */}
+        {import.meta.env.VITE_REPORT_URL ? <Focusable focusId="pattern" className="btn quiet" style={{ height: 64, padding: "0 32px" }} onClick={() => go("pattern")}>Test patterns</Focusable> : null}
+      </header>
       <dl className="facts">
         <div className="fact"><dt>Sync</dt><dd className="big">{s.enabled ? (s.state === 'streaming' ? 'Streaming' : s.state) : 'Off'}</dd></div>
         <div className="fact"><dt>Room</dt><dd className="big">{s.area || 'None'}</dd></div>
         <div className="fact"><dt>Launcher</dt><dd className="big">{rate.fps} fps<span className="note"> · worst {rate.worstMs} ms</span></dd></div>
         <div className="fact wide"><dt>Engine start and capture</dt><dd>{s.startup || 'Nothing reported yet.'}</dd></div>
-        <div className="fact"><dt>Stream</dt><dd>{s.stats || 'Not streaming.'}</dd></div>
+        <div className="fact"><dt>Capture to light</dt>
+          {s.latency
+            ? <dd><span className="big-inline">{s.latency.totalMs} ms</span> average<br />worst {s.latency.maxMs} ms · 95 % under {s.latency.p95Ms} ms<br />capture {s.latency.captureMs} ms · wait {s.latency.waitMs} ms</dd>
+            : <dd>Shown while sync is streaming.</dd>}
+        </div>
+        <div className="fact"><dt>Frames</dt>
+          {s.latency
+            ? <dd><span className="big-inline">{s.latency.framesHz.toFixed(1)}</span> pictures a second<br />{s.latency.sentHz.toFixed(0)} packets a second<br />dropped {s.latency.skipped} ({s.latency.skippedPct} %) · {s.latency.skippedTotal} this session</dd>
+            : <dd>{s.stats || 'Not streaming.'}</dd>}
+        </div>
+        <div className="fact"><dt>Picture shape</dt><dd>{s.pictureShape === 'auto' ? 'Auto: ' + (DETECTED[s.shapeDetected] || 'looking') : s.pictureShape === 'full' ? 'Full screen' : s.pictureShape === 'cinema' ? 'Cinema' : '4:3'}
+          {s.nightActive ? <><br />Night comfort on</> : null}{s.state === 'scheduled' ? <><br />Waiting for {s.syncStarts || 'the active hours'}</> : null}</dd></div>
         <div className="fact wide"><dt>Messages</dt>
           <dd>{[s.error, s.warning, s.captureProblem && 'Capture: ' + s.captureProblem, s.areasError, snapshot.connectionError].filter(Boolean).join(' · ') || 'No warnings or errors.'}</dd>
         </div>

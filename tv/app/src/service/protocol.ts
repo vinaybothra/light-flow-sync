@@ -10,14 +10,30 @@ export type Area = { id: string; name: string; lights?: number; layout?: [number
 export type Bridge = { id: string; ip: string; name: string; model: string };
 
 export type SetupStage = 'ready' | 'welcome' | 'bridges' | 'button' | 'areas' | 'resetting' | 'reset_failed';
-/** busy: another app streams to the lights. resting: an effect plays while the picture is still. */
-export type ServiceState = 'waiting' | 'connecting' | 'streaming' | 'retrying' | 'restoring' | 'stopped' | 'error' | 'setup' | 'busy' | 'resting';
+/** busy: another app streams to the lights. resting: an effect plays while the picture is still.
+ *  scheduled: outside the active hours, so the lights are left alone. */
+export type ServiceState = 'waiting' | 'connecting' | 'streaming' | 'retrying' | 'restoring' | 'stopped' | 'error' | 'setup' | 'busy' | 'resting' | 'off' | 'scheduled';
 
 export const COLOUR_MODES = ['average', 'dominant'] as const;
 export const RESPONSE_MODES = ['current', 'direct', 'output-clocked', 'fast'] as const;
 export const BRIGHTNESS_LEVELS = ['dim', 'standard', 'bright', 'brighter', 'brightest'] as const;
 export const TV_OFF_ACTIONS = ['restore', 'off', 'sunset', 'scene'] as const;
 export const STILL_ACTIONS = ['keep', 'candle', 'fire', 'underwater', 'cosmos', 'enchant'] as const;
+export const PICTURE_SHAPES = ['full', 'auto', 'cinema', 'four_three'] as const;
+export const DARK_SCENES = ['follow', 'dark', 'glow'] as const;
+export const FLASH_LIMITS = ['off', 'on'] as const;
+export const ACTIVE_FROM = ['always', 'sunset', '17:00', '18:00', '19:00', '20:00'] as const;
+export const NIGHT_FROM = ['off', '22:00', '23:00', '00:00'] as const;
+export const LIGHT_MAX = [100, 80, 60, 40, 20] as const;
+export const LIGHT_FLOOR = [0, 5, 10, 20] as const;
+
+/** A light's limits in percent of full; index is its place in the area's fixtures. */
+export type LightLimit = { index: number; max: number; min: number };
+/** Capture-to-light timings over the last 10 s, from the sender. */
+export type Latency = {
+  totalMs: number; p95Ms: number; maxMs: number; captureMs: number; waitMs: number;
+  framesHz: number; sentHz: number; skipped: number; skippedPct: number; skippedTotal: number;
+};
 
 /** link: ok, weak or lost. update: none, ready or installing. index: the light's place in the area's fixtures. */
 export type LightHealth = { index: number; name: string; product: string; link: string; update: string };
@@ -64,6 +80,21 @@ export interface Status {
   scenes: Scene[];
   lightColours: string[];
   captureProblem: string;
+  /** The Advanced settings. Each defaults to the old behaviour. */
+  pictureShape: string;
+  activeFrom: string;
+  nightFrom: string;
+  darkScenes: string;
+  flashLimit: string;
+  lightLimits: LightLimit[];
+  /** Null until the service has asked the bridge for its location. */
+  sunsetKnown: boolean | null;
+  /** What Auto sees: full, cinema, four_three or boxed. Empty unless Auto is chosen. */
+  shapeDetected: string;
+  /** "HH:mm" when the active hours open; empty when they never close. */
+  syncStarts: string;
+  nightActive: boolean;
+  latency: Latency | null;
   setup: Setup;
 }
 
@@ -122,6 +153,24 @@ function scene(item: any): Scene | null {
   return item && typeof item.id === 'string' ? { id: item.id, name: String(item.name || 'Scene'), room: String(item.room || '') } : null;
 }
 
+function limit(item: any): LightLimit | null {
+  return item && Number.isInteger(item.index) && Number.isInteger(item.max) && Number.isInteger(item.min) ? { index: item.index, max: item.max, min: item.min } : null;
+}
+
+function latency(json: string | undefined): Latency | null {
+  if (!json) return null;
+  try {
+    const l = JSON.parse(json);
+    const n = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : 0);
+    return l && typeof l.total_ms === 'number'
+      ? { totalMs: n(l.total_ms), p95Ms: n(l.total_p95_ms), maxMs: n(l.total_max_ms), captureMs: n(l.capture_ms), waitMs: n(l.wait_ms),
+          framesHz: n(l.frames_hz), sentHz: n(l.sent_hz), skipped: n(l.skipped), skippedPct: n(l.skipped_pct), skippedTotal: n(l.skipped_total) }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function colours(value: string | undefined): string[] {
   if (!value || value.length > 139) return [];
   const parts = value.split(',');
@@ -156,6 +205,17 @@ export function parseStatus(p: Pairs): Status {
     scenes: list(p.scenes, scene),
     lightColours: colours(p.light_colours),
     captureProblem: p.capture_problem || '',
+    pictureShape: p.picture_shape || 'full',
+    activeFrom: p.active_from || 'always',
+    nightFrom: p.night_from || 'off',
+    darkScenes: p.dark_scenes || 'follow',
+    flashLimit: p.flash_limit || 'off',
+    lightLimits: list(p.light_limits, limit),
+    sunsetKnown: p.sunset_known === 'true' ? true : p.sunset_known === 'false' ? false : null,
+    shapeDetected: p.shape_detected || '',
+    syncStarts: p.sync_starts || '',
+    nightActive: p.night_active === 'true',
+    latency: latency(p.latency),
     setup: {
       context: p.setup_context || '',
       stage: STAGES.includes(stage) ? stage : 'ready',

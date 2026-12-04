@@ -7,9 +7,9 @@ import { BRIGHTNESS, COLOUR, RESPONSE, RESPONSE_ORDER, STILL, TV_OFF, areaLine }
 
 // Browsing never saves. OK saves and goes back; Back leaves things as they were.
 
-interface Choice { value: string; title: string; desc?: string; tag?: string; lead?: ReactNode }
+export interface Choice { value: string; title: string; desc?: string; tag?: string; lead?: ReactNode; disabled?: boolean }
 
-function Picker(props: {
+export function Picker(props: {
   eyebrow: string; title: string; text: string; note?: ReactNode;
   choices: Choice[]; current: string; onChoose: (value: string) => void; onBrowse?: (value: string) => void;
   /** Drawn for the option under the focus. */
@@ -28,7 +28,7 @@ function Picker(props: {
         </div>
         <div className="options">
           {props.choices.map((c) => (
-            <Focusable key={c.value} focusId={c.value} autoFocusHere={c.value === props.current} className="option"
+            <Focusable key={c.value} focusId={c.value} autoFocusHere={c.value === props.current} className="option" disabled={c.disabled}
               onClick={() => props.onChoose(c.value)} onRemoteFocus={() => { setBrowsed(c.value); props.onBrowse?.(c.value); }}>
               {c.lead}
               <span className="option-text">

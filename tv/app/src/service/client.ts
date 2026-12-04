@@ -27,6 +27,8 @@ export class ServiceClient {
   private context = '';
   private oneShot: Pairs = {};
   private previewLevel = '';
+  private previewLimit = '';
+  private holding = true;
   private findTimer = 0;
   private finding = 'stop';
   private setupRequest: { id: string; action: string; value: string } | null = null;
@@ -93,6 +95,16 @@ export class ServiceClient {
     this.previewLevel = level;
   }
 
+  /** Development test patterns: let the engine read the screen while the launcher is open. */
+  setHolding(holding: boolean) {
+    this.holding = holding;
+  }
+
+  /** Show a light at a limit, "index:max:min", without saving it. Empty ends the preview. */
+  previewLight(request: string) {
+    this.previewLimit = request;
+  }
+
   setupAction(action: string, value = '') {
     if (!this.context || this.setupRequest) return;
     this.cancelling = false;
@@ -152,7 +164,7 @@ export class ServiceClient {
   }
 
   private build(): Pairs {
-    const request: Pairs = { hold_seconds: document.hidden ? '0' : HOLD_SECONDS };
+    const request: Pairs = { hold_seconds: document.hidden || !this.holding ? '0' : HOLD_SECONDS };
     if (!this.context) return request;
     request.setup_context = this.context;
     if (this.cancelling) request.setup_cancel = 'true';
@@ -163,6 +175,7 @@ export class ServiceClient {
     }
     Object.assign(request, this.oneShot);
     if (this.previewLevel) request.brightness_preview = this.previewLevel;
+    if (this.previewLimit) request.light_limit_preview = this.previewLimit;
     return request;
   }
 
