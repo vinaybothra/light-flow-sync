@@ -71,7 +71,8 @@ namespace HueSyncProbe
                     error = "The Hue service did not recognize its control panel. Restart the TV and reopen Light Flow Sync.";
                 else
                 {
-                    // No release check: the TV makes no request except to the bridge.
+                    // No release check: the TV makes no request except to the bridge
+                    // and to its own device API on 127.0.0.1 for its power state.
                     request.ExtraData.TryGet("setup_context", out string context);
                     if (_pairing != null && context == _pairing.Status.Context)
                     {

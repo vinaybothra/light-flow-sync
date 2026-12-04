@@ -3,15 +3,39 @@ using System;
 namespace LightFlowSync.Core
 {
     /// <summary>
-    /// What the lights do when the TV turns off while sync is on: the picture
-    /// stops long enough for the session to let go, or the TV shuts the service
-    /// down. Stopping sync from the menu always restores.
+    /// What the lights do when the TV turns off while sync is on: the TV
+    /// reports standby, or it shuts the service down. Stopping sync from the
+    /// menu always restores.
     /// </summary>
     public static class TvOffActions
     {
         public const string Restore = "restore", Off = "off";
         public const string Default = Restore;
         public static bool IsValid(string action) { return action == Restore || action == Off; }
+    }
+
+    /// <summary>
+    /// Reads the TV's own power state from its local device API
+    /// (http://127.0.0.1:8001/api/v2/). After the power button, a TV reports
+    /// "standby" within seconds while apps keep running for a while longer,
+    /// and the colour sampler keeps returning frames, so the picture alone
+    /// cannot tell that the screen went off.
+    /// </summary>
+    public static class TvPower
+    {
+        public const string Url = "http://127.0.0.1:8001/api/v2/";
+
+        /// <summary>True for on, false for standby, null when the reply says neither.</summary>
+        public static bool? Parse(string json)
+        {
+            try
+            {
+                string state = (string)Newtonsoft.Json.Linq.JObject.Parse(json)["device"]?["PowerState"];
+                return state == "on" ? true : state == "standby" ? false : (bool?)null;
+            }
+            catch (Newtonsoft.Json.JsonException) { return null; }
+            catch (InvalidCastException) { return null; }
+        }
     }
 
     public static class ResponseModes

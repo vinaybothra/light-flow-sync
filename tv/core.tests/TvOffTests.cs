@@ -58,20 +58,79 @@ namespace LightFlowSync.Core.Tests
         [Theory]
         [InlineData(TvOffActions.Off, true)]
         [InlineData(TvOffActions.Restore, false)]
-        public void WhenThePictureStopsTheChosenActionIsApplied(string action, bool lightsOff)
+        public void WhenTheTvReportsStandbyTheChosenActionIsAppliedAtOnce(string action, bool lightsOff)
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new Bridge();
+            double standbyAt = -1;
+            // The sampler keeps returning frames after the screen goes off, so
+            // only the power state can end this session.
+            var sync = Make(clock, frames, bridge, action, (transport, s) =>
+            {
+                Publish(frames, clock.Now);
+                if (transport.Sends.Count == 5) { standbyAt = clock.Now; s.SetTvPower(false); }
+            });
+            Publish(frames, 0);
+            clock.At(4, stop.Cancel);
+            sync.Run(stop.Token);
+            Assert.True(standbyAt > 0);
+            Assert.Single(bridge.Restored);
+            NativeOracle.EqualJson(lightsOff ? AllOff : NativeOracle.Data["states"], bridge.Restored[0]);
+        }
+
+        [Fact]
+        public void NoSessionStartsWhileTheTvIsInStandbyAndSyncResumesWhenItIsOn()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new Bridge();
+            int sessions = 0;
+            var sync = Make(clock, frames, bridge, TvOffActions.Off, (transport, s) =>
+            {
+                Publish(frames, clock.Now);
+                if (transport.Sends.Count == 1) sessions++;
+                if (transport.Sends.Count == 5 && sessions == 1) s.SetTvPower(false);
+                if (transport.Sends.Count == 5 && sessions == 2) stop.Cancel();
+            });
+            Publish(frames, 0);
+            // Frames keep arriving through standby, as they do on the TV.
+            for (double t = .5; t < 6; t += .5) { double at = t; clock.At(at, () => Publish(frames, at)); }
+            clock.At(3, () => Assert.Equal(1, sessions));
+            clock.At(3, () => sync.SetTvPower(true));
+            clock.At(8, stop.Cancel);
+            sync.Run(stop.Token);
+            Assert.Equal(2, sessions);
+            NativeOracle.EqualJson(AllOff, bridge.Restored[0]);
+        }
+
+        [Fact]
+        public void ThePictureStoppingStillRestoresWhateverTheChoice()
         {
             var clock = new VirtualClock();
             using var frames = new FrameMailbox();
             using var stop = new CancellationTokenSource();
             Publish(frames, 0);
             var bridge = new Bridge();
-            var sync = Make(clock, frames, bridge, action);
-            // No new frames: the TV has gone dark. The session lets go after the
-            // release delay and waits for a picture again.
+            var sync = Make(clock, frames, bridge, TvOffActions.Off);
             clock.At(3, stop.Cancel);
             sync.Run(stop.Token);
             Assert.Single(bridge.Restored);
-            NativeOracle.EqualJson(lightsOff ? AllOff : NativeOracle.Data["states"], bridge.Restored[0]);
+            NativeOracle.EqualJson(NativeOracle.Data["states"], bridge.Restored[0]);
+        }
+
+        [Theory]
+        [InlineData("{\"device\":{\"PowerState\":\"on\"}}", true)]
+        [InlineData("{\"device\":{\"PowerState\":\"standby\"}}", false)]
+        [InlineData("{\"device\":{\"PowerState\":\"sleeping\"}}", null)]
+        [InlineData("{\"device\":{}}", null)]
+        [InlineData("{\"name\":\"TV\"}", null)]
+        [InlineData("not json", null)]
+        public void ThePowerStateIsReadFromTheTvsDeviceApi(string reply, bool? on)
+        {
+            Assert.Equal(on, TvPower.Parse(reply));
         }
 
         [Fact]

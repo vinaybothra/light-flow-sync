@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Net.Http;
 using System.Threading;
 using LightFlowSync.Core;
 
@@ -10,7 +11,7 @@ namespace HueSyncProbe
     {
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
         private readonly FrameMailbox _frames = new FrameMailbox();
-        private readonly Thread _capture, _sender;
+        private readonly Thread _capture, _sender, _power;
         private readonly object _stopGate = new object();
         private volatile string _captureTiming = "";
         public NativeSyncService Sync { get; }
@@ -72,7 +73,19 @@ namespace HueSyncProbe
                     if (_stop.Token.WaitHandle.WaitOne(5000)) break;
                 }
             }) { IsBackground = true, Name = "huesync-capture" };
-            _sender.Start(); _capture.Start();
+            // The TV's own device API, on this TV only. Nothing leaves the TV.
+            _power = new Thread(() =>
+            {
+                using (var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(800) })
+                    while (!_stop.Token.WaitHandle.WaitOne(1000))
+                    {
+                        bool? on = null;
+                        try { on = TvPower.Parse(http.GetStringAsync(TvPower.Url).Result); }
+                        catch (Exception) { /* not answering: leave the state as it was */ }
+                        if (on.HasValue) Sync.SetTvPower(on.Value);
+                    }
+            }) { IsBackground = true, Name = "huesync-power" };
+            _sender.Start(); _capture.Start(); _power.Start();
         }
 
         public bool Stop(bool persistOff = true)
@@ -83,6 +96,7 @@ namespace HueSyncProbe
                 _stop.Cancel(); _frames.Wake(); Sampler.Stop();
                 bool senderStopped = _sender.Join(11000);
                 bool captureStopped = _capture.Join(1000);
+                _power.Join(1000);
                 // Never dispose a mailbox beneath a still-blocked native call.
                 return senderStopped && captureStopped;
             }
