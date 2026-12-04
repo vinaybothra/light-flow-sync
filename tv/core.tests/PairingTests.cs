@@ -34,6 +34,17 @@ namespace LightFlowSync.Core.Tests
                 IssuedKeys++;
                 return new BridgeCredentials(User, Key);
             }
+            public readonly List<string> Flashes = new List<string>();
+            public bool FailFlash;
+            public string[] FlashArea(BridgeSettings bridge, string areaId, CancellationToken token)
+            {
+                Assert.Equal(User, bridge.Username);
+                if (FailFlash) throw new BridgeConnectionException("Synthetic connection failure.");
+                lock (Flashes) Flashes.Add("flash " + areaId);
+                return new[] { "light-1", "light-2" };
+            }
+            public void StopFlash(BridgeSettings bridge, string[] lights, CancellationToken token)
+            { lock (Flashes) Flashes.Add("stop " + string.Join(",", lights)); }
             public EntertainmentArea[] Areas(BridgeSettings bridge, CancellationToken token)
             {
                 if (FailAreas) throw new BridgeConnectionException("Synthetic connection failure.");
@@ -93,6 +104,47 @@ namespace LightFlowSync.Core.Tests
             Assert.True(entered.Wait(2000)); h.Controller.Cancel();
             await h.Controller.Work.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.Null(h.Saved); Assert.Equal(0, h.Network.PairAttempts); Assert.False(h.Controller.Status.Busy);
+        }
+
+        [Fact]
+        public async Task ChoosingAnAreaFlashesItsLightsAndStopsOnLeaving()
+        {
+            var h = new Harness();
+            string context = h.Controller.Status.Context;
+            h.Controller.Identify(context, "area:" + RoomId);
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Empty(h.Network.Flashes); // not paired yet: nothing to flash
+
+            await h.Pair();
+            h.Controller.Identify(context, "area:" + RoomId.ToUpperInvariant());
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            h.Controller.Identify(context, "area:" + RoomId); // the same area again: no second flash
+            h.Controller.Identify("another-context", "stop");
+            h.Controller.Identify(context, "light:" + RoomId + ":0"); // single lights wait for setup to finish
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(new[] { "flash " + RoomId }, h.Network.Flashes);
+
+            h.Controller.Identify(context, "stop");
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("stop light-1,light-2", h.Network.Flashes.Last());
+
+            h.Network.FailFlash = true;
+            h.Controller.Identify(context, "area:" + RoomId);
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("", h.Controller.Status.Message); // a failed flash is not an error
+
+            h.Network.FailFlash = false;
+            h.Controller.Identify(context, "stop");
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            h.Controller.Identify(context, "area:" + RoomId);
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            await h.Send("area", RoomId);
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("stop light-1,light-2", h.Network.Flashes.Last()); // choosing ends the flash
+            int count = h.Network.Flashes.Count;
+            h.Controller.Identify(context, "area:" + RoomId); // set up now: the running sync finds lights
+            await h.Controller.FindWork.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(count, h.Network.Flashes.Count);
         }
 
         [Fact]

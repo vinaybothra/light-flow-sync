@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BridgeScene, bridgeModel } from '../design/BridgeScene';
 import { Focusable, Hints, Icon, Logo, RoomMap } from '../design/components';
 import type { ServiceClient } from '../service/client';
@@ -11,6 +11,12 @@ const STEPS = ['Bridge', 'Link', 'Area'];
 
 // The model of the bridge last chosen, so the right one is drawn after a restart too.
 const MODEL_KEY = 'light-flow-sync.bridge-model';
+
+/** Ends a flash when the area step closes, whichever way it closes. */
+function StopFindingOnLeave({ client }: { client: ServiceClient }) {
+  useEffect(() => () => client.find('stop'), [client]);
+  return null;
+}
 
 function Frame({ step, children, back }: { step: number; children: ReactNode; back: string }) {
   return (
@@ -125,13 +131,15 @@ export function Setup({ status, client, pending }: { status: Status; client: Ser
             <div className="eyebrow">{busy && <i className="spinner" />}{busy ? 'Loading' : 'Entertainment area'}</div>
             <h2>{busy && !setup.areas.length ? 'Reading your entertainment areas…' : setup.areas.length ? 'Which lights follow this TV?' : 'No entertainment area yet.'}</h2>
             <p className="lead">
-              {setup.areas.length ? 'Pick the entertainment area around this TV. You can change it later.' : 'Create an entertainment area in the Hue app on your phone, then refresh.'}
+              {setup.areas.length ? 'Pick the entertainment area around this TV. Its lights flash as you move to it. You can change it later.' : 'Create an entertainment area in the Hue app on your phone, then refresh.'}
             </p>
             {message}
           </div>
+          <StopFindingOnLeave client={client} />
           <div className="options">
             {setup.areas.map((a, i) => (
-              <Focusable key={a.id} focusId={a.id} autoFocusHere={i === 0} className="option" onClick={() => client.setupAction('area', a.id)} disabled={busy}>
+              <Focusable key={a.id} focusId={a.id} autoFocusHere={i === 0} className="option" onClick={() => client.setupAction('area', a.id)} disabled={busy}
+                onRemoteFocus={() => client.find('area:' + a.id)}>
                 <span className="option-map"><RoomMap area={a} small /></span>
                 <span className="option-text">
                   <span className="option-title">{a.name}</span>
@@ -140,7 +148,8 @@ export function Setup({ status, client, pending }: { status: Status; client: Ser
                 <Icon name="chevron" className="chevron" />
               </Focusable>
             ))}
-            <Focusable focusId="refresh" autoFocusHere={!setup.areas.length} className="option" onClick={() => client.setupAction('areas')} disabled={busy}>
+            <Focusable focusId="refresh" autoFocusHere={!setup.areas.length} className="option" onClick={() => client.setupAction('areas')} disabled={busy}
+              onRemoteFocus={() => client.find('stop')}>
               <span className="option-text"><span className="option-title">Refresh areas</span></span>
             </Focusable>
           </div>

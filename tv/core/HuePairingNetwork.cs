@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace LightFlowSync.Core
 {
@@ -39,6 +40,10 @@ namespace LightFlowSync.Core
         PairingBridge Probe(string ip, CancellationToken token);
         BridgeCredentials Pair(BridgeSettings bridge, Action<string> savePin, CancellationToken token);
         EntertainmentArea[] Areas(BridgeSettings bridge, CancellationToken token);
+        /// <summary>Flashes every light of an area in the two find colours. Returns the lights it flashed.</summary>
+        string[] FlashArea(BridgeSettings bridge, string areaId, CancellationToken token);
+        /// <summary>Ends a flash early. A light that does not answer is skipped.</summary>
+        void StopFlash(BridgeSettings bridge, string[] lights, CancellationToken token);
     }
 
     public sealed class HuePairingNetwork : IHuePairingNetwork
@@ -63,6 +68,29 @@ namespace LightFlowSync.Core
             {
                 bridge.VerifyIdentity(token);
                 return EntertainmentArea.FromBridge(bridge.Areas(token));
+            }
+        }
+        public string[] FlashArea(BridgeSettings settings, string areaId, CancellationToken token)
+        {
+            using (var bridge = new BridgeClient(settings, new BridgeTrust(settings.Id, settings.CertificateSha256, null)))
+            {
+                bridge.VerifyIdentity(token);
+                JObject area = bridge.Area(areaId, token);
+                string[] lights = bridge.FixtureLights(area, token).Where(l => l != null).Distinct().ToArray();
+                foreach (string light in lights)
+                    bridge.Signal(light, "alternating", LightFinding.AreaFlashMs, LightFinding.Colours, token);
+                return lights;
+            }
+        }
+        public void StopFlash(BridgeSettings settings, string[] lights, CancellationToken token)
+        {
+            using (var bridge = new BridgeClient(settings, new BridgeTrust(settings.Id, settings.CertificateSha256, null)))
+            {
+                bridge.VerifyIdentity(token);
+                foreach (string light in lights)
+                    try { bridge.Signal(light, "no_signal", 0, null, token); }
+                    catch (BridgeIdentityException) { throw; }
+                    catch (BridgeException) { }
             }
         }
     }

@@ -83,6 +83,12 @@ namespace HueSyncProbe
                             request.ExtraData.TryGet("setup_value", out string value);
                             _pairing.Request(id, context, action, value);
                         }
+                        // Finding lights: the running sync once set up, the setup while an area is chosen.
+                        if (request.ExtraData.TryGet("identify", out string find))
+                        {
+                            if (_pairing.AllowsControls(context)) Sync?.Identify(find);
+                            else _pairing.Identify(context, find);
+                        }
                         // Old Room/Start packets cannot cross a reset or execute
                         // while a reset worker is releasing the previous bridge.
                         if (_pairing.AllowsControls(context))
@@ -103,7 +109,6 @@ namespace HueSyncProbe
                             if (request.ExtraData.TryGet("tv_off_scene", out string scene)) sync?.SetTvOffScene(scene);
                             if (request.ExtraData.TryGet("when_tv_off", out string tvOff)) sync?.SetWhenTvOff(tvOff);
                             if (request.ExtraData.TryGet("when_still", out string still)) sync?.SetWhenStill(still);
-                            if (request.ExtraData.TryGet("identify", out string find)) sync?.Identify(find);
                             if (request.ExtraData.TryGet("health_refresh", out string health) && health == "true") sync?.RefreshHealth();
                             if (request.ExtraData.TryGet("scenes_refresh", out string scenes) && scenes == "true") sync?.RefreshScenes();
                             // Sent only while the menu's brightness picker is open. A request

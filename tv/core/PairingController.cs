@@ -43,6 +43,14 @@ namespace LightFlowSync.Core
         private CancellationTokenSource _cancel;
         private string _lastRequest, _stage, _message = "";
         private bool _busy, _resetting;
+        // Finding an area while choosing one. Only the latest request counts.
+        private static readonly System.Text.RegularExpressions.Regex FindRequest =
+            new System.Text.RegularExpressions.Regex("^(?:stop|area:[0-9a-fA-F-]{36})$");
+        private string _find = "stop", _found = "stop";
+        private string[] _flashed = new string[0];
+        private bool _finding;
+        /// <summary>The finder's current work, for tests.</summary>
+        public Task FindWork { get; private set; } = Task.CompletedTask;
         private volatile PairingStatus _status;
         public PairingStatus Status { get { return _status; } }
         public Task Work { get; private set; } = Task.CompletedTask;
@@ -83,6 +91,50 @@ namespace LightFlowSync.Core
                 Publish();
                 Work = Task.Run(() => Run(command, value, _cancel.Token));
                 return true;
+            }
+        }
+
+        /// <summary>
+        /// While an area is being chosen, flashes the lights of "area:&lt;id&gt;" for a few
+        /// seconds, or ends that with "stop". Ignored at any other stage.
+        /// </summary>
+        public void Identify(string context, string request)
+        {
+            // Single lights are found once set up; anything else here is ignored, not an error.
+            if (request == null || !FindRequest.IsMatch(request)) return;
+            request = request.ToLowerInvariant();
+            lock (_gate)
+            {
+                if (context != _record.Context) return;
+                if (request != "stop" && (_busy || _stage != "areas" || !_record.HasCredentials || _record.Ready)) return;
+                _find = request;
+                if (_finding || _find == _found) return;
+                _finding = true;
+                FindWork = Task.Run(() => FindLoop());
+            }
+        }
+
+        private void FindLoop()
+        {
+            while (true)
+            {
+                string request; BridgeSettings bridge;
+                lock (_gate)
+                {
+                    if (_find == _found) { _finding = false; return; }
+                    request = _find;
+                    bridge = PairingStore.Copy(_record).Configuration.Bridge;
+                }
+                try
+                {
+                    using (var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                    {
+                        if (_flashed.Length > 0) { string[] old = _flashed; _flashed = new string[0]; _network.StopFlash(bridge, old, cancel.Token); }
+                        if (request != "stop" && bridge.Username != null) _flashed = _network.FlashArea(bridge, request.Substring(5), cancel.Token);
+                    }
+                }
+                catch (Exception) { /* finding is a hint, never an error: the next request tries again */ }
+                lock (_gate) _found = request;
             }
         }
 
@@ -132,6 +184,7 @@ namespace LightFlowSync.Core
                         ready.Configuration.Area = new AreaSettings { Id = area.Id, Name = area.Name };
                         ready.Configuration.Tv.AreaSelectedOnTv = true;
                         Save(ready, token);
+                        Identify(_record.Context, "stop");
                         StartRuntime();
                         _stage = "ready";
                         break;

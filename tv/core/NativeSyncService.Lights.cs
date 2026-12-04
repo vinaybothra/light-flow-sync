@@ -64,11 +64,17 @@ namespace LightFlowSync.Core
         }
     }
 
+    /// <summary>How an area or a light is shown when someone looks for it.</summary>
+    public static class LightFinding
+    {
+        /// <summary>Two colours from the app icon, for finding an area: violet and amber.</summary>
+        public static readonly double[][] Colours = { new[] { 0.2485, 0.0917 }, new[] { 0.5614, 0.4156 } };
+        public const int AreaFlashMs = 6000;
+    }
+
     public sealed partial class NativeSyncService
     {
-        // Two colours from the app icon, for finding an area: violet and amber.
-        private static readonly double[][] FindColours = { new[] { 0.2485, 0.0917 }, new[] { 0.5614, 0.4156 } };
-        private const double AreaFlashSeconds = 6, LightFlashSeconds = 2.5, LightRepeatSeconds = 2;
+        private const double AreaFlashSeconds = LightFinding.AreaFlashMs / 1000.0, LightFlashSeconds = 2.5, LightRepeatSeconds = 2;
         private static readonly Regex IdentifyRequest = new Regex(
             "^(?:stop|area:[0-9a-fA-F-]{36}|light:[0-9a-fA-F-]{36}:[0-9]{1,2})$", RegexOptions.CultureInvariant);
 
@@ -219,7 +225,7 @@ namespace LightFlowSync.Core
             {
                 foreach (string light in lights.Lights.Where(l => l != null).Distinct())
                 {
-                    bridge.Signal(light, "alternating", (int)(AreaFlashSeconds * 1000), FindColours, token);
+                    bridge.Signal(light, "alternating", LightFinding.AreaFlashMs, LightFinding.Colours, token);
                     _signalled.Add(light);
                 }
                 _identifyNext = 0;
