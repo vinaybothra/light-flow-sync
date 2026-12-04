@@ -4,11 +4,12 @@ import { KEY, exitApp } from './platform';
 import { useService, type ServiceClient } from './service/client';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
-import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker, TvOffPicker } from './screens/Pickers';
+import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker, ScenePicker, StillPicker, TvOffPicker } from './screens/Pickers';
+import { Lights } from './screens/Lights';
 import { Boot, Diagnostics, Help, ResetConfirm } from './screens/Help';
 import { reportContext } from './dev/report';
 
-export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'help' | 'diagnostics' | 'reset';
+export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics' | 'reset';
 
 const ARROWS: Record<number, Direction> = { [KEY.left]: 'left', [KEY.right]: 'right', [KEY.up]: 'up', [KEY.down]: 'down' };
 const CALM_KEY = 'light-flow-sync.reduce-motion';
@@ -74,6 +75,11 @@ export function App({ client }: { client: ServiceClient }) {
     else setStack((s) => s.slice(0, -1));
   }, [client, inSetup, leave, snapshot.setupPending, stack.length, status]);
 
+  // Home and Help show how the lights are doing; read it fresh when they open.
+  useEffect(() => {
+    if (!inSetup && (route === 'home' || route === 'help')) client.command({ health_refresh: 'true' });
+  }, [client, inSetup, route]);
+
   // A reset drops back to setup; start from Home again afterwards.
   useEffect(() => {
     if (inSetup) setStack(['home']);
@@ -122,7 +128,8 @@ export function App({ client }: { client: ServiceClient }) {
     stage: status?.setup.stage,
     connection: snapshot.connection,
     connectionError: snapshot.connectionError,
-    engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff].join(' '),
+    engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff, status.whenStill].join(' '),
+    health: status?.health ? status.health.lights.map((l) => l.link).join(',') : '',
     stats: status?.stats,
     startup: status?.startup,
     warning: status?.warning,
@@ -149,7 +156,13 @@ export function App({ client }: { client: ServiceClient }) {
       ) : route === 'brightness' ? (
         <BrightnessPicker key="brightness" status={status} client={client} back={back} />
       ) : route === 'tvoff' ? (
-        <TvOffPicker key="tvoff" status={status} client={client} back={back} />
+        <TvOffPicker key="tvoff" status={status} client={client} back={back} chooseScene={() => go('scene')} />
+      ) : route === 'scene' ? (
+        <ScenePicker key="scene" status={status} client={client} done={() => setStack((s) => s.slice(0, -2))} />
+      ) : route === 'still' ? (
+        <StillPicker key="still" status={status} client={client} back={back} />
+      ) : route === 'lights' ? (
+        <Lights key="lights" status={status} client={client} />
       ) : route === 'help' ? (
         <Help key="help" status={status} go={go} calm={calm} setCalm={setCalm} theme={theme} setTheme={setTheme} />
       ) : route === 'diagnostics' ? (

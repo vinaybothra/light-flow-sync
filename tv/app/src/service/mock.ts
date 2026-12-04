@@ -5,7 +5,7 @@ import type { Transport } from './transport';
 // A stand-in for the service, for work in a desktop browser. It keeps state, so the
 // setup flow and the pickers behave as they do on a TV. All names are invented.
 
-export const SCENARIOS = ['setup', 'idle', 'syncing', 'error', 'busy-area', 'no-picture', 'no-service'] as const;
+export const SCENARIOS = ['setup', 'idle', 'syncing', 'error', 'busy-area', 'resting', 'lost-light', 'no-picture', 'no-service'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 const AREAS = [
@@ -24,6 +24,11 @@ const AREAS = [
 // ?bridge=pro shows the other bridge model in the setup screens.
 const MODEL = new URLSearchParams(window.location.search).get('bridge') === 'pro' ? 'BSB003' : 'BSB002';
 const BRIDGES = [{ Id: 'mockbridge000001', Ip: '192.0.2.10', Name: 'Hue Bridge', Model: MODEL }];
+const SCENES = [
+  { id: '7a2b3c4d-0001-4b00-8000-000000000001', name: 'Relax', room: 'Living room' },
+  { id: '7a2b3c4d-0002-4b00-8000-000000000002', name: 'Nightlight', room: 'Living room' },
+  { id: '7a2b3c4d-0003-4b00-8000-000000000003', name: 'Sunset glow', room: 'Living room' },
+];
 const PALETTE = [[255, 150, 60], [255, 70, 150], [60, 200, 255], [150, 100, 255], [80, 230, 170]];
 
 const hex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
@@ -44,6 +49,10 @@ export class MockTransport implements Transport {
   private responseMode = 'output-clocked';
   private brightness = 'standard';
   private whenTvOff = 'restore';
+  private tvOffScene = '';
+  private whenStill = 'keep';
+  private scenesRead = false;
+  private identify = 'stop';
   private preview = '';
   private areasLoading = false;
   private first = true;
@@ -59,8 +68,14 @@ export class MockTransport implements Transport {
       this.state = 'streaming';
     } else if (scenario === 'busy-area') {
       this.enabled = true;
-      this.state = 'retrying';
-      this.error = 'The entertainment area is in use by another device.';
+      this.state = 'busy';
+    } else if (scenario === 'resting') {
+      this.enabled = true;
+      this.state = 'resting';
+      this.whenStill = 'candle';
+    } else if (scenario === 'lost-light') {
+      this.enabled = true;
+      this.state = 'streaming';
     } else if (scenario === 'error') {
       this.state = 'error';
       this.error = 'The bridge certificate does not match the one saved at pairing.';
@@ -121,10 +136,7 @@ export class MockTransport implements Transport {
     if (on) {
       this.state = 'connecting';
       this.later(900, () => {
-        if (this.scenario === 'busy-area') {
-          this.state = 'retrying';
-          this.error = 'The entertainment area is in use by another device.';
-        } else this.state = 'streaming';
+        this.state = this.scenario === 'busy-area' ? 'busy' : 'streaming';
       });
     } else {
       this.error = '';
@@ -133,10 +145,29 @@ export class MockTransport implements Transport {
     }
   }
 
+  private health(): string {
+    const area = AREAS.find((a) => a.id === this.areaId);
+    if (!area) return '';
+    // In the order of the area's fixtures: the right lamp, the strip, the left lamp.
+    const names = ['Floor lamp right', 'TV strip', 'Floor lamp left'];
+    const products = ['Hue gradient floor lamp', 'Hue gradient lightstrip', 'Hue gradient floor lamp'];
+    const lostLight = this.scenario === 'lost-light';
+    return JSON.stringify({
+      lights: (area.fixtures ?? area.layout.map((_, i) => [i])).map((_, i) => ({
+        index: i, name: names[i] ?? `Light ${i + 1}`, product: products[i] ?? 'Hue light',
+        link: lostLight && i === 1 ? 'lost' : 'ok', update: i === 2 ? 'ready' : 'none',
+      })),
+      accessories: [{ name: 'Dimmer switch', battery: lostLight ? 12 : 100, low: lostLight }],
+      bridge: { update: 'none' },
+    });
+  }
+
   private colours(): string {
     const area = AREAS.find((a) => a.id === this.areaId);
     if (!area || this.state !== 'streaming') return '';
     const t = Date.now() / 2600;
+    const flash = this.identify.startsWith('light:') ? Number(this.identify.split(':')[2]) : -1;
+    const lit = Math.floor(Date.now() / 250) % 2 === 0;
     const lift = { dim: 0.55, standard: 1, bright: 1.12, brighter: 1.25, brightest: 1.4 }[this.preview || this.brightness] || 1;
     return area.layout
       .map((_, i) => {
@@ -144,6 +175,7 @@ export class MockTransport implements Transport {
         const a = PALETTE[Math.floor(phase) % PALETTE.length];
         const b = PALETTE[(Math.floor(phase) + 1) % PALETTE.length];
         const k = phase - Math.floor(phase);
+        if (flash >= 0 && area.fixtures?.[flash]?.includes(i)) return lit ? 'b3b3b3' : '000000';
         return [0, 1, 2].map((c) => hex((a[c] + (b[c] - a[c]) * k) * lift * 0.9)).join('');
       })
       .join(',');
@@ -172,7 +204,11 @@ export class MockTransport implements Transport {
         if (q.colour_mode) this.colourMode = q.colour_mode;
         if (q.response_mode) this.responseMode = q.response_mode;
         if (q.brightness) this.brightness = q.brightness;
-        if (q.when_tv_off === 'restore' || q.when_tv_off === 'off') this.whenTvOff = q.when_tv_off;
+        if (q.tv_off_scene) this.tvOffScene = q.tv_off_scene;
+        if (['restore', 'off', 'sunset', 'scene'].includes(q.when_tv_off)) this.whenTvOff = q.when_tv_off;
+        if (q.when_still) this.whenStill = q.when_still;
+        if (q.identify) this.identify = q.identify;
+        if (q.scenes_refresh === 'true') window.setTimeout(() => (this.scenesRead = true), 700);
         this.preview = q.brightness_preview || '';
         if (q.area_id) this.areaId = q.area_id;
         if (q.areas_refresh === 'true') {
@@ -196,6 +232,7 @@ export class MockTransport implements Transport {
       response_mode: this.responseMode,
       brightness: this.brightness,
       when_tv_off: this.whenTvOff,
+      when_still: this.whenStill,
       startup: 'Service load 0.8s; capture 2 slots, 16×16 blocks, settle 35 ms',
     };
     if (this.message) reply.setup_message = this.message;
@@ -208,6 +245,16 @@ export class MockTransport implements Transport {
     }
     if (this.stage === 'ready') reply.areas = JSON.stringify(AREAS);
     if (this.areasLoading) reply.areas_loading = 'true';
+    const scene = SCENES.find((s) => s.id === this.tvOffScene);
+    if (scene) {
+      reply.tv_off_scene = scene.id;
+      reply.tv_off_scene_name = scene.name;
+    }
+    if (this.scenesRead) reply.scenes = JSON.stringify(SCENES);
+    if (this.stage === 'ready') {
+      const health = this.health();
+      if (health) reply.health = health;
+    }
     if (this.state === 'streaming') reply.stats = 'sent=1250 fresh=310 capture=7.4/s';
     const colours = this.colours();
     if (colours) reply.light_colours = colours;

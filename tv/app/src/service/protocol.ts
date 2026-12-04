@@ -10,12 +10,19 @@ export type Area = { id: string; name: string; lights?: number; layout?: [number
 export type Bridge = { id: string; ip: string; name: string; model: string };
 
 export type SetupStage = 'ready' | 'welcome' | 'bridges' | 'button' | 'areas' | 'resetting' | 'reset_failed';
-export type ServiceState = 'waiting' | 'connecting' | 'streaming' | 'retrying' | 'restoring' | 'stopped' | 'error' | 'setup';
+/** busy: another app streams to the lights. resting: an effect plays while the picture is still. */
+export type ServiceState = 'waiting' | 'connecting' | 'streaming' | 'retrying' | 'restoring' | 'stopped' | 'error' | 'setup' | 'busy' | 'resting';
 
 export const COLOUR_MODES = ['average', 'dominant'] as const;
 export const RESPONSE_MODES = ['current', 'direct', 'output-clocked', 'fast'] as const;
 export const BRIGHTNESS_LEVELS = ['dim', 'standard', 'bright', 'brighter', 'brightest'] as const;
-export const TV_OFF_ACTIONS = ['restore', 'off'] as const;
+export const TV_OFF_ACTIONS = ['restore', 'off', 'sunset', 'scene'] as const;
+export const STILL_ACTIONS = ['keep', 'candle', 'fire', 'underwater', 'cosmos', 'enchant'] as const;
+
+/** link: ok, weak or lost. update: none, ready or installing. index: the light's place in the area's fixtures. */
+export type LightHealth = { index: number; name: string; product: string; link: string; update: string };
+export type Health = { lights: LightHealth[]; accessories: { name: string; battery: number; low: boolean }[]; bridgeUpdate: string };
+export type Scene = { id: string; name: string; room: string };
 
 export interface Setup {
   context: string;
@@ -46,8 +53,15 @@ export interface Status {
   colourMode: string;
   responseMode: string;
   brightness: string;
-  /** What the lights do when the TV turns off: restore or off. */
+  /** What the lights do when the TV turns off: restore, off, sunset or scene. */
   whenTvOff: string;
+  tvOffScene: string;
+  tvOffSceneName: string;
+  /** What plays while the picture is still: keep, or an effect name. */
+  whenStill: string;
+  /** Null until the service has read it. */
+  health: Health | null;
+  scenes: Scene[];
   lightColours: string[];
   captureProblem: string;
   setup: Setup;
@@ -85,6 +99,29 @@ function bridge(item: any): Bridge | null {
   return { id, ip: String(item.Ip ?? item.ip ?? ''), name: String(item.Name ?? item.name ?? 'Hue Bridge'), model: String(item.Model ?? item.model ?? '') };
 }
 
+function health(json: string | undefined): Health | null {
+  if (!json) return null;
+  try {
+    const h = JSON.parse(json);
+    if (!h || !Array.isArray(h.lights)) return null;
+    return {
+      lights: h.lights
+        .filter((l: any) => l && Number.isInteger(l.index))
+        .map((l: any) => ({ index: l.index, name: String(l.name || 'Light'), product: String(l.product || ''), link: String(l.link || 'ok'), update: String(l.update || 'none') })),
+      accessories: Array.isArray(h.accessories)
+        ? h.accessories.filter((a: any) => a && typeof a.battery === 'number').map((a: any) => ({ name: String(a.name || 'Accessory'), battery: a.battery, low: !!a.low }))
+        : [],
+      bridgeUpdate: String(h.bridge?.update || 'none'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function scene(item: any): Scene | null {
+  return item && typeof item.id === 'string' ? { id: item.id, name: String(item.name || 'Scene'), room: String(item.room || '') } : null;
+}
+
 function colours(value: string | undefined): string[] {
   if (!value || value.length > 139) return [];
   const parts = value.split(',');
@@ -112,6 +149,11 @@ export function parseStatus(p: Pairs): Status {
     responseMode: p.response_mode || 'output-clocked',
     brightness: p.brightness || 'standard',
     whenTvOff: p.when_tv_off || 'restore',
+    tvOffScene: p.tv_off_scene || '',
+    tvOffSceneName: p.tv_off_scene_name || '',
+    whenStill: p.when_still || 'keep',
+    health: health(p.health),
+    scenes: list(p.scenes, scene),
     lightColours: colours(p.light_colours),
     captureProblem: p.capture_problem || '',
     setup: {

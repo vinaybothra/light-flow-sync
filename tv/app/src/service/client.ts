@@ -27,6 +27,8 @@ export class ServiceClient {
   private context = '';
   private oneShot: Pairs = {};
   private previewLevel = '';
+  private findTimer = 0;
+  private finding = 'stop';
   private setupRequest: { id: string; action: string; value: string } | null = null;
   private cancelling = false;
   private failures = 0;
@@ -67,6 +69,23 @@ export class ServiceClient {
   /** Settings and power. Sent once with the next request. */
   command(pairs: Pairs) {
     this.oneShot = { ...this.oneShot, ...pairs };
+  }
+
+  /**
+   * Find lights: "area:<id>" flashes an area, "light:<id>:<n>" blinks one of its lights,
+   * "stop" ends it. Focus moves quickly, so a request waits 400 ms for the focus to settle.
+   */
+  find(request: string) {
+    window.clearTimeout(this.findTimer);
+    if (request === 'stop') {
+      if (this.finding !== 'stop') this.command({ identify: 'stop' });
+      this.finding = 'stop';
+      return;
+    }
+    this.findTimer = window.setTimeout(() => {
+      this.finding = request;
+      this.command({ identify: request });
+    }, 400);
   }
 
   /** Show a brightness level on the lights without saving it. Empty ends the preview. */
@@ -120,6 +139,9 @@ export class ServiceClient {
     this.stop();
     if (!this.context) return;
     const request: Pairs = { setup_context: this.context, hold_seconds: '0' };
+    window.clearTimeout(this.findTimer);
+    if (this.finding !== 'stop') request.identify = 'stop';
+    this.finding = 'stop';
     if (this.snapshot.status && this.snapshot.status.setup.stage !== 'ready') request.setup_cancel = 'true';
     await Promise.race([this.transport.send(request).catch(() => undefined), new Promise((r) => window.setTimeout(r, 1500))]);
   }

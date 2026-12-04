@@ -71,7 +71,10 @@ export function Icon({ name, className }: { name: keyof typeof ICONS | string; c
  *  which light, each light is drawn whole: a strip around the TV, a lamp with its zones
  *  from floor to top, or a single bulb. Otherwise each colour zone is a dot. Without
  *  heights it falls back to the room seen from above. */
-export function RoomMap({ area, colours = [], small = false, caption }: { area?: Area; colours?: string[]; small?: boolean; caption?: ReactNode }) {
+/** focus: the light (by fixture index) being found; the others step back. lost: lights that do not answer, drawn dashed. */
+export function RoomMap({ area, colours = [], small = false, caption, focus, lost = [] }: {
+  area?: Area; colours?: string[]; small?: boolean; caption?: ReactNode; focus?: number; lost?: number[];
+}) {
   const layout = area?.layout || [];
   const live = colours.length === layout.length && layout.length > 0;
   const wall = layout.length === 0 || layout.every((p) => p.length === 3);
@@ -79,13 +82,14 @@ export function RoomMap({ area, colours = [], small = false, caption }: { area?:
   const colour = (channel: number) => (live ? colours[channel] : IDLE);
   const left = (x: number) => `${50 + x * 42}%`;
   const top = (h: number) => `${50 - h * 38}%`;
+  const mark = (n: number) => (lost.includes(n) ? ' lost' : '') + (focus === n ? ' found' : '');
   return (
-    <div className={'room' + (small ? ' small' : '') + (wall ? ' wall' : '') + (live ? ' live' : '')}>
+    <div className={'room' + (small ? ' small' : '') + (wall ? ' wall' : '') + (live ? ' live' : '') + (focus !== undefined && shapes ? ' finding' : '')}>
       {shapes?.some((s) => s.kind === 'ring') && (
         <svg className="room-ring" viewBox={`0 0 ${TV_BOX.w} ${TV_BOX.h}`} aria-hidden>
           {shapes.map((s, n) =>
             s.kind !== 'ring' ? null : ringSpans(s.points).map(([a, b], i) => (
-              <g key={`${n}-${i}`} style={{ ['--c' as string]: colour(s.zones[i].channel) }}>
+              <g key={`${n}-${i}`} className={'fixture' + mark(n)} style={{ ['--c' as string]: colour(s.zones[i].channel) }}>
                 <path className="halo wide" d={edgePath(a, b)} />
                 <path className="halo" d={edgePath(a, b)} />
                 <path className="line" d={edgePath(a + 1.5, b - 1.5)} />
@@ -104,7 +108,7 @@ export function RoomMap({ area, colours = [], small = false, caption }: { area?:
               const total = s.zones.reduce((sum, z) => sum + z.weight, 0);
               let from = s.bottom;
               return (
-                <div key={n} className="lamp" style={{ left: left(s.x), top: top(s.top), height: `${(s.top - s.bottom) * 38}%` }}>
+                <div key={n} className={'lamp fixture' + mark(n)} style={{ left: left(s.x), top: top(s.top), height: `${(s.top - s.bottom) * 38}%` }}>
                   {s.zones.map((z, i) => {
                     const span = ((s.top - s.bottom) * z.weight) / total;
                     const middle = from + span / 2;
@@ -115,7 +119,7 @@ export function RoomMap({ area, colours = [], small = false, caption }: { area?:
                 </div>
               );
             }
-            return <Dot key={n} x={left(s.x)} y={top(s.y)} c={colour(s.zones[0].channel)} live={live} i={n} />;
+            return <Dot key={n} x={left(s.x)} y={top(s.y)} c={colour(s.zones[0].channel)} live={live} i={n} extra={'fixture' + mark(n)} />;
           })
         : layout.map(([x, y, z], i) => <Dot key={i} x={left(x)} y={top(wall ? z ?? 0 : y)} c={colour(i)} live={live} i={i} />)}
       {caption && <div className="room-caption">{caption}</div>}
@@ -125,9 +129,9 @@ export function RoomMap({ area, colours = [], small = false, caption }: { area?:
 
 const IDLE = '#8f9bc0';
 
-function Dot({ x, y, c, live, i }: { x: string; y: string; c: string; live: boolean; i: number }) {
+function Dot({ x, y, c, live, i, extra = '' }: { x: string; y: string; c: string; live: boolean; i: number; extra?: string }) {
   return (
-    <div className={'light' + (live ? '' : ' idle')} style={{ left: x, top: y, ['--c' as string]: c, ['--delay' as string]: `${(i % 5) * -0.8}s` }}>
+    <div className={'light' + (live ? '' : ' idle') + (extra ? ' ' + extra : '')} style={{ left: x, top: y, ['--c' as string]: c, ['--delay' as string]: `${(i % 5) * -0.8}s` }}>
       <i />
       <b />
     </div>

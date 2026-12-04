@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Focusable, Hints, Icon, Logo, RoomMap } from '../design/components';
 import type { ServiceClient } from '../service/client';
 import type { Status } from '../service/protocol';
-import { BRIGHTNESS, COLOUR, RESPONSE, areaLine } from './labels';
+import { BRIGHTNESS, COLOUR, RESPONSE, STILL, areaLine, healthLine } from './labels';
 import type { Route } from '../App';
 
 type Tone = '' | 'good' | 'warn' | 'bad';
@@ -11,7 +11,6 @@ interface Story { tone: Tone; eyebrow: string; title: string; body: string; busy
 const outdated = (s: Status) => !!s.version && s.version !== __APP_VERSION__;
 
 function story(s: Status, starting: boolean, confirmed: boolean, failure: string): Story {
-  const inUse = /in use/i.test(s.error);
   if (confirmed) return { tone: 'good', eyebrow: 'Sync is on', title: 'Enjoy the show.', body: 'Going back to your picture.' };
   if (starting) return { tone: '', eyebrow: 'Starting', title: 'Waking your lights…', body: 'This closes as soon as the TV confirms.', busy: true };
   if (failure) return { tone: 'bad', eyebrow: 'Not started', title: "Sync wasn't confirmed.", body: failure };
@@ -21,8 +20,10 @@ function story(s: Status, starting: boolean, confirmed: boolean, failure: string
   if (s.captureProblem === 'unavailable')
     return { tone: 'warn', eyebrow: 'Capture unavailable', title: "This TV can't be read.", body: "Its software doesn't let the app read the picture. Help has the details." };
   if (!s.areaId) return { tone: 'warn', eyebrow: 'Choose an area', title: 'Which lights should follow the TV?', body: 'Open Area and pick the entertainment area around this TV.' };
-  if (s.enabled && s.state === 'retrying' && inUse)
-    return { tone: 'warn', eyebrow: 'Lights are busy', title: 'Another device is syncing this area.', body: 'Stop sync there. This TV takes over by itself.' };
+  if (s.enabled && s.state === 'busy')
+    return { tone: 'warn', eyebrow: 'Lights in use', title: 'Another app is using your lights.', body: 'Sync continues by itself when it stops.' };
+  if (s.enabled && s.state === 'resting')
+    return { tone: '', eyebrow: 'Paused picture', title: 'Your lights are resting.', body: `${(STILL[s.whenStill] || STILL.candle).title} plays until the picture moves again.` };
   if (s.enabled && s.state === 'retrying')
     return { tone: 'warn', eyebrow: 'Reconnecting', title: 'Looking for your bridge.', body: s.error || 'Check that the bridge has power and network. This keeps trying.' };
   // "Starting: panel" is the service waiting for this menu to close before it sends.
@@ -73,6 +74,8 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
       else setConfirmed(true);
     });
   };
+  const problem = status.health ? healthLine(status.health.lights) : '';
+  const lost = status.health?.lights.filter((l) => l.link === 'lost').map((l) => l.index) ?? [];
   const blocked = !status.areaId || outdated(status) || status.captureProblem === 'unavailable' || status.state === 'restoring' || status.state === 'error';
 
   return (
@@ -102,11 +105,18 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
               {starting ? 'Starting…' : on ? 'Stop sync' : 'Start sync'}
             </Focusable>
           </div>
+          {problem && !starting && !confirmed && (
+            <Focusable focusId="lights" className="notice" onClick={() => go('lights')}>
+              <i className={'dot ' + (lost.length ? 'bad' : 'warn')} />{problem[0].toUpperCase() + problem.slice(1)}
+              <Icon name="chevron" className="chevron" />
+            </Focusable>
+          )}
         </div>
 
         <RoomMap
           area={area}
           colours={live ? status.lightColours : []}
+          lost={lost}
           caption={
             <>
               <span>{area ? area.name : status.area || 'No area chosen'}</span>

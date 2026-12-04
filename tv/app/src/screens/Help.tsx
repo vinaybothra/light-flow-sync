@@ -4,7 +4,7 @@ import { engineVersion } from '../platform';
 import type { ServiceClient, Snapshot } from '../service/client';
 import type { Status } from '../service/protocol';
 import type { Route, Theme } from '../App';
-import { TV_OFF } from './labels';
+import { STILL, TV_OFF, healthLine } from './labels';
 
 
 const THEME_LABEL: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
@@ -30,12 +30,28 @@ export function Help({ status, go, calm, setCalm, theme, setTheme }: {
             </span>
             <Icon name="chevron" className="chevron" />
           </Focusable>
+          <Focusable focusId="lights" className="option" onClick={() => go('lights')}>
+            <span className="option-text">
+              <span className="option-title">Lights and accessories</span>
+              <span className="option-desc" style={{ display: 'block' }}>Which light is which, and whether each one answers.</span>
+            </span>
+            {status.health && healthLine(status.health.lights)
+              ? <span className={'chip ' + (status.health.lights.some((l) => l.link === 'lost') ? 'bad' : 'warn')}>Check</span>
+              : <Icon name="chevron" className="chevron" />}
+          </Focusable>
           <Focusable focusId="tvoff" className="option" onClick={() => go('tvoff')}>
             <span className="option-text">
               <span className="option-title">When the TV turns off</span>
-              <span className="option-desc" style={{ display: 'block' }}>Restore your lights, or turn them off with the TV.</span>
+              <span className="option-desc" style={{ display: 'block' }}>Restore your lights, turn them off, fade them out or recall a scene.</span>
             </span>
-            <span className="chip plain">{(TV_OFF[status.whenTvOff] || TV_OFF.restore).short}</span>
+            <span className="chip plain">{status.whenTvOff === 'scene' && status.tvOffSceneName ? status.tvOffSceneName : (TV_OFF[status.whenTvOff] || TV_OFF.restore).short}</span>
+          </Focusable>
+          <Focusable focusId="still" className="option" onClick={() => go('still')}>
+            <span className="option-text">
+              <span className="option-title">When the picture is still</span>
+              <span className="option-desc" style={{ display: 'block' }}>Keep the colours, or play a light effect during a pause.</span>
+            </span>
+            <span className="chip plain">{(STILL[status.whenStill] || STILL.keep).short}</span>
           </Focusable>
           <Focusable focusId="theme" className="option" onClick={() => setTheme(NEXT_THEME[theme])}>
             <span className="option-text">
