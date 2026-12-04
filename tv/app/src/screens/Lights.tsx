@@ -1,13 +1,20 @@
-import { useEffect, useState } from 'react';
-import { Focusable, Hints, RoomMap } from '../design/components';
+import { useEffect, useMemo, useState } from 'react';
+import { Focusable, Hints, Options, RoomMap, useScreenIds } from '../design/components';
 import type { ServiceClient } from '../service/client';
-import type { LightHealth, Status } from '../service/protocol';
-import { LINK, healthLine } from './labels';
+import type { Accessory, LightHealth, Status, UpdateState } from '../service/protocol';
+import { LINK, healthLine, sentence } from './labels';
 
-const UPDATE: Record<string, string> = { ready: 'Update ready in the Hue app', installing: 'Updating…' };
+const UPDATE: Partial<Record<UpdateState, string>> = { ready: 'Update ready in the Hue app', installing: 'Updating…' };
 
-/** Each light of the area with how it is doing; moving onto one makes it blink. */
+/** Low batteries first, then the emptiest. */
+export function byBattery(accessories: Accessory[]): Accessory[] {
+  return [...accessories].sort((a, b) => Number(b.low) - Number(a.low) || a.battery - b.battery);
+}
+
+/** Each light of the area with how it is doing; moving onto one makes it blink. The
+ *  accessories follow, so every row can be reached and read. */
 export function Lights({ status, client }: { status: Status; client: ServiceClient }) {
+  const ids = useScreenIds();
   const [focus, setFocus] = useState<number | undefined>();
   useEffect(() => {
     client.command({ health_refresh: 'true' });
@@ -19,21 +26,26 @@ export function Lights({ status, client }: { status: Status; client: ServiceClie
   }, [client]);
   const area = status.areas.find((a) => a.id === status.areaId);
   const health = status.health;
+  const accessories = useMemo(() => byBattery(health?.accessories ?? []), [health]);
   const lost = health?.lights.filter((l) => l.link === 'lost').map((l) => l.index) ?? [];
   const browse = (light: LightHealth) => {
     setFocus(light.index);
     client.find(`light:${status.areaId}:${light.index}`);
   };
+  const leaveLights = () => {
+    setFocus(undefined);
+    client.find('stop');
+  };
   const line = health ? healthLine(health.lights) : '';
   const streaming = status.enabled && status.state === 'streaming';
 
   return (
-    <section className="screen">
+    <section className="screen" aria-labelledby={ids.title} aria-describedby={ids.lead}>
       <div className="split">
         <div className="split-text">
           <div className={'eyebrow' + (line ? (lost.length ? ' bad' : ' warn') : '')}>Lights and accessories</div>
-          <h2>{!status.areaId ? 'No area chosen yet.' : !health ? 'Reading your lights…' : line ? line[0].toUpperCase() + line.slice(1) + '.' : 'Every light is answering.'}</h2>
-          <p className="lead">
+          <h2 id={ids.title}>{!status.areaId ? 'No area chosen yet.' : !health ? 'Reading your lights…' : line ? sentence(line) + '.' : 'Every light is answering.'}</h2>
+          <p className="lead" id={ids.lead}>
             {!status.areaId
               ? 'Choose an entertainment area on Home first.'
               : streaming
@@ -47,32 +59,33 @@ export function Lights({ status, client }: { status: Status; client: ServiceClie
           )}
           {health && health.bridgeUpdate !== 'none' && <p className="note">{health.bridgeUpdate === 'installing' ? 'Your bridge is updating.' : 'A bridge update is ready. Install it from the Hue app.'}</p>}
         </div>
-        <div className="options">
+        <Options labelledBy={ids.title} describedBy={ids.lead}>
           {!health && status.areaId
             ? [0, 1, 2].map((i) => <div key={i} className="skeleton" aria-hidden />)
             : health?.lights.map((l, i) => (
                 <Focusable key={l.index} focusId={'light-' + l.index} autoFocusHere={i === 0} className="option" onRemoteFocus={() => browse(l)} onClick={() => browse(l)}>
-                  <i className={'option-dot ' + (LINK[l.link]?.tone || '')} />
+                  <i className={'option-dot ' + LINK[l.link].tone} />
                   <span className="option-text">
                     <span className="option-title">{l.name}</span>
-                    <span className="option-desc" style={{ display: 'block' }}>{[l.product, UPDATE[l.update]].filter(Boolean).join(' · ') || 'Hue light'}</span>
+                    <span className="option-desc">{[l.product, UPDATE[l.update]].filter(Boolean).join(' · ') || 'Hue light'}</span>
                   </span>
-                  <span className={'chip ' + (LINK[l.link]?.tone || 'plain')}>{LINK[l.link]?.label || l.link}</span>
+                  <span className={'chip ' + (LINK[l.link].tone || 'plain')}>{LINK[l.link].label}</span>
                 </Focusable>
               ))}
-          {health && health.accessories.length > 0 && (
+          {accessories.length > 0 && (
             <>
               <div className="list-head">Accessories</div>
-              {health.accessories.map((a) => (
-                <div key={a.name} className="row">
+              {accessories.map((a, i) => (
+                <Focusable key={i + ':' + a.name} focusId={'accessory-' + i} autoFocusHere={!health?.lights.length && i === 0} className="option row"
+                  onRemoteFocus={leaveLights}>
                   <span className={'battery' + (a.low ? ' low' : '')} style={{ ['--level' as string]: String(a.battery / 100) }}><i /></span>
                   <span className="option-text"><span className="option-title">{a.name}</span></span>
                   <span className={'chip ' + (a.low ? 'bad' : 'plain')}>{a.low ? `${a.battery}% · Replace soon` : `${a.battery}%`}</span>
-                </div>
+                </Focusable>
               ))}
             </>
           )}
-        </div>
+        </Options>
       </div>
       <Hints />
     </section>

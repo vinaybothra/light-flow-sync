@@ -19,7 +19,7 @@ export function PatternScreen({ client }: { client: ServiceClient }) {
   const [index, setIndex] = useState(0);
   const [offset, setOffset] = useState(0);
   const [lit, setLit] = useState(false);
-  const pattern: Pattern = PATTERNS[index];
+  const pattern: Pattern = PATTERNS[index] ?? 'scene';
 
   useEffect(() => {
     client.setHolding(false);

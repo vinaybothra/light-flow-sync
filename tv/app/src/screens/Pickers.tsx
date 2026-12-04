@@ -1,44 +1,46 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Focusable, Hints, Icon, Level, RoomMap } from '../design/components';
+import { Focusable, Hints, Icon, Level, Options, RoomMap, useScreenIds } from '../design/components';
 import { SettingPreview } from '../design/Preview';
 import type { ServiceClient } from '../service/client';
-import { BRIGHTNESS_LEVELS, COLOUR_MODES, STILL_ACTIONS, TV_OFF_ACTIONS, type Status } from '../service/protocol';
-import { BRIGHTNESS, COLOUR, RESPONSE, RESPONSE_ORDER, STILL, TV_OFF, areaLine } from './labels';
+import { BRIGHTNESS_LEVELS, COLOUR_MODES, RESPONSE_MODES, STILL_ACTIONS, TV_OFF_ACTIONS, type Status } from '../service/protocol';
+import { BRIGHTNESS, COLOUR, RESPONSE, STILL, TV_OFF, areaLine } from './labels';
 
 // Browsing never saves. OK saves and goes back; Back leaves things as they were.
 
-export interface Choice { value: string; title: string; desc?: string; tag?: string; lead?: ReactNode; disabled?: boolean }
+export interface Choice<T extends string = string> { value: T; title: string; desc?: string; tag?: string; lead?: ReactNode; disabled?: boolean }
 
-export function Picker(props: {
+export function Picker<T extends string>(props: {
   eyebrow: string; title: string; text: string; note?: ReactNode;
-  choices: Choice[]; current: string; onChoose: (value: string) => void; onBrowse?: (value: string) => void;
+  choices: Choice<T>[]; current: string; onChoose: (value: T) => void; onBrowse?: (value: T) => void;
   /** Drawn for the option under the focus. */
   preview?: (browsed: string) => ReactNode;
 }) {
+  const ids = useScreenIds();
   const [browsed, setBrowsed] = useState(props.current);
   return (
-    <section className="screen">
+    <section className="screen" aria-labelledby={ids.title} aria-describedby={ids.lead}>
       <div className="split">
         <div className="split-text">
           <div className="eyebrow">{props.eyebrow}</div>
-          <h2>{props.title}</h2>
-          <p className="lead">{props.text}</p>
+          <h2 id={ids.title}>{props.title}</h2>
+          <p className="lead" id={ids.lead}>{props.text}</p>
           {props.note}
           {props.preview?.(browsed)}
         </div>
-        <div className="options">
+        <Options labelledBy={ids.title} describedBy={ids.lead}>
           {props.choices.map((c) => (
             <Focusable key={c.value} focusId={c.value} autoFocusHere={c.value === props.current} className="option" disabled={c.disabled}
+              aria-current={c.value === props.current ? 'true' : undefined}
               onClick={() => props.onChoose(c.value)} onRemoteFocus={() => { setBrowsed(c.value); props.onBrowse?.(c.value); }}>
               {c.lead}
               <span className="option-text">
                 <span className="option-title">{c.title}</span>
-                {c.desc && <span className="option-desc" style={{ display: 'block' }}>{c.desc}</span>}
+                {c.desc && <span className="option-desc">{c.desc}</span>}
               </span>
               {c.value === props.current ? <span className="chip"><Icon name="check" className="chevron" />Current</span> : c.tag ? <span className="chip plain">{c.tag}</span> : null}
             </Focusable>
           ))}
-        </div>
+        </Options>
       </div>
       <Hints back="Cancel" />
     </section>
@@ -60,7 +62,7 @@ export function ResponsePicker({ status, client, back }: Props) {
   return (
     <Picker eyebrow="Response" title="How quickly lights react" text="Smooth suits films and TV. Try Fast or Direct for games."
       note={<p className="note">The preview is slowed down to show the difference.</p>}
-      choices={RESPONSE_ORDER.map((v) => ({ value: v, ...RESPONSE[v] }))} current={status.responseMode}
+      choices={RESPONSE_MODES.map((v) => ({ value: v, ...RESPONSE[v] }))} current={status.responseMode}
       preview={(v) => <SettingPreview colour={status.colourMode} brightness={status.brightness} response={v} />}
       onChoose={(v) => { client.command({ response_mode: v }); back(); }} />
   );
@@ -98,13 +100,13 @@ export function TvOffPicker({ status, client, back, chooseScene }: Props & { cho
 
 export function ScenePicker({ status, client, done }: { status: Status; client: ServiceClient; done: () => void }) {
   useEffect(() => client.command({ scenes_refresh: 'true' }), [client]);
-  const [asked] = useState(() => Date.now());
-  const waited = Date.now() - asked > 3000;
   const current = status.whenTvOff === 'scene' ? status.tvOffScene : '';
+  // Null until the service has read the scenes; empty when none includes these lights.
+  const scenes = status.scenes;
   return (
     <Picker eyebrow="When the TV turns off" title="Which scene to recall" text="Scenes that include the lights of this area. A scene sets every light in its room."
-      note={!status.scenes.length ? <p className="note">{waited ? 'No scene includes these lights. Make one in the Hue app.' : 'Reading your scenes…'}</p> : null}
-      choices={status.scenes.map((s) => ({ value: s.id, title: s.name, desc: s.room }))} current={current}
+      note={!scenes ? <p className="note">Reading your scenes…</p> : !scenes.length ? <p className="note">No scene includes these lights. Make one in the Hue app.</p> : null}
+      choices={(scenes ?? []).map((s) => ({ value: s.id, title: s.name, desc: s.room }))} current={current}
       onChoose={(v) => { client.command({ tv_off_scene: v, when_tv_off: 'scene' }); done(); }} />
   );
 }
