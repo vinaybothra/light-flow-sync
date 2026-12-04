@@ -30,12 +30,44 @@ function tizenWidget(): Plugin {
   };
 }
 
+// The launcher's content security policy, also written into the page itself. It matches
+// tv/packaging/config.xml; a development build that reports to a computer may reach that
+// computer only (posts and test-pattern videos), as pack.py allows in that build's
+// config.xml. Only built pages carry it: the dev server injects inline scripts it would block.
+function contentSecurityPolicy(): string {
+  const report = process.env.VITE_REPORT_URL;
+  const origin = report ? new URL(report).origin : '';
+  return [
+    "default-src 'self'",
+    "img-src 'self'",
+    "style-src 'self' 'unsafe-inline'", // React's style props
+    origin ? 'connect-src ' + origin : "connect-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    ...(origin ? ['media-src ' + origin] : []),
+  ].join('; ');
+}
+
+function csp(): Plugin {
+  return {
+    name: 'csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        injectTo: 'head-prepend',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy() },
+      },
+    ],
+  };
+}
+
 export default defineConfig({
   base: './',
   // A folder with no .env files in it, so none are read for a release.
   envDir: release ? fileURLToPath(new URL('./node_modules/.no-env/', import.meta.url)) : undefined,
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [react(), tizenWidget()],
+  plugins: [react(), tizenWidget(), csp()],
   server: { host: '127.0.0.1' },
   build: {
     outDir: 'dist',

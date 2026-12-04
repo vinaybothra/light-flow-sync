@@ -20,6 +20,7 @@ security policy allows no requests. --report-url makes a development package tha
 post measurements to that address, and to nowhere else.
 """
 import argparse
+import html
 import json
 import re
 import sys
@@ -84,6 +85,21 @@ def check_release_config(config):
     csp = re.search(r"<tizen:content-security-policy>([^<]*)</tizen:content-security-policy>", config)
     if not csp or "connect-src 'none'" not in csp.group(1):
         fail("config.xml must carry a content security policy with connect-src 'none'")
+
+
+def policy_parts(policy):
+    return sorted(" ".join(part.split()) for part in policy.split(";") if part.strip())
+
+
+def check_page_policy(index_html, config):
+    """The launcher page carries the same policy as config.xml (vite.config.ts writes it)."""
+    page = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)"', index_html)
+    if not page:
+        fail("index.html has no Content-Security-Policy meta; build the launcher with vite build")
+    widget = re.search(r"<tizen:content-security-policy>([^<]*)</tizen:content-security-policy>", config)
+    page_policy = html.unescape(page.group(1))
+    if policy_parts(page_policy) != policy_parts(widget.group(1)):
+        fail("index.html policy %r differs from config.xml policy %r" % (page_policy, widget.group(1)))
 
 
 def license_texts(folders):
@@ -212,6 +228,7 @@ def main():
             entries["res/wgt/" + path.relative_to(args.web).as_posix()] = path.read_bytes()
     if "res/wgt/index.html" not in entries or "res/wgt/assets/app.js" not in entries:
         fail("the web folder has no index.html or assets/app.js")
+    check_page_policy(entries["res/wgt/index.html"].decode("utf-8"), config)
 
     # One version everywhere: the service reports it through its informational
     # version, the launcher compares it with its own.
