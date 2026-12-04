@@ -218,13 +218,31 @@ namespace LightFlowSync.Service
                 }
                 return true;
             }
+            catch (Exception ex) when (!IsNativeFault(ex))
+            {
+                // A managed failure, for example in the interpolation or a callback:
+                // rest as after failing rounds, then try the sampler again.
+                _roundFailures = 0;
+                _restUntil = Stopwatch.GetTimestamp() + RestSeconds * Stopwatch.Frequency;
+                log("Sampler", "color sampler call failed (" + ex.GetType().Name + "); resting " + RestSeconds + "s");
+                return false;
+            }
             catch (Exception ex)
             {
+                // The native side faulted: it is not called again in this process.
                 _colourSampler = null;
                 _colourSamplerStatus = "stopped (" + ex.GetType().Name + ")";
                 log("Sampler", "color sampler " + _colourSamplerStatus);
                 return false;
             }
+        }
+
+        /// <summary>Exceptions that come from the native library or its binding, not from managed code.</summary>
+        static bool IsNativeFault(Exception ex)
+        {
+            return ex is AccessViolationException || ex is System.Runtime.InteropServices.SEHException
+                || ex is System.Runtime.InteropServices.MarshalDirectiveException || ex is DllNotFoundException
+                || ex is EntryPointNotFoundException || ex is BadImageFormatException;
         }
 
         /// <summary>

@@ -37,11 +37,16 @@ namespace LightFlowSync.Core.Tests
             public readonly List<int> PointsX = new List<int>(), PointsY = new List<int>();
             public int Sets;
             public bool Fail, Throw;
+            /// Position calls, including those that throw.
+            public int Calls;
+            /// What a throwing call throws: a managed failure unless set.
+            public Func<Exception> Thrown = () => new InvalidOperationException("stand-in sampler call failed");
             /// The fourth value of each reading (lowInputLagOnOff); 0 is a TV outside Game Mode.
             public int LowInputLag;
             public int Position(int slot, int x, int y)
             {
-                if (Throw) throw new InvalidOperationException("stand-in sampler call failed");
+                Calls++;
+                if (Throw) throw Thrown();
                 X[slot] = x; Y[slot] = y; PointsX.Add(x); PointsY.Add(y); Sets++; return Fail ? -1 : 0;
             }
             public int Pixel(int slot, IntPtr rgb)
@@ -475,9 +480,64 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void WithoutTheCaptureLibraryASamplerCallThatThrowsMakesCaptureUnavailable()
+        public void AManagedExceptionRestsTheSamplerAndItIsUsedAgainAfterwards()
         {
             var tv = new FakeTv { Throw = true };
+            Fresh(tv);
+            Run first = Follow(tv);
+            Assert.False(first.Returned);
+            Assert.Empty(first.Frames);
+            Assert.NotNull(Field<ColourSampler>("_colourSampler"));
+            Assert.Contains(first.Log, line => line.Contains("InvalidOperationException") && line.Contains("resting"));
+            Assert.True(Field<long>("_restUntil") > Stopwatch.GetTimestamp());
+
+            // While it rests nothing is called.
+            int calls = tv.Calls;
+            Assert.False(Follow(tv).Returned);
+            Assert.Equal(calls, tv.Calls);
+
+            // The rest is over and the call works again.
+            tv.Throw = false;
+            Field("_restUntil", 0L);
+            Run later = Follow(tv, stopAfterFrames: 1);
+            Assert.True(later.Returned);
+            Assert.Single(later.Frames);
+        }
+
+        [Theory]
+        [InlineData(typeof(AccessViolationException))]
+        [InlineData(typeof(SEHException))]
+        [InlineData(typeof(EntryPointNotFoundException))]
+        public void ANativeFaultSwitchesTheSamplerOffForGood(Type fault)
+        {
+            var tv = new FakeTv { Throw = true, Thrown = () => (Exception)Activator.CreateInstance(fault) };
+            Fresh(tv);
+            Run run = Follow(tv);
+            Assert.False(run.Returned);
+            Assert.Null(Field<ColourSampler>("_colourSampler"));
+            Assert.Contains(run.Log, line => line.Contains("stopped (" + fault.Name + ")"));
+        }
+
+        [Fact]
+        public void WithoutTheCaptureLibraryASamplerCallThatThrowsRestsAndIsReportedAsNoPicture()
+        {
+            var tv = new FakeTv { Throw = true };
+            Fresh(tv);
+            var health = new CaptureHealth();
+            // The sampler has already been failing for longer than the reporting wait.
+            health.Attempt(false, false, Now() - CaptureHealth.ReportAfterSeconds - 1);
+            Run run = SamplerOnly(tv, health, milliseconds: 1500);
+            Assert.Empty(run.Frames);
+            // Tried once, then resting: not called again in a tight loop.
+            Assert.Equal(1, tv.Calls);
+            Assert.NotNull(Field<ColourSampler>("_colourSampler"));
+            Assert.Equal(CaptureHealth.Rejected, health.Status);
+        }
+
+        [Fact]
+        public void WithoutTheCaptureLibraryANativeFaultMakesCaptureUnavailable()
+        {
+            var tv = new FakeTv { Throw = true, Thrown = () => new AccessViolationException() };
             Fresh(tv);
             var health = new CaptureHealth();
             Run run = SamplerOnly(tv, health, milliseconds: 5000);
