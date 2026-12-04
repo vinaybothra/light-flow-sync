@@ -390,6 +390,9 @@ namespace LightFlowSync.Core
                         release = output.ReleaseAfterIdleSeconds > 0 && age > output.ReleaseAfterIdleSeconds;
                         if (release) stats.EndReason = SessionEnd.Released;
                         if (fresh && Moved(stillFrame, frame)) { stillFrame = frame; stillSince = now; }
+                        // Only a current picture can be still: a capture that stopped
+                        // delivering frames is idle, and the timer starts again.
+                        if (age > output.IdleAfterSeconds) { stillFrame = null; stillSince = now; }
                     }
                     // Time with the menu open does not count as a still picture.
                     if (holding || frame == null) { stillFrame = null; stillSince = now; }

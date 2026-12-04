@@ -376,6 +376,25 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void APictureThatStopsComingIsNotTakenForAStillPicture()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge, c => c.Tv.WhenStill = "candle");
+            // The same picture for 5 s, then capture stalls: no new frame at all.
+            for (int t = 0; t <= 5; t++) { double at = t; clock.At(at, () => Publish(frames, Picture(90), at)); }
+            string state = null;
+            clock.At(40, () => state = sync.State);
+            clock.At(41, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("streaming", state);
+            Assert.DoesNotContain(bridge.Trace, t => t.StartsWith("effect:"));
+        }
+
+        [Fact]
         public void TheLatencyMeterReportsCaptureWaitAndSkippedFrames()
         {
             var meter = new LatencyMeter();
