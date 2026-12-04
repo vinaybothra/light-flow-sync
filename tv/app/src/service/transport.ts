@@ -1,7 +1,5 @@
-import { onTv, packageId } from '../platform';
+import { packageId, tizenApi } from '../platform';
 import type { Pairs } from './protocol';
-
-declare const tizen: any;
 
 export interface Transport {
   /** One request, one reply. Rejects when the service does not answer. */
@@ -24,15 +22,17 @@ export class TizenTransport implements Transport {
         reject(new Error(message));
       };
       try {
-        const data = Object.keys(request).map((key) => new tizen.ApplicationControlData(key, [request[key]]));
-        const control = new tizen.ApplicationControl(OPERATION, null, null, null, data);
-        tizen.application.launchAppControl(
+        const api = tizenApi();
+        if (!api) throw new Error('no Tizen API');
+        const data = Object.keys(request).map((key) => new api.ApplicationControlData(key, [request[key] ?? '']));
+        const control = new api.ApplicationControl(OPERATION, null, null, null, data);
+        api.application.launchAppControl(
           control,
           this.serviceId,
           () => undefined,
-          (err: any) => fail('Could not reach the sync service (' + ((err && err.name) || 'error') + ').'),
+          (err) => fail('Could not reach the sync service (' + (err?.name || 'error') + ').'),
           {
-            onsuccess: (items: any[]) => {
+            onsuccess: (items) => {
               window.clearTimeout(timer);
               const reply: Pairs = {};
               for (const item of items || []) reply[String(item.key)] = (item.value || []).join('');
@@ -46,8 +46,4 @@ export class TizenTransport implements Transport {
       }
     });
   }
-}
-
-export function hasService(): boolean {
-  return onTv;
 }

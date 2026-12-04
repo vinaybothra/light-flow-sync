@@ -1,21 +1,37 @@
 // The few things that differ between a TV and a desktop browser.
 
-declare const tizen: any;
+/** The Tizen web API, or undefined anywhere but on a TV. */
+export function tizenApi(): TizenApi | undefined {
+  return typeof tizen !== 'undefined' && tizen && tizen.application ? tizen : undefined;
+}
 
-export const onTv = typeof tizen !== 'undefined' && !!tizen.application;
+export const onTv = !!tizenApi();
 
 export const KEY = { left: 37, up: 38, right: 39, down: 40, ok: 13, back: 10009, escape: 27 } as const;
 
 export function packageId(): string {
-  return onTv ? String(tizen.application.getCurrentApplication().appInfo.packageId) : 'desktop';
+  return tizenApi()?.application.getCurrentApplication().appInfo.packageId ?? 'desktop';
 }
 
 export function exitApp(): void {
-  if (!onTv) return;
   try {
-    tizen.application.getCurrentApplication().exit();
+    tizenApi()?.application.getCurrentApplication().exit();
   } catch {
     // Nothing useful to do: the user can still leave with the Home key.
+  }
+}
+
+/** Asks the TV to pass the remote's number keys to the launcher. Without the input
+ *  device privilege, or off a TV, it does nothing and the arrows still work. */
+export function registerNumberKeys(): void {
+  const input = tizenApi()?.tvinputdevice;
+  if (!input) return;
+  for (let digit = 0; digit <= 9; digit++) {
+    try {
+      input.registerKey(String(digit));
+    } catch {
+      return;
+    }
   }
 }
 
@@ -30,8 +46,8 @@ export function engineVersion(): number {
 export function uuid(): string {
   const b = new Uint8Array(16);
   crypto.getRandomValues(b);
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
   const h = Array.from(b, (v) => v.toString(16).padStart(2, '0'));
   return `${h.slice(0, 4).join('')}-${h.slice(4, 6).join('')}-${h.slice(6, 8).join('')}-${h.slice(8, 10).join('')}-${h.slice(10).join('')}`;
 }
