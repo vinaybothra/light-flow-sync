@@ -137,6 +137,7 @@ namespace LightFlowSync.Core
         private double _darkSince = double.NaN, _glowFrom = double.NaN;
         private double _lastNow = double.NaN, _shownMean;
         private bool _limiting;
+        private double _flashFrom;
         private readonly Queue<KeyValuePair<double, double>> _recent = new Queue<KeyValuePair<double, double>>();
 
         public void Reset()
@@ -161,7 +162,7 @@ namespace LightFlowSync.Core
         /// held for the menu) only night comfort and the limits apply.
         /// </summary>
         public double[][] Apply(double[][] srgb, double now, double gain, double lift, string dark, bool flash, bool night,
-            LightLimit[] limits, bool timed = true)
+            LightLimit[] limits, bool timed = true, double[][] source = null)
         {
             if (srgb == null) return null;
             if (!Shapes(dark, flash, night, limits)) { if (timed) Reset(); return srgb; }
@@ -178,7 +179,7 @@ namespace LightFlowSync.Core
                 _lastNow = now;
                 if (dark == Advanced.DarkScenes.Dark) GoDark(c, gain, lift); else _off = null;
                 if (dark == Advanced.DarkScenes.Glow) Glow(c, now, gain, lift); else { _darkSince = double.NaN; _glowFrom = double.NaN; }
-                if (flash || night) LimitFlash(c, now, dt); else { _limiting = false; _recent.Clear(); _shownMean = Mean(c); }
+                if (flash || night) LimitFlash(c, now, dt, source); else { _limiting = false; _recent.Clear(); _shownMean = Mean(c); }
             }
             if (night) foreach (double[] x in c) Scale(x, Advanced.NightComfort.Scale);
             if (limits != null)
@@ -236,22 +237,37 @@ namespace LightFlowSync.Core
                     c[i][k3] += (WarmWhite[k3] * GlowLevel - c[i][k3]) * k;
         }
 
-        private void LimitFlash(double[][] c, double now, double dt)
+        private void LimitFlash(double[][] c, double now, double dt, double[][] source)
         {
             double mean = Mean(c);
+            // A jump is looked for in the picture itself when the sender passes it:
+            // a smoothing response has already spread the jump over several
+            // packets, and by the time it would count as a flash the lights are
+            // most of the way there.
+            double seen = source != null ? MeanSrgb(source) : mean;
             while (_recent.Count > 0 && now - _recent.Peek().Key > FlashWindowSeconds) _recent.Dequeue();
-            double before = _recent.Count > 0 ? _recent.Peek().Value : mean;
-            _recent.Enqueue(new KeyValuePair<double, double>(now, mean));
+            double before = _recent.Count > 0 ? _recent.Peek().Value : seen;
+            _recent.Enqueue(new KeyValuePair<double, double>(now, seen));
             // A screen-wide jump: the mean rose by more than FlashRise within the window.
-            if (!_limiting && mean - before > FlashRise && mean > _shownMean + 0.05) _limiting = true;
+            if (!_limiting && seen - before > FlashRise && mean > _shownMean + 0.05) { _limiting = true; _flashFrom = _shownMean; }
             double shown = mean;
             if (_limiting)
             {
-                shown = Math.Min(mean, _shownMean + dt / FlashSpreadSeconds);
+                // From where the lights were to the picture in FlashSpreadSeconds, whatever the size of the jump.
+                shown = Math.Min(mean, _shownMean + Math.Max(.05, mean - _flashFrom) * dt / FlashSpreadSeconds);
                 if (shown >= mean - 0.01) { _limiting = false; shown = mean; }
                 else if (mean > 1e-6) foreach (double[] x in c) Scale(x, shown / mean);
             }
             _shownMean = shown;
+        }
+
+        private static double MeanSrgb(double[][] srgb)
+        {
+            if (srgb.Length == 0) return 0;
+            double sum = 0;
+            foreach (double[] x in srgb)
+                sum += 0.2126 * Colour.SrgbToLinear(x[0]) + 0.7152 * Colour.SrgbToLinear(x[1]) + 0.0722 * Colour.SrgbToLinear(x[2]);
+            return sum / srgb.Length;
         }
 
         private static double Mean(double[][] c)

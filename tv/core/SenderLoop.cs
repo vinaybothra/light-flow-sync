@@ -385,7 +385,7 @@ namespace LightFlowSync.Core
                         int version = control.ShapingVersion;
                         if (version != limitsVersion) { limits = control.LimitsFor(channels, false); limitsVersion = version; }
                         lastMessage = encoder.Encode(shaper.Apply(clocked ? response.Apply(targets, fresh, now, gain, lift) : targets,
-                            now, gain, lift, control.DarkScenes, control.FlashLimit, control.NightActive, limits));
+                            now, gain, lift, control.DarkScenes, control.FlashLimit, control.NightActive, limits, source: clocked ? targets : null));
                         lastFrame = frame; lastFade = fade; lastLevel = brightness;
                         release = output.ReleaseAfterIdleSeconds > 0 && age > output.ReleaseAfterIdleSeconds;
                         if (release) stats.EndReason = SessionEnd.Released;

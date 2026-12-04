@@ -318,6 +318,38 @@ namespace LightFlowSync.Core.Tests
             }
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheFlashLimiterSlowsAFlashThroughTheFastResponse(bool limit)
+        {
+            // As on the TV: the Fast response smooths the picture before the limiter sees it.
+            var clock = new VirtualClock();
+            using (var mailbox = new FrameMailbox())
+            {
+                byte[] dim = Enumerable.Repeat((byte)111, 12).ToArray(), white = Enumerable.Repeat((byte)238, 12).ToArray();
+                mailbox.Publish(1, 1, dim, clock.Now);
+                var control = new StreamControl(true, responseMode: ResponseModes.Fast);
+                control.SetFlashLimit(limit);
+                var transport = new RecordingDtls(clock);
+                double flashAt = double.NaN;
+                transport.AfterSend = () =>
+                {
+                    int n = transport.Sends.Count;
+                    if (n == 25) { mailbox.Publish(1, 1, white, clock.Now); flashAt = clock.Now; }
+                    if (n == 60) control.SetEnabled(false);
+                };
+                var cfg = NativeOracle.Config();
+                var channels = new[] { new Channel(0, -1, 1, 0, light: LightA) };
+                new SenderLoop(clock).Run(transport, mailbox, channels, cfg.Area.Id, cfg.Output, control, CancellationToken.None);
+                double full = Peaks((string)transport.Sends[59]["message"])[0];
+                // Packets after the flash until the light is within 5 % of the white it settles at.
+                int packets = Enumerable.Range(25, 34).First(i => Peaks((string)transport.Sends[i]["message"])[0] >= full * .95) - 25;
+                if (limit) Assert.InRange(packets, 8, 12);   // spread over about 400 ms
+                else Assert.InRange(packets, 1, 4);
+            }
+        }
+
         static double[] Peaks(string hex)
         {
             byte[] message = Convert.FromHexString(hex);
