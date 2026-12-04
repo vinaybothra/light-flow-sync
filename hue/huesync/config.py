@@ -18,6 +18,18 @@ DEFAULT_PATH = os.path.join(
     os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
     "lightflowsync", "hue.json")
 
+# Every listener binds the loopback interface unless told otherwise. The control
+# page has no login, and the edge receiver accepts frames from anyone who can
+# reach it, so opening either to the network is a choice the owner makes.
+LOOPBACK = "127.0.0.1"
+
+# Widens the control page's address without editing the file, e.g. 0.0.0.0.
+WEB_BIND_ENV = "HUESYNC_WEB_BIND"
+
+
+def is_loopback(address: str) -> bool:
+    return address in ("localhost", "::1") or address.startswith("127.")
+
 
 class ConfigError(Exception):
     pass
@@ -41,7 +53,9 @@ DEFAULTS: Dict[str, Any] = {
     },
     "input": {
         "port": 9001,
-        "bind": "0.0.0.0",
+        # Loopback by default. To receive from a TV, set the address of the
+        # interface that faces it (or 0.0.0.0 for every interface).
+        "bind": LOOPBACK,
         # The TV broadcasts AMBILIGHT_DISCOVER on 9003 and streams to whoever
         # answers. Without a reply it never learns this host exists.
         "respond_to_discovery": True,
@@ -59,11 +73,12 @@ DEFAULTS: Dict[str, Any] = {
     },
     # The control page and its API. On by default: without it the only way to
     # stop the lights is an SSH session, which is the wrong answer when someone
-    # just wants to watch television.
+    # just wants to watch television. It has no login, so it listens on this
+    # host only; `run --web-bind` or HUESYNC_WEB_BIND widens it.
     "web": {
         "enabled": True,
         "port": 9080,
-        "bind": "0.0.0.0",
+        "bind": LOOPBACK,
     },
     "output": {
         # Whether to drive the lights at all. Persisted, so turning it off from

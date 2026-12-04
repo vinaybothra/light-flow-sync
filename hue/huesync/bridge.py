@@ -160,6 +160,8 @@ def unauthenticated_config(ip: str, timeout: float = 4.0,
 
 def _permissive_context() -> ssl.SSLContext:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    # Every bridge speaks TLS 1.2; nothing older is ever needed.
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
     # Bridge firmware negotiates TLS 1.2 with a limited suite list; on a modern

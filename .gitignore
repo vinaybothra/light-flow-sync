@@ -18,10 +18,17 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.pytest_cache/
 
 # Node
 node_modules/
 *.tsbuildinfo
+.eslintcache
+coverage/
+
+# Test results
+TestResults/
+*.trx
 
 # .NET
 bin/
@@ -35,5 +42,4 @@ build/
 *.tpk
 *.wgt
 *.log
-
-# Reference checkouts of other projects
+*.sha256

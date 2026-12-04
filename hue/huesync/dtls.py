@@ -58,6 +58,17 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 log = logging.getLogger(__name__)
 
+
+def _route_address(host: str, port: int) -> str:
+    """Our local address on the route to `host`. A UDP connect sends nothing."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect((host, port))
+        return probe.getsockname()[0]
+    finally:
+        probe.close()
+
+
 # ---------------------------------------------------------------------------
 # Protocol constants
 # ---------------------------------------------------------------------------
@@ -296,7 +307,10 @@ class DtlsPskClient:
     def connect(self) -> None:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         if self.source_port:
-            self.sock.bind(("", self.source_port))
+            # A fixed source port binds only the interface that routes to the
+            # bridge, not every interface on the host.
+            self.sock.bind((_route_address(self.host, self.port),
+                            self.source_port))
         self.sock.connect((self.host, self.port))
         deadline = time.monotonic() + self.handshake_timeout
         try:

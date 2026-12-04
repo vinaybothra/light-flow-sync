@@ -45,7 +45,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 | --- | --- |
 | 📺 **Runs on the TV** | No HDMI sync box between your sources and the TV, and no camera pointed at the screen |
 | 🎮 **Every source** | Built-in apps, HDMI inputs and protected streaming video all drive the lights |
-| 🏠 **Stays at home** | The TV talks to the bridge on your network. No account, no cloud, no subscription |
+| 🏠 **Stays at home** | The TV streams to the bridge on your network. No account and no subscription. Only a lookup of the bridge's address can go outside ([FAQ](#faq)) |
 | 🔐 **Careful with your bridge** | Checks the bridge's identity before it sends the pairing key, and restores your lights when sync stops |
 | 🎛️ **Made for the remote** | Setup, settings and diagnostics are all driven with the arrows, **OK** and **Back** |
 | 🔓 **Open source** | MIT licensed, with tests that run against a mock bridge on any computer |
@@ -53,7 +53,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 ## How it works
 
 The TV measures its own picture and streams the colours to a Hue Bridge over your home
-network. Nothing leaves your home.
+network. The picture and the colours never leave your home.
 
 ```mermaid
 flowchart LR
@@ -221,8 +221,8 @@ the service, so the lights and area names are made up.</sub>
 
 | To build | You need |
 | --- | --- |
-| The package | .NET SDK 6.0.4xx (pinned in `global.json`), Node.js 20 or later, Python 3.9 or later |
-| The engine tests | The above, the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH` |
+| The package | .NET SDK 6.0.4xx (pinned in `global.json`; the Tizen .NET SDK needs 6.0), Node.js `^20.19.0 \|\| >=22.12.0` (Vite 8; CI uses 22), Python 3.9 or later |
+| The engine tests | The above, Python 3.9.2 or later with the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH`. Regenerating the test fixtures needs Python 3.11 (3.9 and 3.10 also match) |
 | The bridge probe | Python 3.11 or later |
 
 ### The package
@@ -335,9 +335,18 @@ starts again by itself when the other app stops.
 
 <br>
 
-No. The TV talks only to your Hue Bridge, over your local network, and to its own device
-interface on the TV itself to notice when it is turned off. There is no account,
-no analytics and no cloud service.
+Only a lookup of the bridge's address. Everything else stays between the TV and your Hue
+Bridge on your local network.
+
+| When | What the TV does |
+| --- | --- |
+| Setup searches for the bridge | Looks on your network first (mDNS). If that finds nothing, asks Philips' public discovery service, `discovery.meethue.com`, which answers with the bridge's address on your network |
+| The bridge has gone missing | Looks on your network each time it tries again, and asks the public service at most once an hour |
+
+That lookup is an ordinary HTTPS request, so Philips sees your home's public IP address.
+Nothing else leaves your home network: not the picture, the colours, the pairing key or
+your settings. The app also talks to the TV's own device interface to notice when the TV
+turns off. There is no account and no analytics.
 
 </details>
 
@@ -346,7 +355,7 @@ no analytics and no cloud service.
 
 <br>
 
-Yes. Choose **Help → When the TV turns off → Turn lights off**, or **Sunset** to let them dim
+Yes. Choose **Help → Advanced → When the TV turns off → Turn lights off**, or **Sunset** to let them dim
 over 30 minutes. The TV reports standby a few seconds after the power button, and the
 lights in the entertainment area follow then. **Stop sync** always puts your lights back
 instead.
@@ -397,14 +406,10 @@ you'd like to say thanks, you can buy me a coffee. It keeps the project going an
 for testing on more TVs.
 
 <p>
-<a href="https://github.com/sponsors/vinaybothra"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white&style=for-the-badge"></a>
 <a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Buy me a coffee on Polar" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-Polar-0062ff?style=for-the-badge"></a>
 </p>
 
-| Option | Best for |
-| --- | --- |
-| **GitHub Sponsors** | You have a GitHub account. One-off or monthly, and all of it reaches the project |
-| **Polar** | No GitHub account needed. Pay by card, any amount you like |
+Polar takes a card payment of any amount you like; no account needed.
 
 Not in a position to give? A ⭐ on the repository, or a
 [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)

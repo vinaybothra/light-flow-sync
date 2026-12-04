@@ -1,0 +1,41 @@
+# Weekly dependency updates. Minor and patch updates arrive as one grouped pull
+# request per ecosystem; major updates arrive one by one so each can be checked.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /tv/app
+    schedule:
+      interval: weekly
+    groups:
+      launcher:
+        update-types: [minor, patch]
+
+  # The .NET SDK stays on 6.0 (see global.json): the Tizen SDK needs it.
+  - package-ecosystem: nuget
+    directories:
+      - /tv/core
+      - /tv/core.tests
+      - /tv/service
+    schedule:
+      interval: weekly
+    groups:
+      dotnet:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directories:
+      - /hue
+      - /tools/bridge-probe
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        update-types: [minor, patch]

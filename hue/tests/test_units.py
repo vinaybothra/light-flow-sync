@@ -362,7 +362,7 @@ class TestDiscoveryResponder(unittest.TestCase):
         self.port = sock.getsockname()[1]
         sock.close()
         self.responder = discovery.DiscoveryResponder(
-            port=self.port, bind="127.0.0.1", advertise="192.168.50.99")
+            port=self.port, bind="127.0.0.1", advertise="192.0.2.99")
         self.assertTrue(self.responder.start())
 
     def tearDown(self):
@@ -382,12 +382,12 @@ class TestDiscoveryResponder(unittest.TestCase):
     def test_answers_the_magic_in_the_form_the_tv_parses(self):
         reply = self._probe(b"AMBILIGHT_DISCOVER")
         self.assertIsNotNone(reply, "the TV would have found no receiver")
-        self.assertEqual(reply, b"AMBILIGHT_DISCOVER:192.168.50.99")
+        self.assertEqual(reply, b"AMBILIGHT_DISCOVER:192.0.2.99")
         # The TV does reply.StartsWith(MAGIC + ":") then takes the remainder.
         text = reply.decode("utf-8")
         self.assertTrue(text.startswith("AMBILIGHT_DISCOVER:"))
         self.assertEqual(text[len("AMBILIGHT_DISCOVER:"):].strip(),
-                         "192.168.50.99")
+                         "192.0.2.99")
 
     def test_ignores_unrelated_traffic(self):
         self.assertIsNone(self._probe(b"hello", timeout=0.6))
@@ -409,6 +409,29 @@ class TestDiscoveryResponder(unittest.TestCase):
     def test_local_address_for_picks_a_routable_source(self):
         addr = self.discovery.local_address_for("127.0.0.1")
         self.assertEqual(addr, "127.0.0.1")
+
+
+class TestListenersDefaultToLoopback(unittest.TestCase):
+    """Nothing listens beyond this host unless the configuration says so."""
+
+    def test_configuration_defaults(self):
+        from huesync.config import Config
+        cfg = Config()
+        self.assertEqual(cfg.web["bind"], "127.0.0.1")
+        self.assertEqual(cfg.input["bind"], "127.0.0.1")
+
+    def test_listener_defaults(self):
+        from huesync import discovery, webui
+        self.assertEqual(webui.ControlServer(None).bind, "127.0.0.1")
+        self.assertEqual(edges.EdgeReceiver().bind, "127.0.0.1")
+        self.assertEqual(discovery.DiscoveryResponder().bind, "127.0.0.1")
+
+    def test_loopback_check(self):
+        from huesync.config import is_loopback
+        for address in ("127.0.0.1", "127.1.2.3", "localhost", "::1"):
+            self.assertTrue(is_loopback(address), address)
+        for address in ("0.0.0.0", "", "192.0.2.10", "::"):
+            self.assertFalse(is_loopback(address), address)
 
 
 class TestStretchFit(unittest.TestCase):

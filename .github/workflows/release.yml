@@ -1,0 +1,83 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 builds the release package from that tag and
+# attaches it, with its SHA-256 checksum, to a draft GitHub release. The owner
+# reviews the draft and publishes it.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag matches VERSION
+        id: version
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($version); expected v$version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # .NET 6 from global.json: the Tizen .NET SDK builds the service only with it.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Restore (locked)
+        run: dotnet restore tv/service/Service.csproj --locked-mode
+      - name: Build the release package
+        run: sh tv/packaging/build.sh
+      - name: Checksum
+        id: package
+        working-directory: dist
+        run: |
+          file="LightFlowSync-${{ steps.version.outputs.version }}.wgt"
+          test -f "$file"
+          sha256sum "$file" > "$file.sha256"
+          cat "$file.sha256"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
+            found && !/^\[[^]]*\]: / { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "See [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)." > "$RUNNER_TEMP/notes.md"
+          fi
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.package.outputs.file }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "dist/$FILE" "dist/$FILE.sha256" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "dist/$FILE" "dist/$FILE.sha256" \
+              --draft --verify-tag --prerelease \
+              --title "Light Flow Sync $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

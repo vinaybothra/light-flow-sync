@@ -11,7 +11,7 @@ interesting property to test is what the sender does when its input is slower
 than its output.
 
     python3 tools/edge_sim.py                      # 15 fps rainbow to localhost
-    python3 tools/edge_sim.py --fps 15 --pattern bars --host 192.168.1.20
+    python3 tools/edge_sim.py --fps 15 --pattern bars --host 192.0.2.20
 """
 
 from __future__ import annotations

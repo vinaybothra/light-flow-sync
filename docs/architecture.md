@@ -24,7 +24,7 @@ flowchart LR
     direction TB
     L["<b>Launcher</b><br/>web app, driven by the remote"]
     S["<b>Service</b><br/>.NET, keeps running in the background"]
-    V["<b>Video processor</b><br/>colour sampler"]
+    V["<b>Video processor</b><br/>full-frame capture<br/>or colour sampler"]
     L <-->|"commands and status"| S
     V -->|"colours at the screen edges"| S
   end
@@ -63,7 +63,7 @@ sequenceDiagram
 
   rect rgba(127, 127, 127, 0.12)
     Note over S,B: Once, during setup
-    S->>B: Discover (mDNS)
+    S->>B: Discover (mDNS, then the public lookup)
     S->>B: Read the certificate
     Note over S: Certificate must name the bridge id.<br/>Its fingerprint is pinned
     S->>B: Pair, after the link button is pressed
@@ -87,13 +87,13 @@ sequenceDiagram
 
 | Step | Detail |
 | --- | --- |
-| **Discover** | mDNS `_hue._tcp.local`. The engine also accepts a typed address; the launcher does not offer that yet |
+| **Discover** | mDNS `_hue._tcp.local` first. If that finds nothing, Philips' public discovery service `discovery.meethue.com`, which answers with the bridge's local address; see [What leaves the home network](#what-leaves-the-home-network). The engine also accepts a typed address; the launcher does not offer that yet |
 | **Trust** | The bridge certificate's subject CN must equal the bridge id. Its SHA-256 fingerprint is pinned at pairing; a later change fails closed |
 | **Pair** | Link button, then `POST /api` with `generateclientkey`. The bridge returns an application key and a stream key |
 | **Area** | `GET /clip/v2/resource/entertainment_configuration` gives each channel's id and position, and which segment of which light each channel colours. The launcher gets the positions and, per light, the channel of each segment, with no ids, so it can draw every light whole |
 | **Start** | The lights' state is saved, then `PUT …/entertainment_configuration/<id>` with `{"action":"start"}` |
 | **Connect** | DTLS 1.2, `TLS_PSK_WITH_AES_128_GCM_SHA256`, UDP 2100. Identity is the application key, the key is the stream key |
-| **Capture** | Point a sampler slot at a screen position, wait for it to settle, read the block's mean RGB |
+| **Capture** | With full-frame capture, read a 640×360 frame and measure its edges. With the colour sampler, point a slot at a screen position, wait for it to settle, read the block's mean RGB. See [Capture](#capture) |
 | **Map** | Edge samples are fitted to the area's channels by position, then smoothed and scaled |
 | **Send** | HueStream v2 frames at 25 Hz |
 | **Stop** | Close DTLS, `{"action":"stop"}`, restore the saved state |
@@ -128,6 +128,49 @@ Big-endian. A 52-byte header, then 7 bytes per channel, at most 20 channels.
 </details>
 
 ## Capture
+
+Two capture paths exist, and the service picks one at start-up from what the TV's
+firmware offers.
+
+| Path | Native interface | Used when | What it gives |
+| --- | --- | --- | --- |
+| **Full-frame capture** | `secvideo_api_capture_screen` in `libsec-video-capture.so.0` | The library loads (older firmware) | A whole 640×360 frame, YUV 4:2:0 with NV12 chroma |
+| **Colour sampler** | `ppi_ve_*` in `libvideoenhance.so` | There is no full-frame capture (the tested 2024 TV), or while full-frame capture refuses copy-protected video | The mean colour of a few small blocks |
+
+```mermaid
+flowchart LR
+  St(["Service starts"]) --> Q{"Full-frame<br/>capture loads?"}
+  Q -->|yes| F["<b>Full-frame capture</b><br/>about 30 frames a second"]
+  Q -->|no| C["<b>Colour sampler</b><br/>only"]
+  F -->|"6 refusals in a row:<br/>copy-protected video"| P["<b>Colour sampler</b><br/>for 2 s"]
+  P -->|"try a full frame again"| F
+```
+
+### Full-frame capture
+
+Each pass asks for a 640×360 frame, at most every 33 ms.
+
+1. **Check the result.** A native error, or a returned size or format that does not
+   match the request, is rejected before anything is copied, and the next try waits a
+   full 33 ms.
+2. **Copy** the luma and chroma planes in one go.
+3. **Find the picture.** Rows of black bars at the top and bottom are found by brightness;
+   with the picture shape set to Auto or 4:3, side bars are found by columns. If less
+   than an eighth of the frame would remain, the whole frame is used.
+4. **Build the edge zones** inside the bars: 16 zones along the top and bottom and 9 up
+   each side, ordered top left to right, right top to bottom, bottom right to left,
+   left bottom to top.
+5. **Publish** the zones to the sender. The bottom edge is always measured, but when no
+   light sits along it the frame is marked as having none, so subtitles do not reach
+   lights elsewhere in the room.
+
+On some firmware the call is refused (`-4`) for as long as a copy-protected stream
+plays; measured on a 2022 TV with Tizen 6.5. After six refusals in a row the service
+follows the picture with the colour sampler, asks for a full frame again every 2 s, and
+switches back as soon as one is allowed. A TV without the sampler fades the lights
+instead, after the idle time.
+
+### Colour sampler
 
 The video processor exposes a colour sampler through `libvideoenhance.so`:
 
@@ -247,6 +290,22 @@ move.
   certificate must name that id and match the pinned fingerprint.
 - **Packages carry no credentials.** Each TV pairs for itself.
 
+### What leaves the home network
+
+Only a lookup of the bridge's address, and only when mDNS on the local network does not
+find the bridge.
+
+| When | Local search | Public lookup (`discovery.meethue.com`) |
+| --- | --- | --- |
+| Setup searches for the bridge | mDNS first | If mDNS finds nothing. The answer is the bridge's address on the local network |
+| Automatic reconnect | mDNS on every attempt | At most once an hour |
+
+The lookup is a plain HTTPS request with no credentials; Philips sees the home's public
+IP address. A bridge found this way goes through the same identity checks as one found
+by mDNS. Everything else stays on the local network: the picture, the colours, the keys
+and the settings travel only between the TV and the bridge. The service also reads the
+TV's own device interface on `127.0.0.1` to notice standby.
+
 > [!IMPORTANT]
 > Certificate renewal on a bridge is treated as a failure that needs pairing again.
 > Relaxing this would mean validating against the bridge root certificate, not accepting
@@ -260,7 +319,7 @@ move.
 | Another client takes the area mid-session | End without stopping or restoring; state `busy` until it is free |
 | A light stops answering | Health marks it `lost`; Home shows a note and the map draws it dashed |
 | Capture stalls or returns errors | Fade the lights rather than hold a stale colour; report capture health |
-| Bridge unreachable during a session | After 20 s of failed reads the session ends (`lost`) and the service reconnects with backoff, finding a moved bridge by mDNS. If the lights could not be restored then, the next session keeps the first snapshot instead of saving sync's own colours |
+| Bridge unreachable during a session | After 20 s of failed reads the session ends (`lost`) and the service reconnects with backoff, finding a moved bridge by mDNS on each attempt and by the public lookup at most once an hour. If the lights could not be restored then, the next session keeps the first snapshot instead of saving sync's own colours |
 | Certificate does not match | Stop before sending; ask for pairing again |
 | Launcher closed | Service continues; reopening shows live state |
 | TV turned off | Measured on a 2024 TV: standby is reported after about 4 s, while the sampler keeps returning frames and the service keeps running for about 20 s before it is frozen without a shutdown call. The power check acts inside that window; without it, the bridge times the stream out and the lights keep their last colour |
