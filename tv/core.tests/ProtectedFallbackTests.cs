@@ -121,7 +121,7 @@ namespace LightFlowSync.Core.Tests
                     return true;
                 };
             Action<string, string> log = (kind, message) => run.Log.Add(kind + ": " + message);
-            Func<bool> shouldCapture = () => run.Frames.Count < stopAfterFrames;
+            Func<CaptureDemand> shouldCapture = () => run.Frames.Count < stopAfterFrames ? CaptureDemand.Full : CaptureDemand.None;
             var clock = Stopwatch.StartNew();
             run.Returned = (bool)Fallback.GetMethod("FollowProtectedPicture", Any).Invoke(null, new object[]
                 { publish, log, CancellationToken.None, shouldCapture, Hc, Vc, new byte[Zones * 3], health });
@@ -137,7 +137,7 @@ namespace LightFlowSync.Core.Tests
         /// for <paramref name="milliseconds"/> when no frame is expected.
         /// </summary>
         internal static Run SamplerOnly(FakeTv tv, CaptureHealth health = null, Func<Run, bool> done = null,
-            Func<Run, bool> capturing = null, int milliseconds = 15000, bool stopInsteadOfCancel = false)
+            Func<Run, bool> capturing = null, int milliseconds = 15000, bool stopInsteadOfCancel = false, bool slow = false)
         {
             var run = new Run();
             using (var cancel = new CancellationTokenSource(milliseconds))
@@ -157,7 +157,8 @@ namespace LightFlowSync.Core.Tests
                         return true;
                     };
                 Action<string, string> log = (kind, message) => run.Log.Add(kind + ": " + message);
-                Func<bool> shouldCapture = () => capturing == null || capturing(run);
+                Func<CaptureDemand> shouldCapture = () => capturing != null && !capturing(run) ? CaptureDemand.None
+                    : slow ? CaptureDemand.Slow : CaptureDemand.Full;
                 var clock = Stopwatch.StartNew();
                 Fallback.GetMethod("RunSamplerOnly", Any).Invoke(null, new object[] { publish, log, cancel.Token, shouldCapture, health });
                 run.Seconds = clock.Elapsed.TotalSeconds;

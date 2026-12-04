@@ -92,7 +92,7 @@ namespace LightFlowSync.Service
         /// <param name="needsBottom">Whether the room has a light along the bottom
         /// edge of an hCount x vCount capture. Null means always.</param>
         public static void Run(Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish, Action<string, string> log,
-                               CancellationToken token, Func<bool> shouldCapture, Func<bool> gatherPalette,
+                               CancellationToken token, Func<CaptureDemand> demand, Func<bool> gatherPalette,
                                CaptureHealth status = null, Func<int, int, bool> needsBottom = null, Func<string> pictureShape = null)
         {
             Start(needsBottom, pictureShape);
@@ -101,13 +101,13 @@ namespace LightFlowSync.Service
             if (capture == null)
             {
                 log("Sampler", "no full-frame capture: " + source);
-                RunSamplerOnly(publish, log, token, shouldCapture, status);
+                RunSamplerOnly(publish, log, token, demand, status);
                 return;
             }
             using (capture)
             {
                 log("Sampler", "using " + source + " at " + Config.CaptureWidth + "x" + Config.CaptureHeight);
-                RunFullFrame(capture, publish, log, token, shouldCapture, gatherPalette, status);
+                RunFullFrame(capture, publish, log, token, demand, gatherPalette, status);
             }
         }
 
@@ -125,7 +125,7 @@ namespace LightFlowSync.Service
         /// video hands over to the colour sampler while the capture is refused.
         /// </summary>
         static void RunFullFrame(IFrameCapture capture, Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish,
-            Action<string, string> log, CancellationToken token, Func<bool> shouldCapture, Func<bool> gatherPalette, CaptureHealth status)
+            Action<string, string> log, CancellationToken token, Func<CaptureDemand> demand, Func<bool> gatherPalette, CaptureHealth status)
         {
             int w = Config.CaptureWidth, h = Config.CaptureHeight;
             var y = new byte[w * h];
@@ -141,7 +141,7 @@ namespace LightFlowSync.Service
             {
                 while (_running && !token.IsCancellationRequested)
                 {
-                    if (!shouldCapture())
+                    if (demand() == CaptureDemand.None)
                     {
                         status?.Paused();
                         // Never carry ring colours or refusals over a pause.
@@ -151,6 +151,7 @@ namespace LightFlowSync.Service
                         continue;
                     }
                     frameClock.Restart();
+                    long frameStarted = Stopwatch.GetTimestamp();
                     long publishedBefore = health.Published;
                     if (!CaptureOneFrame(capture, w, h, y, uv, hc, vc, packet, health, publish, log, token, gatherPalette,
                         out int ret, out bool accepted, out double returnedAt))
@@ -165,20 +166,42 @@ namespace LightFlowSync.Service
                     // Returning true means "ask for a full frame now", without the backoff.
                     if (ret != CopyProtected) { refusals = 0; _protectedActive = false; }
                     else if (++refusals >= RefusalsBeforeSampler
-                             && FollowProtectedPicture(publish, log, token, shouldCapture, hc, vc, packet, status))
+                             && FollowProtectedPicture(publish, log, token, demand, hc, vc, packet, status))
                         continue;
 
                     // Keep the frame pace. Failed and invalid calls wait a whole frame budget,
                     // then longer and longer while they keep failing.
                     failures = accepted ? 0 : failures + 1;
-                    int remaining = accepted ? Config.FrameBudgetMs - (int)frameClock.ElapsedMilliseconds : FailureWaitMs(failures);
-                    if (remaining > 0 && token.WaitHandle.WaitOne(remaining)) break;
+                    long due = accepted ? Config.FrameBudgetMs : frameClock.ElapsedMilliseconds + FailureWaitMs(failures);
+                    if (WaitForNext(token, demand, frameStarted, due)) break;
                 }
             }
             finally
             {
                 log("Sampler", "stopped " + health.Describe(Stopwatch.GetTimestamp(), beginning));
             }
+        }
+
+        /// <summary>
+        /// Waits until <paramref name="dueMs"/> after <paramref name="started"/>
+        /// (a Stopwatch timestamp), or until CapturePace.SlowIntervalMs after it
+        /// while only about one picture a second is wanted. A slow wait ends as
+        /// soon as the full rate is wanted again, or capture pauses. True when
+        /// capture was stopped.
+        /// </summary>
+        static bool WaitForNext(CancellationToken token, Func<CaptureDemand> demand, long started, long dueMs)
+        {
+            while (_running)
+            {
+                CaptureDemand wanted = demand();
+                if (wanted == CaptureDemand.None) return false;
+                long due = wanted == CaptureDemand.Slow ? Math.Max(dueMs, CapturePace.SlowIntervalMs) : dueMs;
+                long remaining = due - (Stopwatch.GetTimestamp() - started) * 1000 / Stopwatch.Frequency;
+                if (remaining <= 0) return false;
+                // Look at the demand again at least every 100 ms.
+                if (token.WaitHandle.WaitOne((int)Math.Min(remaining, 100))) return true;
+            }
+            return false;
         }
 
         /// <summary>The wait after the given number of failed calls in a row.</summary>

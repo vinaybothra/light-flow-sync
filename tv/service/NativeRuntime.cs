@@ -14,6 +14,8 @@ namespace LightFlowSync.Service
         private readonly Thread _capture, _sender, _power, _chores;
         private readonly object _stopGate = new object();
         private volatile string _captureTiming = "";
+        /// <summary>False while the TV reports standby; unknown counts as on.</summary>
+        private volatile bool _tvOn = true;
         public NativeSyncService Sync { get; }
         public CancellationToken Token { get { return _stop.Token; } }
         public string CaptureTiming { get { return _captureTiming; } }
@@ -54,7 +56,7 @@ namespace LightFlowSync.Service
                             }
                             return usable;
                         }, (kind, message) => log(kind + ": " + message), _stop.Token,
-                            () => Sync.Control.Enabled && Sync.State != "error",
+                            () => CapturePace.For(Sync.Control.Enabled, Sync.State, _tvOn),
                             () => Sync.Control.ColourMode == ColourModes.Dominant, CaptureHealth,
                             Sync.NeedsBottomZones, () => Sync.PictureShape);
                     }
@@ -70,15 +72,19 @@ namespace LightFlowSync.Service
                 }
             }) { IsBackground = true, Name = "huesync-capture" };
             // The TV's own device API, on this TV only. Nothing leaves the TV.
+            // Asked only while sync is on: with it off, standby changes nothing.
             _power = new Thread(() =>
             {
                 using (var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(800) })
                     while (!_stop.Token.WaitHandle.WaitOne(1000))
                     {
+                        if (!Sync.Control.Enabled) continue;
                         bool? on = null;
                         try { on = TvPower.Parse(http.GetStringAsync(TvPower.Url).Result); }
                         catch (Exception) { /* not answering: leave the state as it was */ }
-                        if (on.HasValue) Sync.SetTvPower(on.Value);
+                        if (!on.HasValue) continue;
+                        _tvOn = on.Value;
+                        Sync.SetTvPower(on.Value);
                     }
             }) { IsBackground = true, Name = "huesync-power" };
             _sender.Start(); _capture.Start(); _power.Start(); _chores.Start();

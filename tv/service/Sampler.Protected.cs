@@ -123,7 +123,7 @@ namespace LightFlowSync.Service
         /// follow a protected picture and the normal backoff applies.
         /// </summary>
         static bool FollowProtectedPicture(Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish,
-            Action<string, string> log, CancellationToken token, Func<bool> shouldCapture, int hc, int vc, byte[] packet,
+            Action<string, string> log, CancellationToken token, Func<CaptureDemand> demand, int hc, int vc, byte[] packet,
             CaptureHealth status = null)
         {
             if (!_colourSamplerTried)
@@ -152,7 +152,7 @@ namespace LightFlowSync.Service
                 }
                 int slots = Math.Min(sampler.Slots, 4);
                 int rounds = (_layoutPoints + slots - 1) / slots;
-                while (_running && !token.IsCancellationRequested && shouldCapture())
+                while (_running && !token.IsCancellationRequested && demand() != CaptureDemand.None)
                 {
                     // The room was read or changed, or the picture shape: go round again with the new ring.
                     if (_needsBottom(hc, vc) != _layoutBottom) break;
@@ -213,6 +213,8 @@ namespace LightFlowSync.Service
                         // The refused full-frame call started the menu's "No picture"
                         // timer; a sampled frame is a picture and clears it.
                         status?.Attempt(true, published, returned / (double)Stopwatch.Frequency);
+                        // Only waiting for a picture: about one a second is enough.
+                        if (demand() == CaptureDemand.Slow && WaitForNext(token, demand, started, 0)) return true;
                     }
                     if ((returned - entered) * 1000 / Stopwatch.Frequency >= RetryFullFrameMs) break;
                 }
@@ -254,7 +256,7 @@ namespace LightFlowSync.Service
         /// menu is told there is no picture, as it is for a refused capture.
         /// </summary>
         static void RunSamplerOnly(Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish,
-            Action<string, string> log, CancellationToken token, Func<bool> shouldCapture, CaptureHealth status)
+            Action<string, string> log, CancellationToken token, Func<CaptureDemand> demand, CaptureHealth status)
         {
             _samplerOnly = true;
             if (!_colourSamplerTried)
@@ -271,7 +273,7 @@ namespace LightFlowSync.Service
             ResetTemporalState((hc + vc) * 2);
             while (_running && !token.IsCancellationRequested)
             {
-                if (!shouldCapture())
+                if (demand() == CaptureDemand.None)
                 {
                     status?.Paused();
                     _protectedActive = false;
@@ -280,7 +282,7 @@ namespace LightFlowSync.Service
                 }
                 // FollowProtectedPicture hands back control every RetryFullFrameMs;
                 // with no full-frame path there is nothing to retry, so just go again.
-                if (FollowProtectedPicture(publish, log, token, shouldCapture, hc, vc, packet, status)) continue;
+                if (FollowProtectedPicture(publish, log, token, demand, hc, vc, packet, status)) continue;
                 if (_colourSampler == null) { GiveUp(status); return; }
                 // Resting after repeated failed rounds, or the sampler was not ready yet.
                 // A stop during the wait is not a capture fault.
