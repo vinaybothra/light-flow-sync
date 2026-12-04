@@ -26,6 +26,8 @@ export const BACKOFF_MS = [250, 1000, 2000, 5000] as const;
 const HOLD_SECONDS = '8';
 /** How long Start waits for the service to confirm. Its first answer can take about 2.5 s. */
 export const START_TIMEOUT_MS = 8000;
+/** A find request lasts 30 s on the service; renew it well before that while it is wanted. */
+export const FIND_RENEW_MS = 20000;
 const RELEASE_TIMEOUT_MS = 1500;
 /** After asking the TV to close the launcher, how long before deciding it is still open. */
 const STILL_OPEN_MS = 600;
@@ -49,6 +51,7 @@ export class ServiceClient {
   private previewLimit = '';
   private holding = true;
   private findTimer = 0;
+  private findRenew = 0;
   private finding = 'stop';
   private setupRequest: { id: string; action: string; value: string } | null = null;
   private cancelling = false;
@@ -139,6 +142,7 @@ export class ServiceClient {
    */
   find(request: string) {
     window.clearTimeout(this.findTimer);
+    window.clearInterval(this.findRenew);
     if (request === 'stop') {
       if (this.finding !== 'stop') this.command({ identify: 'stop' });
       this.finding = 'stop';
@@ -147,6 +151,8 @@ export class ServiceClient {
     this.findTimer = window.setTimeout(() => {
       this.finding = request;
       this.command({ identify: request });
+      // The service ends a find after 30 s unless it is asked again; the same request only renews it.
+      this.findRenew = window.setInterval(() => this.command({ identify: request }), FIND_RENEW_MS);
     }, 400);
   }
 
@@ -223,6 +229,7 @@ export class ServiceClient {
     this.oneShot = {};
     const request = this.build(sent, '0', true);
     window.clearTimeout(this.findTimer);
+    window.clearInterval(this.findRenew);
     if (this.finding !== 'stop') request.identify = 'stop';
     this.finding = 'stop';
     if (this.snapshot.status && this.snapshot.status.setup.stage !== 'ready') {
