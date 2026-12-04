@@ -82,7 +82,7 @@
   --line: rgba(16, 22, 48, 0.16);
   --text: #10131c;
   --muted: #474f63;
-  --faint: #6f778b;
+  --faint: #656c80; /* 4.7:1 on --bg */
   --good: #0b7a4b;
   --warn: #8a5a00;
   --bad: #c22f2f;
