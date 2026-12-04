@@ -397,14 +397,10 @@ you'd like to say thanks, you can buy me a coffee. It keeps the project going an
 for testing on more TVs.
 
 <p>
-<a href="https://github.com/sponsors/vinaybothra"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white&style=for-the-badge"></a>
 <a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Buy me a coffee on Polar" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-Polar-0062ff?style=for-the-badge"></a>
 </p>
 
-| Option | Best for |
-| --- | --- |
-| **GitHub Sponsors** | You have a GitHub account. One-off or monthly, and all of it reaches the project |
-| **Polar** | No GitHub account needed. Pay by card, any amount you like |
+Polar takes a card payment of any amount you like; no account needed.
 
 Not in a position to give? A ⭐ on the repository, or a
 [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)
