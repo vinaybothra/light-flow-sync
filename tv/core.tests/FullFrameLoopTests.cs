@@ -59,12 +59,6 @@ namespace LightFlowSync.Core.Tests
         internal static Published RunLoop(FakeCapture capture, ProtectedFallbackTests.FakeTv tv, Func<Published, bool> capturing,
             Func<Published, bool> done, int milliseconds, CaptureHealth health = null)
         {
-            return RunLoop(capture, tv, r => capturing(r) ? CaptureDemand.Full : CaptureDemand.None, done, milliseconds, health);
-        }
-
-        internal static Published RunLoop(FakeCapture capture, ProtectedFallbackTests.FakeTv tv, Func<Published, CaptureDemand> capturing,
-            Func<Published, bool> done, int milliseconds, CaptureHealth health = null)
-        {
             var result = new Published();
             using (var cancel = new CancellationTokenSource(milliseconds))
             {
@@ -82,7 +76,7 @@ namespace LightFlowSync.Core.Tests
                         return true;
                     };
                 Action<string, string> log = (kind, message) => { lock (result.Log) result.Log.Add(kind + ": " + message); };
-                Func<CaptureDemand> shouldCapture = () => capturing(result);
+                Func<bool> shouldCapture = () => capturing(result);
                 Func<bool> gatherPalette = () => false;
                 typeof(Sampler).GetMethod("RunFullFrame", Any).Invoke(null, new object[]
                     { capture, publish, log, cancel.Token, shouldCapture, gatherPalette, health });
@@ -155,7 +149,7 @@ namespace LightFlowSync.Core.Tests
                 {
                     var clock = Stopwatch.StartNew();
                     Sampler.Run(publish, (kind, message) => log.Add(kind + ": " + message), CancellationToken.None,
-                        () => CaptureDemand.Full, () => false, health);
+                        () => true, () => false, health);
                     Assert.InRange(clock.ElapsedMilliseconds, 0, 1000);
                 }
                 Assert.True((bool)typeof(Sampler).GetProperty("CaptureMissing", Any).GetValue(null));
