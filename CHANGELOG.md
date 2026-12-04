@@ -30,8 +30,8 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Changed
 
-- Capture runs at full rate only while the lights follow the picture, slowly while
-  waiting for a picture, and not at all outside active hours or with the TV off.
+- Capture backs off after repeated failures, and stops retrying on a TV that has no
+  capture source.
 - Automatic reconnect looks for the bridge on the home network each time and asks Philips'
   discovery service at most once an hour. Setup asks it only when you search.
 - A key the bridge refuses, or a deleted room, stops sync with a plain message instead of
