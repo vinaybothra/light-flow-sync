@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Focusable, Hints, Icon, RoomMap } from '../design/components';
 import type { ServiceClient } from '../service/client';
 import { ACTIVE_FROM, DARK_SCENES, FLASH_LIMITS, LIGHT_FLOOR, LIGHT_MAX, NIGHT_FROM, PICTURE_SHAPES, type Status } from '../service/protocol';
-import type { Route } from '../App';
+import type { Route, Theme } from '../App';
 import { Picker } from './Pickers';
 import { DARK, DETECTED, FLASH, SHAPE, STILL, TV_OFF, activeLabel, limitLabel, nightLabel } from './labels';
 
@@ -16,16 +16,24 @@ function Card({ id, group, title, desc, value, tone = 'plain', first, onClick }:
 }) {
   return (
     <Focusable focusId={id} autoFocusHere={first} className="card" onClick={onClick}>
-      <span className="card-top"><span className="card-group">{group}</span><span className={'chip ' + tone}>{value}</span></span>
-      <span className="card-text">
-        <span className="card-title">{title}</span>
+      <span className="card-text" data-group={group}>
+        <span className="card-head">
+          <span className="card-title">{title}</span>
+          <span className={'chip ' + tone}>{value}</span>
+        </span>
         <span className="card-desc">{desc}</span>
       </span>
     </Focusable>
   );
 }
 
-export function Advanced({ status, go }: { status: Status; go: (r: Route) => void }) {
+const THEME_LABEL: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+const NEXT_THEME: Record<Theme, Theme> = { auto: 'light', light: 'dark', dark: 'auto' };
+const THEME_DESC: Record<Theme, string> = { auto: 'Light by day, dark from 7 in the evening.', light: 'Always light.', dark: 'Always dark.' };
+
+export function Advanced({ status, go, calm, setCalm, theme, setTheme }: {
+  status: Status; go: (r: Route) => void; calm: boolean; setCalm: (v: boolean) => void; theme: Theme; setTheme: (t: Theme) => void;
+}) {
   const limited = status.lightLimits.length;
   const shape = SHAPE[status.pictureShape] || SHAPE.full;
   return (
@@ -56,6 +64,10 @@ export function Advanced({ status, go }: { status: Status; go: (r: Route) => voi
             value={activeLabel(status.activeFrom).short} tone={status.activeFrom === 'always' ? 'plain' : ''} onClick={() => go('active')} />
           <Card id="night" group="Schedule" title="Night comfort" desc="Dimmer and calmer late at night."
             value={status.nightActive ? 'On now' : nightLabel(status.nightFrom).short} tone={status.nightFrom === 'off' ? 'plain' : ''} onClick={() => go('night')} />
+          <Card id="theme" group="Screen" title="Appearance" desc={THEME_DESC[theme]}
+            value={THEME_LABEL[theme]} onClick={() => setTheme(NEXT_THEME[theme])} />
+          <Card id="calm" group="Screen" title="Reduce motion" desc="Screens change without animation."
+            value={calm ? 'On' : 'Off'} onClick={() => setCalm(!calm)} />
         </div>
       </div>
       <Hints />

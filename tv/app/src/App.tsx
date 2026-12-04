@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { focusDefault, focused, moveFocus, type Direction } from './focus/spatial';
 import { KEY, exitApp } from './platform';
 import { useService, type ServiceClient } from './service/client';
+import { BackTo } from './design/components';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
 import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker, ScenePicker, StillPicker, TvOffPicker } from './screens/Pickers';
@@ -13,6 +14,11 @@ import { PatternScreen } from './dev/Pattern';
 
 export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics' | 'reset'
   | 'advanced' | 'limits' | 'limit' | 'shape' | 'dark' | 'flash' | 'active' | 'night' | 'pattern';
+
+// The Back hint names the screen Back returns to.
+const BACK_TO: Partial<Record<Route, string>> = {
+  home: 'Home', help: 'Help', advanced: 'Advanced', diagnostics: 'Diagnostics', limits: 'Light list', lights: 'Lights',
+};
 
 const ARROWS: Record<number, Direction> = { [KEY.left]: 'left', [KEY.right]: 'right', [KEY.up]: 'up', [KEY.down]: 'down' };
 const CALM_KEY = 'light-flow-sync.reduce-motion';
@@ -138,6 +144,7 @@ export function App({ client }: { client: ServiceClient }) {
       JSON.stringify(status.lightLimits), 'sunset=' + status.sunsetKnown, 'shape=' + status.shapeDetected, 'starts=' + status.syncStarts,
       'night=' + status.nightActive].join(' '),
     lightColours: status?.lightColours.join(','),
+    appearance: theme + ' calm=' + (window.localStorage.getItem(CALM_KEY) ?? 'unset') + ' stored=' + (window.localStorage.getItem(THEME_KEY) ?? 'unset'),
     latency: status?.latency,
     health: status?.health ? status.health.lights.map((l) => l.link).join(',') : '',
     stats: status?.stats,
@@ -149,6 +156,7 @@ export function App({ client }: { client: ServiceClient }) {
 
 
   return (
+    <BackTo.Provider value={BACK_TO[stack[stack.length - 2]] || 'Back'}>
     <div ref={root} className={'stage' + (calm ? ' calm' : '') + (asleep ? ' asleep' : '')} style={{ position: 'absolute', inset: 0 }}>
       <div className="ambient" aria-hidden />
       {!status ? (
@@ -174,9 +182,9 @@ export function App({ client }: { client: ServiceClient }) {
       ) : route === 'lights' ? (
         <Lights key="lights" status={status} client={client} />
       ) : route === 'help' ? (
-        <Help key="help" status={status} go={go} calm={calm} setCalm={setCalm} theme={theme} setTheme={setTheme} />
+        <Help key="help" status={status} go={go} />
       ) : route === 'advanced' ? (
-        <Advanced key="advanced" status={status} go={go} />
+        <Advanced key="advanced" status={status} go={go} calm={calm} setCalm={setCalm} theme={theme} setTheme={setTheme} />
       ) : route === 'limits' ? (
         <LightLimits key="limits" status={status} client={client} open={(i) => { setLimitIndex(i); go('limit'); }} />
       ) : route === 'limit' ? (
@@ -199,5 +207,6 @@ export function App({ client }: { client: ServiceClient }) {
         <ResetConfirm key="reset" client={client} back={back} done={() => setStack(['home'])} />
       )}
     </div>
+    </BackTo.Provider>
   );
 }

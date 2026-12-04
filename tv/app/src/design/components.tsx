@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Area } from '../service/protocol';
 import logoUrl from './logo.png';
 import { TV_BOX, edgePath, ringSpans, shapesOf } from './fixtures';
@@ -34,7 +34,12 @@ export function Focusable({ focusId, autoFocusHere, onRemoteFocus, className = '
   );
 }
 
-export function Hints({ back = 'Back' }: { back?: string }) {
+/** Where Back goes from the screen on show, for its hint: the screen it came from. */
+export const BackTo = createContext('Back');
+
+export function Hints({ back }: { back?: string }) {
+  const to = useContext(BackTo);
+  back = back ?? to;
   return (
     <footer className="hints" aria-hidden>
       <span><b>◀ ▲ ▼ ▶</b>Move</span>

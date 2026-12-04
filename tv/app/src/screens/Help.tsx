@@ -3,16 +3,11 @@ import { useFrameRate } from '../design/frameRate';
 import { engineVersion } from '../platform';
 import type { ServiceClient, Snapshot } from '../service/client';
 import type { Status } from '../service/protocol';
-import type { Route, Theme } from '../App';
+import type { Route } from '../App';
 import { DETECTED, healthLine } from './labels';
 
 
-const THEME_LABEL: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
-const NEXT_THEME: Record<Theme, Theme> = { auto: 'light', light: 'dark', dark: 'auto' };
-
-export function Help({ status, go, calm, setCalm, theme, setTheme }: {
-  status: Status; go: (r: Route) => void; calm: boolean; setCalm: (v: boolean) => void; theme: Theme; setTheme: (t: Theme) => void;
-}) {
+export function Help({ status, go }: { status: Status; go: (r: Route) => void }) {
   return (
     <section className="screen">
       <div className="split">
@@ -42,23 +37,9 @@ export function Help({ status, go, calm, setCalm, theme, setTheme }: {
           <Focusable focusId="advanced" className="option" onClick={() => go('advanced')}>
             <span className="option-text">
               <span className="option-title">Advanced</span>
-              <span className="option-desc" style={{ display: 'block' }}>TV off, pauses, each light's range, dark scenes, hours and picture shape.</span>
+              <span className="option-desc" style={{ display: 'block' }}>TV off, pauses, each light's range, dark scenes, hours, picture shape and appearance.</span>
             </span>
             <Icon name="chevron" className="chevron" />
-          </Focusable>
-          <Focusable focusId="theme" className="option" onClick={() => setTheme(NEXT_THEME[theme])}>
-            <span className="option-text">
-              <span className="option-title">Appearance</span>
-              <span className="option-desc" style={{ display: 'block' }}>Auto is light by day and dark from 7 in the evening.</span>
-            </span>
-            <span className="chip plain">{THEME_LABEL[theme]}</span>
-          </Focusable>
-          <Focusable focusId="calm" className="option" onClick={() => setCalm(!calm)}>
-            <span className="option-text">
-              <span className="option-title">Reduce motion</span>
-              <span className="option-desc" style={{ display: 'block' }}>Screens change without animation.</span>
-            </span>
-            <span className={'chip' + (calm ? '' : ' plain')}>{calm ? 'On' : 'Off'}</span>
           </Focusable>
           <Focusable focusId="reset" className="option" onClick={() => go('reset')}>
             <span className="option-text">

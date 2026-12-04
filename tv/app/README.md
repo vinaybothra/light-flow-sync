@@ -30,8 +30,11 @@ Off a TV the launcher uses a mock of the service. Pick its state in the address:
 | `no-picture` | Sync on, nothing to read from the source |
 | `error` | The service reports an error |
 | `no-service` | The service does not answer |
+| `scheduled` | Sync on, waiting for its active hours (from 19:00) |
+| `advanced` | Sync on at night, with every Advanced setting away from its default |
 
-Add `&bridge=pro` to draw the Bridge Pro in the setup screens.
+Add `&bridge=pro` to draw the Bridge Pro in the setup screens, and `&sunset=none` for a
+bridge without a location (After sunset can't be chosen).
 
 > [!TIP]
 > `http://localhost:<port>/index.html?state=setup&bridge=pro` walks through the whole
@@ -44,11 +47,11 @@ To build the installable package, run `tv/packaging/build.sh` from the repositor
 | Path | What it is |
 | --- | --- |
 | `src/main.tsx`, `src/App.tsx` | Entry point; routes, remote keys, focus memory |
-| `src/screens/` | Home, the pickers, setup, help and diagnostics |
+| `src/screens/` | Home, the pickers, setup, help, Advanced and diagnostics |
 | `src/design/` | Tokens, styles, shared components, the 3D bridge and the setting preview |
 | `src/focus/spatial.ts` | Moves focus to the nearest control in the pressed direction |
 | `src/service/` | The protocol with the service, the TV transport and the mock |
-| `src/dev/` | Development reporting and the effect probe; inert in release builds |
+| `src/dev/` | Development reporting, the effect probe and the test patterns; inert in release builds |
 
 ## Rules that come from the TV
 
