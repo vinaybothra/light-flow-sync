@@ -161,6 +161,15 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void A64BitProcessDoesNotCallTheCaptureLibrary()
+        {
+            // The capture call's info struct holds 32-bit pointers at fixed offsets.
+            Assert.Equal(8, IntPtr.Size);
+            Assert.Null(NativeFrameCapture.Load(64, 36, out string status));
+            Assert.Contains("64-bit process", status);
+        }
+
+        [Fact]
         public void AnAcceptedFrameRestoresTheFramePace()
         {
             Fresh(new ProtectedFallbackTests.FakeTv(), samplerPresent: false);

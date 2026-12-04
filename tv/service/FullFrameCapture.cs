@@ -82,6 +82,12 @@ namespace LightFlowSync.Service
         /// </summary>
         internal static NativeFrameCapture Load(int width, int height, out string status)
         {
+            if (IntPtr.Size != PointerSize)
+            {
+                // Logged once by the caller; the colour sampler is then the only source.
+                status = IntPtr.Size * 8 + "-bit process; the capture call's info struct holds 32-bit pointers";
+                return null;
+            }
             IntPtr lib = IntPtr.Zero, fn;
             string used = null;
             try
