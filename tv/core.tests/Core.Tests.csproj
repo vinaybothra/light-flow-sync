@@ -16,7 +16,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5" />
     <!-- The test host requires its own Json.NET. Hide its compile assets so
          test code binds to the same private JSON assembly as the TV core. -->
-    <PackageReference Include="Newtonsoft.Json" Version="9.0.1" ExcludeAssets="compile" GeneratePathProperty="true" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" ExcludeAssets="compile" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
