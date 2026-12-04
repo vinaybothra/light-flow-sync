@@ -1,0 +1,141 @@
+# Install Light Flow Sync on a Samsung TV
+
+Light Flow Sync is not in Samsung's app store (see the
+[FAQ](../README.md#faq)). You install it once from a computer with
+[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free installer for Samsung
+TVs. Apps2Samsung is a separate open-source project that we do not run or control.
+
+It takes about 15 minutes the first time. After that, an update is one button.
+
+```mermaid
+flowchart LR
+    A["1. Developer Mode<br/>on the TV"] --> B["2. Get<br/>Apps2Samsung"]
+    B --> C["3. Add Light Flow Sync<br/>as a source"]
+    C --> D["4. Install<br/>(Samsung sign-in once)"]
+    D --> E["5. Open the app<br/>and pair the bridge"]
+```
+
+## What you need
+
+| | Requirement |
+| --- | --- |
+| 📺 | A Samsung TV that has the colour sampler. Tested on a 2024 Q60D (Tizen 9.0). Other models: [tell us how it goes](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
+| 🌉 | A Hue Bridge with an entertainment area made in the Hue app |
+| 💻 | A Mac, Windows or Linux computer on the same network as the TV |
+| 👤 | A free Samsung account, used once to make the signing certificate for your TV |
+
+## 1. Turn on Developer Mode on the TV
+
+1. Find your computer's IP address. Apps2Samsung shows it, or look in your computer's
+   network settings. It looks like `192.168.1.20`.
+2. On the TV, open **Apps**.
+3. Type **1 2 3 4 5** with the remote's number keys. If your remote has no number keys,
+   use Apps2Samsung's built-in remote, which works without Developer Mode.
+4. Switch **Developer mode** to **On**, type your computer's IP address, and choose **OK**.
+5. Restart the TV for real: hold the power button until the logo appears, or unplug it
+   for 30 seconds. Standby is not enough, and installs are refused until the TV restarts.
+
+> [!NOTE]
+> The IP address you typed must match your computer's address on the day you install or
+> update. If your computer's address changes, type the new one in the same place.
+
+## 2. Get Apps2Samsung
+
+Download it from the
+[Apps2Samsung releases](https://github.com/Apps2Samsung/Apps2Samsung/releases) for your
+computer, and follow its own instructions to open it the first time.
+
+## 3. Add Light Flow Sync as a source
+
+Light Flow Sync is not in Apps2Samsung's community list. You add it yourself, once:
+
+1. In Apps2Samsung, open **Settings**, then **Installing**, then **Your sources**.
+2. Add this link: `github.com/vinaybothra/light-flow-sync`
+
+Apps2Samsung then lists **Light Flow Sync** with the newest version from our
+[releases](https://github.com/vinaybothra/light-flow-sync/releases), and checks for new
+ones each time it reads the list.
+
+## 4. Install
+
+1. Pick your TV in Apps2Samsung.
+2. Pick **Light Flow Sync** and choose **Install**.
+3. The first time, Apps2Samsung asks you to sign in to Samsung in your browser. It makes a
+   signing certificate for your TV from that sign-in. This happens once per computer.
+
+> [!IMPORTANT]
+> **Back up the certificate** when Apps2Samsung offers it, or export it from its
+> certificate settings. Every update must be signed with the same certificate. With a
+> different one, the TV refuses the update, and the only way out is to remove the app,
+> which also removes its pairing with the bridge.
+
+## 5. Open the app
+
+Find **Light Flow Sync** in the TV's Apps and open it. The
+[How to use](../README.md#how-to-use) section of the README walks through pairing the
+bridge and picking an area.
+
+## Updating
+
+When a new version is out, Apps2Samsung shows it next to the installed one. Pick your TV,
+then **Update**. Your pairing and settings are kept.
+
+Developer Mode must be on, with your computer's current IP address, while you update.
+
+## Can I turn Developer Mode off afterwards?
+
+On our 2024 TV, yes: with Developer Mode off and after a full restart, the app still opens
+and syncs. This has been tried on one model only, so if the app disappears from yours,
+turn Developer Mode back on and install again. Turn it on again whenever you update.
+
+## Removing the app
+
+In Apps2Samsung, pick your TV, find Light Flow Sync in its list of installed apps and
+choose **Uninstall**. This also removes the pairing with the bridge. The lights are left
+as they are.
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| Apps2Samsung does not find the TV | Check that the TV and computer are on the same network, that Developer Mode is on with the computer's current IP, and that the TV was restarted fully after switching it on |
+| Install or update is refused with a certificate message | The certificate differs from the one the app was installed with. Import your backed-up certificate, or uninstall the app first (this removes its pairing) |
+| The command line cannot reach the TV | The TV's debug port serves one client at a time. Close the Apps2Samsung desktop app and try again |
+| Light Flow Sync is missing from the list | Check the source link in **Your sources**. GitHub limits how often it can be read; Apps2Samsung says when to try again |
+| The app installs but the lights never change | Your TV may not have the colour sampler. **Help → Diagnostics** in the app says what it sees. Please send a [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
+
+<details>
+<summary><b>Using the Apps2Samsung command line instead</b></summary>
+
+<br>
+
+```bash
+apps2samsung-cli scan
+apps2samsung-cli sources add github.com/vinaybothra/light-flow-sync --name "Light Flow Sync" --category home
+apps2samsung-cli install "Light Flow Sync" --tv <tv-ip>
+```
+
+To update later:
+
+```bash
+apps2samsung-cli update "Light Flow Sync" --tv <tv-ip>
+```
+
+A package you [built yourself](../README.md#build-from-source) installs the same way:
+
+```bash
+apps2samsung-cli install dist/LightFlowSync-<version>.wgt --tv <tv-ip>
+```
+
+</details>
+
+<details>
+<summary><b>Without Apps2Samsung: Samsung's Tizen Studio</b></summary>
+
+<br>
+
+Samsung's own [Tizen Studio](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html)
+can also make a Samsung certificate for your TV and install a `.wgt`. It is a large
+download and many more steps. Use it only if Apps2Samsung does not work for you.
+
+</details>

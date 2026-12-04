@@ -6,6 +6,23 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Install guide** (`docs/install.md`): install and update from Apps2Samsung by adding
+  this repository as a source, with Developer Mode steps, certificate backup, removal and
+  troubleshooting.
+
+### Changed
+
+- The README's install section is four steps and a link to the guide. The roadmap's
+  installer item is now a one-click installer of our own.
+
+### Fixed
+
+- Apps2Samsung's licence is listed as GPL-3.0, not MIT.
+- The README linked to a "latest release" that GitHub does not show for pre-releases; it
+  now links to the releases page.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

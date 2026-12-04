@@ -55,6 +55,17 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Apps2Samsung, from the Light Flow Sync source
+        - Apps2Samsung, from a downloaded .wgt file
+        - A package I built myself
+        - Other
+    validations:
+      required: true
+  - type: dropdown
     id: area
     attributes:
       label: Where does it go wrong?

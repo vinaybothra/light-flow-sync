@@ -165,3 +165,12 @@ flowchart LR
 The workflow (`.github/workflows/release.yml`) stops if the tag does not equal `v`
 followed by the contents of `VERSION`. The draft's notes are the version's section of
 [`CHANGELOG.md`](../CHANGELOG.md).
+
+Apps2Samsung users who added this repository as a source see a new version once the
+release is published: it picks the one `.wgt` of the newest release, pre-releases included,
+and ignores the `.sha256`. Keep exactly one `.wgt` on each release. Before publishing, check
+what users will see:
+
+```bash
+apps2samsung-cli catalog light flow
+```

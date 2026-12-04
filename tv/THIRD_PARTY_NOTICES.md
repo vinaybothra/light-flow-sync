@@ -44,7 +44,7 @@ are not distributed in this repository or in the TV package.
 | [Python](https://docs.python.org/3/license.html) | Reference client and test harness | Python Software Foundation license and included component notices |
 | [cryptography](https://github.com/pyca/cryptography/tree/51.0.1) | 51.0.1, reference/test cryptography | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
 | [OpenSSL](https://www.openssl.org/source/license.html) | OpenSSL 3, independent DTLS test peer | Apache-2.0 |
-| [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | Recommended separate TV installer | [MIT](https://github.com/Apps2Samsung/Apps2Samsung/blob/beta/LICENSE); see its own notices |
+| [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | Recommended separate TV installer | [GPL-3.0](https://github.com/Apps2Samsung/Apps2Samsung/blob/beta/LICENSE); not shipped in the package, see its own notices |
 
 Package managers also retrieve transitive build/test dependencies under their
 own terms. Consult their package metadata and included notices when redistributing
