@@ -43,6 +43,31 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void StoppingWhileTheMenuHoldsTheLightsThenStartingAgainWaitsForAPicture()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            bool capturing = true;
+            byte[] picture = Picture(90);
+            var sync = Make(clock, frames, bridge, afterSend: (transport, s) => { if (capturing) Publish(frames, picture, clock.Now); });
+            Publish(frames, picture, 0);
+            string streaming = null, off = null, again = null;
+            clock.At(5, () => { streaming = sync.State; sync.Hold(8); });
+            clock.At(6, () => sync.SetEnabled(false));
+            clock.At(8, () => { off = sync.State; capturing = false; });
+            clock.At(9, () => sync.SetEnabled(true));
+            clock.At(11, () => again = sync.State);
+            clock.At(12, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("streaming", streaming);
+            Assert.Equal("off", off);
+            Assert.Equal("waiting", again);
+        }
+
+        [Fact]
         public void OutsideTheActiveHoursSyncWaitsWithoutTouchingTheLightsThenStartsOnTime()
         {
             var clock = new VirtualClock();
