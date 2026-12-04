@@ -27,6 +27,10 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 <a href="#support-the-project">Support</a>
 </p>
 
+<p>
+<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Support Light Flow Sync: buy me a coffee" src="https://img.shields.io/badge/%E2%98%95%20Support%20this%20project-any%20amount-0062ff?style=for-the-badge"></a>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/home-syncing-light.jpg">
   <img src="docs/images/home-syncing.jpg" alt="The launcher on the TV while sync is on: the TV with each light of the area drawn as it is, a strip around the screen and two floor lamps with their colour zones, in the colours being sent now, and tiles for Area, Colour, Response, Brightness and Help" width="880">
@@ -38,6 +42,12 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 > **Early development.** The engine and the launcher build into one installable package,
 > and it has run on one 2024 TV. Expect rough edges, and
 > [tell us how it goes on yours](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml).
+
+> [!IMPORTANT]
+> **Light Flow Sync is built by one person, in spare time, on one TV.** It is free, with no
+> ads, no account and no tracking, and it can only grow with your support: every new TV it
+> works on has to be bought or borrowed and tested by hand. If it saved you a sync box,
+> **[☕ support the project](https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI)** and help fund [what comes next](#whats-next).
 
 ## Why Light Flow Sync
 
@@ -401,15 +411,30 @@ part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support the project
 
-Light Flow Sync is free and stays free. If it saved you a sync box or a subscription and
-you'd like to say thanks, you can buy me a coffee. It keeps the project going and pays
-for testing on more TVs.
+Light Flow Sync is free and stays free, with no ads, no account and no tracking. It is
+built by one person, and the next steps cost real money: TVs to test on, and the time to
+make it work on each of them. If it saved you a sync box or a subscription, your support
+is what decides how far it goes.
 
 <p>
-<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Buy me a coffee on Polar" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-Polar-0062ff?style=for-the-badge"></a>
+<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Support Light Flow Sync on Polar" src="https://img.shields.io/badge/%E2%98%95%20Support%20this%20project-Polar-0062ff?style=for-the-badge"></a>
 </p>
 
-Polar takes a card payment of any amount you like; no account needed.
+Polar takes a card payment of any amount you like, once or as often as you like; no
+account needed.
+
+### What's next
+
+Planned next, roughly in order. Support decides how soon each one arrives; a 👍 on its
+issue helps decide which comes first.
+
+| Idea | What it would add |
+| --- | --- |
+| 📺 **More Samsung TVs** | Tested and tuned on more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
+| 🧩 **Easier install** | A one-click installer for Mac and Windows, so turning on Developer Mode is the only step left |
+| ⚡ **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
+| 🌐 **Other TV brands** | Find out whether the same idea can work on LG (webOS) and Google TV |
+| 💡 **More than Hue** | Look at other lights, such as WLED strips |
 
 Not in a position to give? A ⭐ on the repository, or a
 [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)
