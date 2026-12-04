@@ -14,7 +14,7 @@
 | **Mock bridge** | `tests/mock_bridge.py` is a stand-in bridge with real HTTPS and DTLS. The engine's integration tests start it |
 
 The capture sampler has a separate
-[frozen C# reference](../tv/core.tests/oracle/7.0.5/README.md).
+[frozen C# reference](../tv/core.tests/oracle/capture/README.md).
 
 > [!IMPORTANT]
 > A change under `huesync/` changes the source hashes the fixtures record. Regenerate

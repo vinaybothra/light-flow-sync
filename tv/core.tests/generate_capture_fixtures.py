@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Freeze Average output by executing the original 7.0.5 C# sampler.
+"""Freeze Average output by executing the frozen C# capture reference.
 
 The capture sampler was never Python code. Its oracle is the actual prior C#
 implementation, compiled from a frozen source copy, not a reimplementation. The
@@ -17,11 +17,11 @@ import tempfile
 from fixture_check import check_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
-BASELINE = "7.0.5"
+BASELINE = "capture"
 SOURCE = Path(__file__).parent / "oracle" / BASELINE
 SOURCE_HASHES = {
-    "Sampler.cs": "36764bd210dd9959de102e59e0613cb011bf7db75a33cfd2684b274c357319ce",
-    "Config.cs": "aaa435e895234f33d508f132103effe619a053e7103a74984b9ed0b0a4009aec",
+    "Sampler.cs": "37dba34284fbfe94720db1c8364217bb30f8c0c75ede72555a773e4734dfa695",
+    "Config.cs": "de4955c89591cd9ed1f0f8ba548226a1698a269ba9c0970a99ab93ec42098083",
 }
 TARGET = Path(__file__).parent / "fixtures/capture-average.json"
 RUNNER = r'''
@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
-using HueSyncProbe;
+using LightFlowSync.CaptureOracle;
 
 class Program
 {
@@ -111,7 +111,7 @@ def main():
         rendered = json.dumps(fixtures, indent=2) + "\n"
     if args.check:
         check_fixture(TARGET, rendered)
-        print("Capture fixtures match the original 7.0.5 sampler.")
+        print("Capture fixtures match the frozen capture reference.")
     else:
         TARGET.write_text(rendered)
         print("Wrote " + str(TARGET.relative_to(ROOT)))

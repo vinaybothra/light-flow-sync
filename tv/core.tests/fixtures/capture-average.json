@@ -1,8 +1,8 @@
 {
-  "baseline": "7.0.5",
+  "baseline": "capture",
   "source_sha256": {
-    "Sampler.cs": "36764bd210dd9959de102e59e0613cb011bf7db75a33cfd2684b274c357319ce",
-    "Config.cs": "aaa435e895234f33d508f132103effe619a053e7103a74984b9ed0b0a4009aec"
+    "Sampler.cs": "37dba34284fbfe94720db1c8364217bb30f8c0c75ede72555a773e4734dfa695",
+    "Config.cs": "de4955c89591cd9ed1f0f8ba548226a1698a269ba9c0970a99ab93ec42098083"
   },
   "cases": [
     {

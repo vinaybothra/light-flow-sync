@@ -7,7 +7,7 @@ Average's capture tests. Keep their implementation and constants unchanged.
 
 | | |
 | --- | --- |
-| **What** | A frozen copy of this project's own TV service files `tv/service/Sampler.cs` and `tv/service/Config.cs` at version 7.0.5, an internal build from before the first public release (0.1.0). The namespace `HueSyncProbe` is the service's |
+| **What** | A frozen copy of an earlier version of the TV service's capture code, `tv/service/Sampler.cs` and `tv/service/Config.cs`, from before the first public release (0.1.0). Only the namespace was renamed |
 | **Licence** | The repository's [MIT License](../../../../LICENSE). Third-party notices for the TV code are in [`tv/THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md) |
 | **Shipped** | No. The test project and the TV package exclude these files; only the capture fixture generator compiles them |
 

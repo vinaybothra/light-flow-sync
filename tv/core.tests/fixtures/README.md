@@ -10,7 +10,7 @@ reference on synthetic input and records the SHA-256 of the source it ran.
 | `native.json`, `*.der` | `generate_native_fixtures.py` | `hue/huesync/bridge.py`, `service.py`, `edges.py` |
 | `area-listing.json` | `generate_area_fixtures.py` | `hue/huesync/bridge.py` |
 | `pairing.json` | `generate_pairing_fixtures.py` | `hue/huesync/bridge.py` |
-| `capture-average.json` | `generate_capture_fixtures.py` | The [frozen C# capture reference](../oracle/7.0.5/README.md) |
+| `capture-average.json` | `generate_capture_fixtures.py` | The [frozen C# capture reference](../oracle/capture/README.md) |
 
 No generator loads bridge configuration or credentials. Channel ids, positions,
 colours, the area UUID and the certificates are synthetic.
@@ -78,7 +78,7 @@ the rejection and empty behaviour.
 ## Capture reference and Dominant mode
 
 `capture-average.json` comes from executing the
-[frozen C# capture reference](../oracle/7.0.5/README.md). The generator compiles its
+[frozen C# capture reference](../oracle/capture/README.md). The generator compiles its
 `Sampler.cs` and `Config.cs`, calls their pure frame and gamut analysis on synthetic
 inputs, and records the output. No TV, capture library or real screen content is
 involved. The generator verifies both source hashes.

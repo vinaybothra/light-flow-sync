@@ -8,18 +8,16 @@ Entertainment channel positions are 3D, in the room, normalised to [-1, 1]:
     y   -1 = back of room  +1 = front, the TV end
     z   -1 = bottom        +1 = top
 
-This is not guesswork.  Signify's own Entertainment SDK, decompiled in
-`upstream-ambilight/decompile/EDK.cs`, defines its reference areas by two
-corners named `LeftFrontTop = (-1, 1, 1)` and `RightBackBottom = (1, -1, -1)`,
+The axes follow the Hue Entertainment API's own convention: the left front top
+corner of the room is (-1, 1, 1) and the right back bottom corner is (1, -1, -1),
 which pins all three axes and their signs.
 
-What that same file also shows is a design decision worth copying.  Its
-`Standard12` layout subdivides the *front* of the room (y > 0.1) into left,
-centre and right by top, centre and bottom -- nine areas that track regions of
-the screen.  The *back* of the room (y <= 0.1) it subdivides only into left,
-centre and right.  Height is deliberately ignored back there, and rightly so: a
-lamp behind the sofa has no meaningful relationship to the top or the bottom of
-the picture, so tying it to one is just a way of picking up noise.
+The mapping follows one design rule.  The *front* of the room (y > 0.1), the TV
+end, is split by left, centre and right and also by top, centre and bottom, so
+front lights track regions of the screen.  The *back* of the room (y <= 0.1) is
+split only into left, centre and right.  Height is deliberately ignored back
+there: a lamp behind the sofa has no meaningful relationship to the top or the
+bottom of the picture, so tying it to one is just a way of picking up noise.
 
 The mapping below generalises that rule to arbitrary zone counts, and makes the
 front/back distinction continuous rather than a hard cut, so a light near the
@@ -47,7 +45,7 @@ from __future__ import annotations
 import math
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-# Hue's own front/back split from EDK.cs Standard12.
+# The front/back split described in the module docstring.
 BACK_THRESHOLD = 0.1
 
 # Kernel width in screen units (the screen spans -1..1 on each axis). 0.45 is

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace HueSyncProbe
+namespace LightFlowSync.CaptureOracle
 {
     /// <summary>
     /// Continuous ambilight edge sampler.
