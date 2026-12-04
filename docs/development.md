@@ -76,13 +76,21 @@ Needs Node.js `^20.19.0 || >=22.12.0`, the range Vite 8 supports. CI uses Node 2
 
 ```bash
 cd tv/app && npm ci
-npm run typecheck
-npm run build                       # tv/app/dist, served by any static file server
+npm run lint && npm test            # ESLint and Vitest
+npm run build                       # release launcher in tv/app/dist, no mock
+npm run build:demo                  # the same with the browser mock, for screenshots
 tv/packaging/build.sh               # dist/LightFlowSync-<version>.wgt (run from the repository root)
 ```
 
-Off the TV the launcher talks to a mock of the service, chosen with `?state=`; the
-states are listed in [`tv/app/README.md`](../tv/app/README.md).
+`npm run dev` and `npm run build:demo` talk to a mock of the service, chosen with
+`?state=`; the states are listed in [`tv/app/README.md`](../tv/app/README.md). The release
+build has no mock: off a TV it shows "Not on a TV".
+
+The version comes from the top-level `VERSION` file. `build.sh` writes it into
+`config.xml`, `tizen-manifest.xml` and `package.json`, passes it to the launcher and the
+service, and `pack.py` refuses a package whose parts disagree. A development build
+(`REPORT_URL=… tv/packaging/build.sh`) is named `-dev.wgt` and shows `<version>-dev` in
+Help, so its reports can be told apart from a release.
 
 ### Measuring on the TV
 

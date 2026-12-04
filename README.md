@@ -130,6 +130,8 @@ or closes.
 Choose **Find my bridge**, pick your bridge from the list, choose **Pair**, and press the
 round button on top of the bridge when the screen asks. Then pick the entertainment area
 around the TV. Moving to an area makes its lights flash, so you can tell them apart.
+If the search finds no bridge, choose **Enter its IP address** and type the address
+shown in the Hue app with the remote (Up and Down, or the number keys).
 
 <img src="docs/images/setup-link-button.jpg" alt="Setup, Link step: the screen asks you to press the button on the bridge, next to a 3D drawing of the bridge" width="720">
 
@@ -188,7 +190,7 @@ the TV is back on.
 
 | Item | What it does |
 | --- | --- |
-| **Diagnostics** | Connection, capture, capture-to-light latency and dropped frames, and engine messages |
+| **Diagnostics** | Connection, capture, capture-to-light latency and dropped frames, and engine messages, each of which opens in full |
 | **Lights and accessories** | Each light of the area and whether it answers, plus the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
 | **Advanced** | The settings below. Left alone, sync works exactly as it always has |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
@@ -197,6 +199,8 @@ the TV is back on.
 
 If a light stops answering, Home shows a note such as "1 light not responding", and the
 room map draws that light dashed and grey. The note opens **Lights and accessories**.
+If the background service stops answering, the launcher says so, and carries on by itself
+once it is back.
 Moving through the areas in setup or in the Area picker makes that area's lights flash,
 too.
 
@@ -242,6 +246,11 @@ the service, so the lights and area names are made up.</sub>
 ```bash
 tv/packaging/build.sh        # writes dist/LightFlowSync-<version>.wgt
 ```
+
+The version comes from the [`VERSION`](VERSION) file, and `build.sh` writes it into every
+manifest. A release build always runs a clean `npm ci`, ignores `VITE_*` settings, and
+is refused if it contains development code or lacks a licence notice. Releases are built
+by CI from a version tag.
 
 The launcher also runs in a desktop browser against a built-in mock of the service; see
 [tv/app/README.md](tv/app/README.md).
@@ -289,12 +298,13 @@ them. Every command and safety check is described in
 | [`tv/shared/`](tv/shared) | The key and value protocol between the launcher and the service |
 | [`tv/core.tests/`](tv/core.tests) | Tests for the engine. They run on a computer |
 | [`tv/packaging/`](tv/packaging) | Builds the launcher and the service into one `.wgt` package |
-| [`hue/`](hue) | Python reference of the protocol. The tests use it as a mock bridge |
+| [`hue/`](hue) | Legacy Python reference of the protocol. The tests use it as a mock bridge and to generate their fixtures |
 | [`tools/bridge-probe/`](tools/bridge-probe) | Command-line check of a bridge's Entertainment API: pairing, areas, a test stream |
 | [`docs/architecture.md`](docs/architecture.md) | How the system is designed and why |
 | [`docs/development.md`](docs/development.md) | Toolchain, conventions and how to run things |
 | [`tv/THIRD_PARTY_NOTICES.md`](tv/THIRD_PARTY_NOTICES.md) | Third-party code in the engine and its licenses |
-| [`.github/`](.github) | CI, issue forms and the pull request template |
+| [`VERSION`](VERSION), [`CHANGELOG.md`](CHANGELOG.md) | The version every part is built with, and what changed in each release |
+| [`.github/`](.github) | CI, the release workflow, Dependabot, issue forms and the pull request template |
 
 ## Configuration
 
