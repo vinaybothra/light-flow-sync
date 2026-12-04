@@ -61,7 +61,8 @@ fi
 # A clean service output, so no file from an earlier build or name is packaged.
 rm -rf "$root/tv/service/bin/Release/tizen50"
 if [ -n "$release" ]; then
-  dotnet build "$root/tv/service/Service.csproj" -c Release --nologo -v quiet -p:Version="$app_version"
+  # Restore exactly what tv/service/packages.lock.json pins.
+  dotnet build "$root/tv/service/Service.csproj" -c Release --nologo -v quiet -p:Version="$app_version" -p:RestoreLockedMode=true
 else
   dotnet build "$root/tv/service/Service.csproj" -c Release --nologo -v quiet -p:Version="$app_version" -p:SelfTest=true
 fi

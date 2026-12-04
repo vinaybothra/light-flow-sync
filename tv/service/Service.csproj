@@ -8,6 +8,8 @@
     <!-- The product version, from VERSION at the repository root unless the build
          passes one (tv/packaging/build.sh adds "-dev" for development packages).
          It reaches PanelProtocol.Version through the informational version. -->
+    <!-- packages.lock.json pins every package, including the engine's, by hash. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <Version Condition="'$(Version)' == ''">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</Version>
   </PropertyGroup>
 
