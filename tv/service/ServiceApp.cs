@@ -62,9 +62,11 @@ namespace LightFlowSync.Service
             // Only the bundled panel controls the stream. No LAN control
             // endpoint and no credential-bearing AppControl messages exist.
             string error = "";
+            bool known = false;
             try
             {
-                if (request.CallerApplicationId != UiAppId)
+                known = request.CallerApplicationId == UiAppId;
+                if (!known)
                     error = "The Hue service did not recognize its control panel. Restart the TV and reopen Light Flow Sync.";
                 else
                 {
@@ -140,14 +142,23 @@ namespace LightFlowSync.Service
             }
             // Reply once. A transport failure must not throw out of the Tizen
             // event handler or recursively retry the same broken reply.
-            try { Reply(request, error); }
+            try { Reply(request, error, known); }
             catch (Exception ex) { Log("Could not reply to the panel (" + ex.GetType().Name + ")."); }
         }
 
-        private void Reply(ReceivedAppControl request, string error)
+        /// <param name="known">Whether the caller is the bundled launcher. Any other
+        /// caller is told only the error: no settings, rooms, lights or diagnostics.</param>
+        private void Reply(ReceivedAppControl request, string error, bool known)
         {
             if (!request.IsReplyRequest) return;
             var reply = new AppControl();
+            if (!known)
+            {
+                reply.ExtraData.Add("state", "error");
+                reply.ExtraData.Add("error", error);
+                request.ReplyToLaunchRequest(reply, AppControlReplyResult.Failed);
+                return;
+            }
             var setup = _pairing?.Status;
             var runtime = _runtime;
             var sync = runtime?.Sync;
