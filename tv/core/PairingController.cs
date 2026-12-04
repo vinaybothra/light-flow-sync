@@ -61,10 +61,12 @@ namespace LightFlowSync.Core
             _store = store; _network = network; _start = start; _stop = stop;
             _buttonWindow = buttonWindow ?? TimeSpan.FromSeconds(30);
             try { _record = store.Load(); }
-            catch (Exception)
+            catch (Exception ex)
             {
                 _record = new PairingRecord();
-                _message = "Saved setup could not be read. Find your bridge to set up again.";
+                // A setup from a newer version says so; anything else is simply unreadable.
+                _message = ex is ConfigurationException && ex.Message == PairingStore.Newer ? ex.Message
+                    : "Saved setup could not be read. Find your bridge to set up again.";
             }
             _stage = SavedStage();
             if (_record.Ready) StartRuntime();
@@ -145,6 +147,16 @@ namespace LightFlowSync.Core
             try { cancel?.Cancel(); } catch (ObjectDisposedException) { }
         }
 
+        // Setup work runs on its own task while the launcher reads the status, so
+        // every field the status shows is read and written under _gate. Network
+        // calls and saves run outside it.
+        private PairingRecord Record { get { lock (_gate) return _record; } }
+        private void SetStage(string stage, bool publish = false)
+        {
+            lock (_gate) { _stage = stage; if (publish) Publish(); }
+        }
+        private void SetMessage(string message) { lock (_gate) _message = message; }
+
         private void Run(string command, string value, CancellationToken token)
         {
             try
@@ -152,41 +164,44 @@ namespace LightFlowSync.Core
                 switch (command)
                 {
                     case "discover":
-                        Require(!_record.HasCredentials);
-                        _stage = "bridges"; Publish();
-                        _bridges = _network.Discover(token);
-                        if (_bridges.Length == 0) _message = "No bridges found. Check the network, search again, or enter its IP address.";
+                        Require(!Record.HasCredentials);
+                        SetStage("bridges", true);
+                        PairingBridge[] found = _network.Discover(token);
+                        lock (_gate) _bridges = found;
+                        if (found.Length == 0) SetMessage("No bridges found. Check the network, search again, or enter its IP address.");
                         break;
                     case "choose":
-                        Require(!_record.HasCredentials);
-                        PairingBridge selected = Array.Find(_bridges, b => b.Id == value);
+                        Require(!Record.HasCredentials);
+                        PairingBridge selected;
+                        lock (_gate) selected = Array.Find(_bridges, b => b.Id == value);
                         if (selected == null) throw new ConfigurationException("That bridge is no longer listed. Search again.");
                         Choose(selected, token);
                         break;
                     case "manual":
-                        Require(!_record.HasCredentials);
+                        Require(!Record.HasCredentials);
                         Choose(_network.Probe(value, token), token);
                         break;
                     case "pair":
-                        Require(_record.HasBridge && !_record.HasCredentials);
+                        Require(Record.HasBridge && !Record.HasCredentials);
                         Pair(token);
                         LoadAreas(token);
                         break;
                     case "areas":
-                        Require(_record.HasCredentials && !_record.Ready);
+                        Require(Record.HasCredentials && !Record.Ready);
                         LoadAreas(token);
                         break;
                     case "area":
-                        Require(_record.HasCredentials && !_record.Ready);
-                        EntertainmentArea area = Array.Find(_areas, a => a.Id == value);
+                        Require(Record.HasCredentials && !Record.Ready);
+                        EntertainmentArea area;
+                        lock (_gate) area = Array.Find(_areas, a => a.Id == value);
                         if (area == null) throw new ConfigurationException("That room is no longer listed. Refresh rooms.");
-                        var ready = PairingStore.Copy(_record);
+                        var ready = PairingStore.Copy(Record);
                         ready.Configuration.Area = new AreaSettings { Id = area.Id, Name = area.Name };
                         ready.Configuration.Tv.AreaSelectedOnTv = true;
                         Save(ready, token);
-                        Identify(_record.Context, "stop");
+                        Identify(Record.Context, "stop");
                         StartRuntime();
-                        _stage = "ready";
+                        SetStage("ready");
                         break;
                     case "reset": Reset(); break;
                     default: throw new ConfigurationException("Unknown setup action. Reopen the app.");
@@ -194,16 +209,22 @@ namespace LightFlowSync.Core
             }
             catch (OperationCanceledException)
             {
-                _message = command == "pair" && !_record.HasCredentials
-                    ? "Pairing wasn't completed."
-                    : "Setup stopped. You can try again.";
-                if (_record.HasCredentials) _stage = SavedStage();
+                lock (_gate)
+                {
+                    _message = command == "pair" && !_record.HasCredentials
+                        ? "Pairing wasn't completed."
+                        : "Setup stopped. You can try again.";
+                    if (_record.HasCredentials) _stage = SavedStage();
+                }
             }
             catch (Exception ex)
             {
-                _message = ex is ConfigurationException || ex is BridgeException
-                    ? ex.Message : "Setup could not finish. Check the bridge and try again.";
-                if (_stage == "resetting") _stage = SavedStage();
+                lock (_gate)
+                {
+                    _message = ex is ConfigurationException || ex is BridgeException
+                        ? ex.Message : "Setup could not finish. Check the bridge and try again.";
+                    if (_stage == "resetting") _stage = SavedStage();
+                }
             }
             finally
             {
@@ -218,32 +239,32 @@ namespace LightFlowSync.Core
 
         private void Choose(PairingBridge bridge, CancellationToken token)
         {
-            var next = PairingStore.Copy(_record);
+            var next = PairingStore.Copy(Record);
             next.Configuration.Bridge = new BridgeSettings { Id = bridge.Id, Ip = bridge.Ip };
             next.Configuration.Area = new AreaSettings();
             Save(next, token);
-            _stage = "button";
+            SetStage("button");
         }
 
         private void Pair(CancellationToken token)
         {
-            _stage = "button"; Publish();
+            SetStage("button", true);
             while (true)
             {
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    BridgeCredentials credentials = _network.Pair(_record.Configuration.Bridge, pin =>
+                    BridgeCredentials credentials = _network.Pair(Record.Configuration.Bridge, pin =>
                     {
-                        var pinned = PairingStore.Copy(_record);
+                        var pinned = PairingStore.Copy(Record);
                         pinned.Configuration.Bridge.CertificateSha256 = pin;
                         Save(pinned, token);
                     }, token);
-                    var paired = PairingStore.Copy(_record);
+                    var paired = PairingStore.Copy(Record);
                     paired.Configuration.Bridge.Username = credentials.Username;
                     paired.Configuration.Bridge.ClientKey = credentials.ClientKey;
                     Save(paired, token);
-                    _stage = "areas"; Publish();
+                    SetStage("areas", true);
                     return;
                 }
                 catch (LinkButtonNotPressedException)
@@ -255,9 +276,10 @@ namespace LightFlowSync.Core
 
         private void LoadAreas(CancellationToken token)
         {
-            _stage = "areas"; Publish();
-            _areas = _network.Areas(_record.Configuration.Bridge, token);
-            if (_areas.Length == 0) _message = "Create an Entertainment area in the Hue phone app, then choose Refresh rooms.";
+            SetStage("areas", true);
+            EntertainmentArea[] areas = _network.Areas(Record.Configuration.Bridge, token);
+            lock (_gate) _areas = areas;
+            if (areas.Length == 0) SetMessage("Create an Entertainment area in the Hue phone app, then choose Refresh rooms.");
         }
 
         private void Reset()
@@ -266,33 +288,39 @@ namespace LightFlowSync.Core
             // The platform must join the old sender AND capture before returning.
             if (!_stop())
             {
-                _stage = "reset_failed";
+                SetStage("reset_failed");
                 throw new ConfigurationException("Sync is still shutting down. Your pairing was kept. Wait a moment, then try again.");
             }
-            if (_record.Ready) _record = _store.Load(); // includes the persisted off/colour/brightness settings
+            PairingRecord old = Record;
+            if (old.Ready) { old = _store.Load(); lock (_gate) _record = old; } // includes the persisted off/colour/brightness settings
             var fresh = new PairingRecord();
-            fresh.Configuration.Tv.ColourMode = _record.Configuration.Tv.ColourMode;
-            fresh.Configuration.Tv.Brightness = _record.Configuration.Tv.Brightness;
+            fresh.Configuration.Tv.ColourMode = old.Configuration.Tv.ColourMode;
+            fresh.Configuration.Tv.Brightness = old.Configuration.Tv.Brightness;
             try { _store.Save(fresh); }
             catch
             {
                 // A failed reset keeps a usable, stopped old configuration.
-                if (_record.Ready)
+                if (old.Ready)
                 {
-                    _record.Configuration.Output.Enabled = false;
+                    lock (_gate) _record.Configuration.Output.Enabled = false;
                     StartRuntime();
                 }
                 throw;
             }
-            _record = fresh;
-            _bridges = new PairingBridge[0]; _areas = new EntertainmentArea[0];
-            _stage = "welcome";
+            lock (_gate)
+            {
+                _record = fresh;
+                _bridges = new PairingBridge[0]; _areas = new EntertainmentArea[0];
+                _stage = "welcome";
+            }
         }
 
         private void StartRuntime()
         {
-            string context = _record.Context;
-            _start(PairingStore.Copy(_record).Configuration, config => _store.SaveConfiguration(context, config));
+            string context;
+            SyncConfiguration configuration;
+            lock (_gate) { context = _record.Context; configuration = PairingStore.Copy(_record).Configuration; }
+            _start(configuration, config => _store.SaveConfiguration(context, config));
         }
         private void Save(PairingRecord next, CancellationToken token)
         {
@@ -302,6 +330,7 @@ namespace LightFlowSync.Core
                 _store.Save(next); _record = next;
             }
         }
+        /// <summary>The stage the saved record resumes at. Call under _gate.</summary>
         private string SavedStage() { return _record.Ready ? "ready" : _record.HasCredentials ? "areas" : _record.HasBridge ? "button" : "welcome"; }
         private static void Require(bool condition)
         { if (!condition) throw new ConfigurationException("Setup has changed. Reopen the app to continue."); }

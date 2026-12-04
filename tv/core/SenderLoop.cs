@@ -209,14 +209,10 @@ namespace LightFlowSync.Core
         internal static bool Moved(EdgeFrame a, EdgeFrame b)
         {
             if (a == null || b == null) return a != b;
-            if (a.HCount != b.HCount || a.VCount != b.VCount || a.HasBottom != b.HasBottom || a.Zones.Length != b.Zones.Length) return true;
-            for (int i = 0; i < a.Zones.Length; i++)
-            {
-                byte[] x = a.Zones[i], y = b.Zones[i];
-                if (x.Length != y.Length) return true;
-                for (int c = 0; c < x.Length; c++)
-                    if (Math.Abs(x[c] - y[c]) > StillActions.Tolerance) return true;
-            }
+            if (a.HCount != b.HCount || a.VCount != b.VCount || a.HasBottom != b.HasBottom || a.Rgb.Length != b.Rgb.Length) return true;
+            byte[] x = a.Rgb, y = b.Rgb;
+            for (int c = 0; c < x.Length; c++)
+                if (Math.Abs(x[c] - y[c]) > StillActions.Tolerance) return true;
             return false;
         }
 
@@ -240,6 +236,9 @@ namespace LightFlowSync.Core
         {
             var stats = new SenderStats { StartedAt = _clock.Now };
             var encoder = new HueStreamEncoder(areaId, channels.Select(c => c.ChannelId).ToArray());
+            // The colours shown in the menu are in channel ID order, like the area layout.
+            int[] colourOrder = Enumerable.Range(0, channels.Length).OrderBy(i => channels[i].ChannelId).ToArray();
+            char[] colourText = new char[Math.Max(0, channels.Length * 7 - 1)];
             ZoneMap map = null;
             DominantColourMap dominant = null;
             string lastMode = null;
@@ -377,7 +376,7 @@ namespace LightFlowSync.Core
                             else
                             {
                                 dominant = null;
-                                targets = map.Apply(responseMode == ResponseModes.Current ? frame.Zones : frame.RawZones ?? frame.Zones,
+                                targets = map.ApplyRgb(responseMode == ResponseModes.Current ? frame.Rgb : frame.RawRgb ?? frame.Rgb,
                                     clocked ? 1 : gain, clocked ? 1 : lift);
                             }
                         }
@@ -390,6 +389,9 @@ namespace LightFlowSync.Core
                         release = output.ReleaseAfterIdleSeconds > 0 && age > output.ReleaseAfterIdleSeconds;
                         if (release) stats.EndReason = SessionEnd.Released;
                         if (fresh && Moved(stillFrame, frame)) { stillFrame = frame; stillSince = now; }
+                        // Only a current picture can be still: a capture that stopped
+                        // delivering frames is idle, and the timer starts again.
+                        if (age > output.IdleAfterSeconds) { stillFrame = null; stillSince = now; }
                     }
                     // Time with the menu open does not count as a still picture.
                     if (holding || frame == null) { stillFrame = null; stillSince = now; }
@@ -409,14 +411,7 @@ namespace LightFlowSync.Core
                     // records by channel ID to match the area layout; at most 4 Hz.
                     if (lightColours != null && _clock.Now >= nextColours)
                     {
-                        var colours = new string[channels.Length];
-                        int[] order = Enumerable.Range(0, channels.Length).OrderBy(i => channels[i].ChannelId).ToArray();
-                        for (int i = 0; i < order.Length; i++)
-                        {
-                            int at = HueStreamEncoder.HeaderSize + order[i] * HueStreamEncoder.ChannelRecordSize + 1;
-                            colours[i] = message[at].ToString("X2") + message[at + 2].ToString("X2") + message[at + 4].ToString("X2");
-                        }
-                        lightColours(string.Join(",", colours));
+                        lightColours(LightColours(message, colourOrder, colourText));
                         nextColours = _clock.Now + .25;
                     }
                     stats.WorstSendMs = Math.Max(stats.WorstSendMs, (_clock.Now - lastSend) * 1000);
@@ -457,8 +452,31 @@ namespace LightFlowSync.Core
         {
             if (ResponseModes.IsClocked(responseMode)) return response.Linear();
             if (colourMode == ColourModes.Dominant && frame.Palettes != null && dominant != null) return dominant.Linear();
-            return map?.ApplyLinear(responseMode == ResponseModes.Current ? frame.Zones : frame.RawZones ?? frame.Zones);
+            return map?.ApplyLinearRgb(responseMode == ResponseModes.Current ? frame.Rgb : frame.RawRgb ?? frame.Rgb);
         }
+
+        private const string Hex = "0123456789ABCDEF";
+
+        /// <summary>
+        /// "RRGGBB,RRGGBB,..." from the high bytes of each channel's colour in the
+        /// packet, in the given order, written into a buffer kept for the session.
+        /// </summary>
+        internal static string LightColours(byte[] message, int[] order, char[] text)
+        {
+            for (int i = 0; i < order.Length; i++)
+            {
+                int at = HueStreamEncoder.HeaderSize + order[i] * HueStreamEncoder.ChannelRecordSize + 1, to = i * 7;
+                if (i > 0) text[to - 1] = ',';
+                for (int k = 0; k < 3; k++)
+                {
+                    byte value = message[at + k * 2];
+                    text[to + k * 2] = Hex[value >> 4];
+                    text[to + k * 2 + 1] = Hex[value & 15];
+                }
+            }
+            return new string(text);
+        }
+
 
         public static double Gain(OutputSettings output, double age)
         {

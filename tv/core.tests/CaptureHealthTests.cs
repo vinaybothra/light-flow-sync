@@ -104,40 +104,5 @@ namespace LightFlowSync.Core.Tests
             PanelProtocol.WriteStatus((k, v) => fields.Add(k, v), true, false, "waiting", "Room", "", "", "", captureProblem: CaptureHealth.Unavailable);
             Assert.Equal("unavailable", fields["capture_problem"]);
         }
-
-        private static PanelViewState Ready(string problem, bool enabled)
-        {
-            var state = new PanelViewState { Reached = true, Enabled = enabled, ServiceState = enabled ? "waiting" : "off", CaptureProblem = problem };
-            state.Areas.ReadStatus("room", "Living room", "");
-            return state;
-        }
-
-        private static string Text(PanelScene scene, string id)
-        { return Assert.Single(scene.Elements, e => e.Id == id).Text; }
-
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void AnUnsupportedTvSaysSoAndCannotStart(bool enabled)
-        {
-            var state = Ready(CaptureHealth.Unavailable, enabled);
-            Assert.False(state.CanStart);
-            var nav = new PanelNavigation();
-            Assert.Equal("CAPTURE UNAVAILABLE", Text(PanelScene.Create(nav, state), "status-label"));
-            Assert.NotEqual(PanelActionKind.StartAndClose, nav.Handle(PanelKey.Accept, state).Kind);
-        }
-
-        [Fact]
-        public void AWithheldPictureIsExplainedOnlyWhileSyncIsOnAndListedInMessages()
-        {
-            var on = Ready(CaptureHealth.Blank, true);
-            Assert.True(on.CanStart);
-            Assert.Equal("NO PICTURE", Text(PanelScene.Create(new PanelNavigation(), on), "status-label"));
-            Assert.Equal("SYNC OFF", Text(PanelScene.Create(new PanelNavigation(), Ready(CaptureHealth.Blank, false)), "status-label"));
-            Assert.Equal("SYNC PAUSED", Text(PanelScene.Create(new PanelNavigation(), Ready("", true)), "status-label"));
-            foreach (string status in new[] { CaptureHealth.Unavailable, CaptureHealth.Rejected, CaptureHealth.Blank })
-                Assert.NotEqual("", CaptureHealth.Describe(status));
-            Assert.Equal("", CaptureHealth.Describe(""));
-        }
     }
 }

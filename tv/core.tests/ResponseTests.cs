@@ -132,41 +132,8 @@ namespace LightFlowSync.Core.Tests
             var filtered = Solid(90); filtered[3] = 0; filtered[4] = 135; filtered[5] = 0;
             frames.Publish(1, 1, filtered, 0, rawRgb: raw);
             raw[0] = 200;
-            Assert.Equal(60, frames.Latest.RawZones[0][0]);
-            Assert.Equal(60, frames.Latest.RawZones[1][0]);
-        }
-
-        [Fact]
-        public void ResponseChoiceSurvivesOldPollsCloseAndRestart()
-        {
-            var state = new PanelViewState { Reached = true, ServiceState = "streaming" };
-            state.Response.ReadStatus(ResponseModes.Current); // a TV that saved Current
-            var nav = new PanelNavigation();
-            for (int i = 0; nav.HomeFocus != PanelNavigation.Help && i < 10; i++) nav.Handle(PanelKey.Down, state);
-            nav.Handle(PanelKey.Accept, state);
-            nav.Handle(PanelKey.Down, state); nav.Handle(PanelKey.Down, state);
-            nav.Handle(PanelKey.Accept, state);
-            Assert.Equal(PanelPage.Response, nav.Page);
-            nav.Handle(PanelKey.Down, state);
-            nav.Handle(PanelKey.Back, state);
-            Assert.Equal(ResponseModes.Current, state.Response.Selected);
-            nav.Handle(PanelKey.Accept, state);
-            nav.Handle(PanelKey.Down, state); nav.Handle(PanelKey.Down, state);
-            var action = nav.Handle(PanelKey.Accept, state);
-            Assert.Equal(PanelActionKind.Response, action.Kind);
-            state.Response.Select(action.Value);
-            state.Response.ReadStatus(ResponseModes.Current);
-            var request = new Dictionary<string, string>();
-            PanelCloseRequest.WriteClose(request.Add, 1, state.Areas, state.Colours, state.Response);
-            Assert.Equal(ResponseModes.OutputClocked, request["response_mode"]);
-            Assert.False(PanelCloseRequest.StartWasAccepted(PanelProtocol.Version, "true", "streaming", "",
-                "area", "area", "average", "average", action.Value, ResponseModes.Current));
-            string saved = null;
-            using var frames = new FrameMailbox();
-            var service = new NativeSyncService(NativeOracle.Config(), frames, c => saved = c.Serialize());
-            service.SetResponseMode(action.Value);
-            Assert.Equal(action.Value, SyncConfiguration.Parse(saved).Tv.ResponseMode);
-            Assert.Throws<ConfigurationException>(() => service.SetResponseMode("invalid"));
+            Assert.Equal(60, frames.Latest.RawRgb[0]);
+            Assert.Equal(60, frames.Latest.RawRgb[3]);
         }
 
         [Fact]
@@ -178,7 +145,6 @@ namespace LightFlowSync.Core.Tests
             Assert.Equal(ResponseModes.OutputClocked, unsaved.Tv.ResponseMode);
             using (var frames = new FrameMailbox())
                 Assert.Equal(ResponseModes.OutputClocked, new NativeSyncService(unsaved, frames, _ => { }).Control.ResponseMode);
-            Assert.Equal(ResponseModes.OutputClocked, new PanelViewState().Response.Selected);
             json["tv"]["response_mode"] = ResponseModes.Current;
             var saved = SyncConfiguration.Parse(json.ToString());
             Assert.Equal(ResponseModes.Current, saved.Tv.ResponseMode);

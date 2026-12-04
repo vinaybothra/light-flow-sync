@@ -8,32 +8,34 @@
     <IsPackable>false</IsPackable>
     <Nullable>disable</Nullable>
     <RootNamespace>LightFlowSync.Core.Tests</RootNamespace>
+    <!-- Restore exactly the package versions in packages.lock.json. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.3.2" />
-    <PackageReference Include="xunit" Version="2.4.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5" />
-    <!-- The test host requires its own Json.NET. Hide its compile assets so
-         test code binds to the same private JSON assembly as the TV core. -->
-    <PackageReference Include="Newtonsoft.Json" Version="9.0.1" ExcludeAssets="compile" GeneratePathProperty="true" />
+    <!-- The newest versions that still run on the .NET 6 SDK in global.json:
+         later test SDKs and adapters need .NET 8. -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2" />
+    <!-- The test host brings its own Json.NET; no test needs it. It is named
+         here, at the same version as the TV core's, only to hide its compile
+         assets, so test code binds to the same private JSON assembly as the TV. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" ExcludeAssets="compile" />
+    <!-- The TV loads Bouncy Castle's netstandard2.0 build, so the tests load
+         that one too, not the net6.0 build NuGet would pick here. The net6.0
+         build's datagram interface has extra members that Core, built for
+         netstandard2.0, does not implement. Keep the version equal to Core's. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" ExcludeAssets="compile;runtime" GeneratePathProperty="true" />
+    <Reference Include="BouncyCastle.Cryptography">
+      <HintPath>$(PkgBouncyCastle_Cryptography)/lib/netstandard2.0/BouncyCastle.Cryptography.dll</HintPath>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\core\Core.csproj" />
     <Compile Include="..\shared\PanelProtocol.cs" Link="PanelProtocol.cs" />
-    <Compile Include="..\shared\PanelCloseRequest.cs" Link="PanelCloseRequest.cs" />
     <Compile Include="..\shared\PanelColourChoice.cs" Link="PanelColourChoice.cs" />
-    <Compile Include="..\shared\PanelAreaChoice.cs" Link="PanelAreaChoice.cs" />
-    <Compile Include="..\shared\PanelNavigation.cs" Link="PanelNavigation.cs" />
-    <Compile Include="..\shared\PanelSetup.cs" Link="PanelSetup.cs" />
-    <Compile Include="..\shared\PanelSetupNavigation.cs" Link="PanelSetupNavigation.cs" />
-    <Compile Include="..\shared\PanelSetupScene.cs" Link="PanelSetupScene.cs" />
-    <Compile Include="..\shared\PanelScene.cs" Link="PanelScene.cs" />
-    <Compile Include="..\shared\PanelDesign.cs" Link="PanelDesign.cs" />
-    <Compile Include="..\shared\PanelLightColours.cs" Link="PanelLightColours.cs" />
-    <Compile Include="..\ui.preview\PanelSandbox.cs" Link="PanelSandbox.cs" />
-    <Compile Include="..\ui.preview\PanelPreviewJson.cs" Link="PanelPreviewJson.cs" />
     <!-- Capture P/Invoke is not invoked by these tests. Its pure frame analysis
          is compiled here to check the exact sampler shipped to the TV. -->
     <Compile Include="..\service\Sampler.cs" Link="Sampler.cs" />

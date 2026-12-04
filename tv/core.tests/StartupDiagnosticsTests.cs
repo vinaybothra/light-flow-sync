@@ -32,6 +32,14 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void TheCryptographyAssemblyTheServiceShipsIsNamed()
+        {
+            string text = StartupDiagnostics.Describe(new FileNotFoundException("private message",
+                "BouncyCastle.Cryptography, Version=2.0.0.0"), "starting the stream", Array.Empty<AssemblyName>());
+            Assert.Contains("Needs BouncyCastle.Cryptography 2.0.0.0", text);
+        }
+
+        [Fact]
         public void UnwrapsInitializationAndReflectionFailures()
         {
             var error = new TypeInitializationException("private-type-name",

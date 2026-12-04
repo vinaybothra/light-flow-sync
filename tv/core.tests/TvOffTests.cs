@@ -24,8 +24,8 @@ namespace LightFlowSync.Core.Tests
             { return NativeOracle.Data["states"].Cast<JObject>().Select(s => (JObject)s.DeepClone()).ToArray(); }
             public void SetTransitionTimeZero(IReadOnlyList<string> ids, CancellationToken token) { }
             public void SetStreaming(string id, bool start, CancellationToken token) { }
-            public void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
-            { Restored.Add(new JArray(states.Select(s => s.DeepClone()))); }
+            public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
+            { Restored.Add(new JArray(states.Select(s => s.DeepClone()))); return states.Count; }
             public void Dispose() { }
         }
 

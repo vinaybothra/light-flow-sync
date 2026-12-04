@@ -18,7 +18,12 @@ namespace LightFlowSync.Core
         IReadOnlyList<JObject> LightStates(IReadOnlyList<string> ids, CancellationToken token);
         void SetTransitionTimeZero(IReadOnlyList<string> ids, CancellationToken token);
         void SetStreaming(string id, bool start, CancellationToken token);
-        void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token);
+        /// <summary>
+        /// Writes each light's saved state back and returns how many lights were
+        /// written. Fewer than the lights asked for means the owner's state was
+        /// not fully given back.
+        /// </summary>
+        int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token);
     }
 
     public sealed partial class BridgeClient : IBridgeClient, ILightActions
@@ -26,7 +31,9 @@ namespace LightFlowSync.Core
         private readonly BridgeSettings _settings;
         private readonly HttpClient _http;
         private readonly Action<string> _log;
-        private Exception _trustFailure;
+        // The last certificate check's failure, written on a TLS thread and read
+        // by the request that failed. A later check that passes clears it.
+        private volatile Exception _trustFailure;
 
         public BridgeClient(BridgeSettings settings, BridgeTrust trust, Action<string> log = null)
         {
@@ -35,7 +42,7 @@ namespace LightFlowSync.Core
             var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false };
             handler.ServerCertificateCustomValidationCallback = (request, cert, chain, errors) =>
             {
-                try { trust.Verify(cert == null ? null : cert.RawData); return true; }
+                try { trust.Verify(cert == null ? null : cert.RawData); _trustFailure = null; return true; }
                 catch (Exception ex) { _trustFailure = ex; return false; }
             };
             _http = CreateHttp(handler);
@@ -64,14 +71,13 @@ namespace LightFlowSync.Core
         {
             var config = Request(HttpMethod.Get, "/api/config", null, false, token) as JObject;
             if (!string.Equals((string)config?["bridgeid"], _settings.Id, StringComparison.OrdinalIgnoreCase))
-                throw new BridgeIdentityException("The address belongs to a different Hue bridge.");
+                throw new BridgeMovedException("The address belongs to a different Hue bridge.");
         }
 
         public JObject Area(string id, CancellationToken token)
         {
-            var data = Clip(HttpMethod.Get, "entertainment_configuration/" + EscapeId(id), null, token);
-            if (data.Count == 0 || !(data[0] is JObject area))
-                throw new BridgeException("The entertainment area was not found.");
+            var data = AreaRequest(HttpMethod.Get, id, null, token);
+            if (data.Count == 0 || !(data[0] is JObject area)) throw new AreaMissingException();
             return area;
         }
 
@@ -79,9 +85,13 @@ namespace LightFlowSync.Core
         { return Clip(HttpMethod.Get, "entertainment_configuration", null, token); }
 
         public void SetStreaming(string id, bool start, CancellationToken token)
+        { AreaRequest(HttpMethod.Put, id, new JObject { ["action"] = start ? "start" : "stop" }, token); }
+
+        /// <summary>A request to one entertainment area, where 404 means the area is gone.</summary>
+        private JArray AreaRequest(HttpMethod method, string id, JObject body, CancellationToken token)
         {
-            Clip(HttpMethod.Put, "entertainment_configuration/" + EscapeId(id),
-                new JObject { ["action"] = start ? "start" : "stop" }, token);
+            try { return Clip(method, "entertainment_configuration/" + EscapeId(id), body, token); }
+            catch (BridgeHttpException ex) when (ex.Status == 404) { throw new AreaMissingException(); }
         }
 
         public IReadOnlyList<string> LightIdsFor(JObject area, CancellationToken token)
@@ -149,21 +159,46 @@ namespace LightFlowSync.Core
                     "Could not set a light's transition duration to zero.");
         }
 
-        public void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
+        public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
         {
+            int written = 0;
             foreach (JObject state in states)
             {
                 string id = (string)state["id"];
                 if (string.IsNullOrEmpty(id)) continue;
-                TryLight(() => Clip(HttpMethod.Put, "light/" + EscapeId(id), RestoreBody(state), token),
-                    "Could not restore a light.");
+                // A light that fails is tried once more. A bridge still out of
+                // reach after that ends it: the other lights would only wait too.
+                for (int attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        Clip(HttpMethod.Put, "light/" + EscapeId(id), RestoreBody(state), token);
+                        written++;
+                        break;
+                    }
+                    catch (BridgeIdentityException) { throw; }
+                    catch (BridgeAccessException) { throw; }
+                    catch (BridgeException) when (attempt == 0) { }
+                    catch (BridgeConnectionException) { _log("Could not reach the bridge to restore the lights."); return written; }
+                    catch (BridgeException) { _log("Could not restore a light."); break; }
+                }
             }
+            return written;
+        }
+
+        /// <summary>How many of these states name a light, so restoring them should write that many.</summary>
+        public static int LightsIn(IReadOnlyList<JObject> states)
+        {
+            int count = 0;
+            foreach (JObject state in states) if (!string.IsNullOrEmpty((string)state["id"])) count++;
+            return count;
         }
 
         private void TryLight(Action action, string failure)
         {
             try { action(); }
             catch (BridgeIdentityException) { throw; }
+            catch (BridgeAccessException) { throw; }
             catch (BridgeException) { _log(failure); }
         }
 
@@ -283,25 +318,64 @@ namespace LightFlowSync.Core
                 if (body != null) request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
                 try
                 {
-                    using (var response = _http.SendAsync(request, token).GetAwaiter().GetResult())
+                    using (var response = _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).GetAwaiter().GetResult())
                     {
-                        if (!response.IsSuccessStatusCode)
-                            throw new BridgeException("Bridge returned HTTP " + (int)response.StatusCode + ".");
-                        string json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                        using (var reader = new JsonTextReader(new System.IO.StringReader(json)) { MaxDepth = 32 })
+                        int status = (int)response.StatusCode;
+                        // A refused key cannot be fixed by retrying; only pairing again helps.
+                        if (authenticated && (status == 401 || status == 403)) throw new BridgeAccessException();
+                        if (!response.IsSuccessStatusCode) throw new BridgeHttpException(status);
+                        using (var reader = new JsonTextReader(new System.IO.StringReader(ReadBounded(response, token))) { MaxDepth = 32 })
                             return JToken.ReadFrom(reader);
                     }
                 }
                 catch (HttpRequestException)
                 {
-                    if (_trustFailure != null) throw _trustFailure;
+                    Exception trustFailure = _trustFailure;
+                    if (trustFailure != null) throw trustFailure;
                     throw new BridgeConnectionException("Could not reach the bridge over HTTPS.");
                 }
+                catch (Exception ex) when (ex is System.IO.IOException || ex is ObjectDisposedException)
+                { throw new BridgeConnectionException("Could not reach the bridge over HTTPS."); }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 { throw new BridgeConnectionException("Bridge HTTPS request timed out."); }
                 catch (JsonException) { throw new BridgeException("Bridge returned invalid JSON."); }
             }
         }
+
+        private const int MaxResponseBytes = 1024 * 1024;
+
+        /// <summary>
+        /// The reply body as text, read within the request timeout. A reply over
+        /// 1 MiB is refused as a bad reply, not as a bridge out of reach, so it
+        /// never starts a search for the bridge.
+        /// </summary>
+        private string ReadBounded(HttpResponseMessage response, CancellationToken token)
+        {
+            if (response.Content == null) return "";
+            if (response.Content.Headers.ContentLength > MaxResponseBytes) throw TooLarge();
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                timeout.CancelAfter(_settings.HttpTimeoutMs);
+                // A read that ignores cancellation still ends when the reply is closed.
+                using (timeout.Token.Register(response.Dispose))
+                using (var stream = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                using (var body = new System.IO.MemoryStream())
+                {
+                    var chunk = new byte[16384];
+                    int read;
+                    while ((read = stream.ReadAsync(chunk, 0, chunk.Length, timeout.Token).GetAwaiter().GetResult()) > 0)
+                    {
+                        if (body.Length + read > MaxResponseBytes) throw TooLarge();
+                        body.Write(chunk, 0, read);
+                    }
+                    body.Position = 0;
+                    using (var text = new System.IO.StreamReader(body, Encoding.UTF8, true))
+                        return text.ReadToEnd();
+                }
+            }
+        }
+
+        private static BridgeException TooLarge() { return new BridgeException("The bridge sent a reply too large to read."); }
 
         public void Dispose() { _http.Dispose(); }
     }

@@ -12,6 +12,7 @@ namespace LightFlowSync.Core
     {
         private readonly IWallClock _wall;
         private volatile bool _open = true;
+        // Guarded by _gate, like everything UpdateSchedule changes.
         private double _scheduleCheckedAt = double.NegativeInfinity;
         // Today's sunset from the bridge, and when it was last read (monotonic).
         // Ticks, or -1 when unknown: read and written whole across threads.
@@ -41,7 +42,7 @@ namespace LightFlowSync.Core
         /// <summary>Capture-to-packet timings of the running session.</summary>
         public LatencyMeter Latency { get; } = new LatencyMeter();
         /// <summary>The latency JSON while streaming, else empty.</summary>
-        public string LatencyJson { get { return State == "streaming" ? Latency.Json(_clock.Now) : ""; } }
+        public string LatencyJson { get { return _state == SyncState.Streaming ? Latency.Json(_clock.Now) : ""; } }
 
         public string PictureShape { get { lock (_gate) return _config.Tv.PictureShape; } }
         public string ActiveFrom { get { lock (_gate) return _config.Tv.ActiveFrom; } }
@@ -71,24 +72,20 @@ namespace LightFlowSync.Core
         /// </summary>
         internal bool UpdateSchedule(bool force)
         {
-            double now = _clock.Now;
-            if (!force && now - _scheduleCheckedAt < ScheduleCheckSeconds) return _open;
-            _scheduleCheckedAt = now;
-            DateTime local = LocalNow;
-            string activeFrom, nightFrom;
-            lock (_gate) { activeFrom = _config.Tv.ActiveFrom; nightFrom = _config.Tv.NightFrom; }
-            bool open = Advanced.IsOpen(local, activeFrom, _sunset);
-            if (open != _open) _log(open ? "Active hours: sync may start." : "Outside the active hours; the lights are left alone.");
-            _open = open;
-            bool night = Advanced.NightActive(local, nightFrom);
-            if (night != Control.NightActive) { Control.SetNightActive(night); _log(night ? "Night comfort on." : "Night comfort off."); }
-            return open;
-        }
-
-        private void SaveAdvanced(string what)
-        {
-            try { _save(_config); _settingsWarning = ""; }
-            catch (Exception) { _settingsWarning = "The choice for " + what + " could not be saved; a restart may reset it."; }
+            // The sender, the chores and the launcher's settings all call this.
+            lock (_gate)
+            {
+                double now = _clock.Now;
+                if (!force && now - _scheduleCheckedAt < ScheduleCheckSeconds) return _open;
+                _scheduleCheckedAt = now;
+                DateTime local = LocalNow;
+                bool open = Advanced.IsOpen(local, _config.Tv.ActiveFrom, _sunset);
+                if (open != _open) _log(open ? "Active hours: sync may start." : "Outside the active hours; the lights are left alone.");
+                _open = open;
+                bool night = Advanced.NightActive(local, _config.Tv.NightFrom);
+                if (night != Control.NightActive) { Control.SetNightActive(night); _log(night ? "Night comfort on." : "Night comfort off."); }
+                return open;
+            }
         }
 
         public void SetPictureShape(string shape)
@@ -99,7 +96,7 @@ namespace LightFlowSync.Core
                 if (shape == _config.Tv.PictureShape) return;
                 _config.Tv.PictureShape = shape;
                 _log("Picture shape: " + shape);
-                SaveAdvanced("the picture shape");
+                SaveChoice("choice for the picture shape");
             }
         }
 
@@ -113,7 +110,7 @@ namespace LightFlowSync.Core
                 if (value == _config.Tv.ActiveFrom) return;
                 _config.Tv.ActiveFrom = value;
                 _log("Active hours: from " + value);
-                SaveAdvanced("the active hours");
+                SaveChoice("choice for the active hours");
             }
             UpdateSchedule(true);
             _frames.Wake();
@@ -127,7 +124,7 @@ namespace LightFlowSync.Core
                 if (value == _config.Tv.NightFrom) return;
                 _config.Tv.NightFrom = value;
                 _log("Night comfort: " + value);
-                SaveAdvanced("night comfort");
+                SaveChoice("choice for night comfort");
             }
             UpdateSchedule(true);
             _frames.Wake();
@@ -142,7 +139,7 @@ namespace LightFlowSync.Core
                 Control.SetDarkScenes(value);
                 _config.Tv.DarkScenes = value;
                 _log("Dark scenes: " + value);
-                SaveAdvanced("dark scenes");
+                SaveChoice("choice for dark scenes");
             }
             _frames.Wake();
         }
@@ -156,7 +153,7 @@ namespace LightFlowSync.Core
                 Control.SetFlashLimit(value == Advanced.FlashLimit.On);
                 _config.Tv.FlashLimit = value;
                 _log("Flash limiter: " + value);
-                SaveAdvanced("the flash limiter");
+                SaveChoice("choice for the flash limiter");
             }
             _frames.Wake();
         }
@@ -193,7 +190,7 @@ namespace LightFlowSync.Core
                 _config.Tv.LightLimits = limits;
                 ApplyLightLimits();
                 _log("Light limit: light " + index + " max " + max + " % floor " + min + " %");
-                SaveAdvanced("a light's brightness");
+                SaveChoice("choice for a light's brightness");
             }
             _frames.Wake();
         }

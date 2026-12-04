@@ -36,7 +36,7 @@ namespace LightFlowSync.Panel
                 var name = new AssemblyName(file);
                 // A fixed allowlist also keeps unexpected filenames or values
                 // from being echoed out of an exception into the panel/log.
-                if (name.Name == "Newtonsoft.Json" || name.Name == "LightFlowSync.Json" || name.Name == "BouncyCastle.Crypto"
+                if (name.Name == "Newtonsoft.Json" || name.Name == "LightFlowSync.Json" || name.Name == "BouncyCastle.Cryptography"
                     || name.Name == "LightFlowSync.Core" || name.Name == "netstandard"
                     || name.Name == "System.Runtime" || name.Name == "System.Private.CoreLib"
                     || name.Name == "System.Runtime.Serialization.Primitives"

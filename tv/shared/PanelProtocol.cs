@@ -88,8 +88,8 @@ namespace LightFlowSync.Panel
         private static void Optional(Action<string, string> add, string key, string value)
         {
             // Tizen 5 ExtraDataCollection.Add throws ArgumentNullException for
-            // an empty value. In 7.0.0 the empty startup stats/error prevented
-            // EVERY reply, including the attempt to report that failure.
+            // an empty value. An empty startup stats/error once blocked EVERY
+            // reply, including the attempt to report that failure.
             // Absence means empty; the panel already reads missing keys as "".
             if (!string.IsNullOrEmpty(value)) add(key, value);
         }

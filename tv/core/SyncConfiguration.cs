@@ -104,8 +104,21 @@ namespace LightFlowSync.Core
 
     public sealed class TvSettings
     {
-        [JsonProperty("response_mode")] public string ResponseMode { get; set; } = ResponseModes.Default;
-        [JsonProperty("colour_mode")] public string ColourMode { get; set; } = ColourModes.Average;
+        private string _responseMode = ResponseModes.Default, _colourMode = ColourModes.Average;
+        /// <summary>A ResponseModes name. Like Brightness, a name this version does not know reads as the default.</summary>
+        [JsonProperty("response_mode")]
+        public string ResponseMode
+        {
+            get { return _responseMode; }
+            set { _responseMode = ResponseModes.IsValid(value) ? value : ResponseModes.Default; }
+        }
+        /// <summary>A ColourModes name. Like Brightness, a name this version does not know reads as the default.</summary>
+        [JsonProperty("colour_mode")]
+        public string ColourMode
+        {
+            get { return _colourMode; }
+            set { _colourMode = ColourModes.IsValid(value) ? value : ColourModes.Average; }
+        }
         private string _brightness = BrightnessLevels.Default;
         /// <summary>
         /// A BrightnessLevels name, chosen in the TV menu. Separate from
@@ -253,6 +266,14 @@ namespace LightFlowSync.Core
         [JsonProperty("stream_port")] public int StreamPort { get; set; } = 2100;
         [JsonProperty("http_timeout_ms")] public int HttpTimeoutMs { get; set; } = 6000;
         [JsonProperty("handshake_timeout_ms")] public int HandshakeTimeoutMs { get; set; } = 10000;
+
+        /// <summary>The same bridge at another address, to try it before the address is saved.</summary>
+        internal BridgeSettings At(string ip)
+        {
+            var copy = (BridgeSettings)MemberwiseClone();
+            copy.Ip = ip;
+            return copy;
+        }
     }
 
     public sealed class AreaSettings

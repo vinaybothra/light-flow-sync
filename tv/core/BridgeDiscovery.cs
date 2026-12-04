@@ -12,10 +12,12 @@ using Newtonsoft.Json.Linq;
 namespace LightFlowSync.Core
 {
     /// <summary>
-    /// Recover a bridge after DHCP changes. Like the Python reference, use Hue
-    /// mDNS first, then the cloud discovery fallback. Discovery carries no
-    /// credentials; the selected address must still pass BridgeTrust before use.
-    /// This is bridge discovery on 5353, not the removed host protocol on 9003.
+    /// Finds Hue bridges: Hue mDNS on the local network (port 5353) first, then
+    /// the cloud lookup at discovery.meethue.com, which lists the local
+    /// addresses of the bridges behind this home's internet address. The setup
+    /// search uses both. Reconnecting asks mDNS every time and the cloud lookup
+    /// at most once an hour (see NativeSyncService.Rediscover). Neither carries
+    /// credentials, and a found address must still pass BridgeTrust before use.
     /// </summary>
     public static class BridgeDiscovery
     {
@@ -23,26 +25,11 @@ namespace LightFlowSync.Core
         {
             var addresses = Mdns(token);
             // Keep local results even when the optional internet fallback fails.
-            try
+            foreach (string ip in Cloud(token))
             {
-                using (var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
-                    { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 65536 })
-                using (var response = http.GetAsync("https://discovery.meethue.com/", token).GetAwaiter().GetResult())
-                {
-                    if (response.IsSuccessStatusCode)
-                    {
-                        var entries = JArray.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-                        foreach (var entry in entries.OfType<JObject>())
-                        {
-                            string ip = entry["internalipaddress"]?.Type == JTokenType.String ? (string)entry["internalipaddress"] : null;
-                            if (IPAddress.TryParse(ip, out _) && !addresses.Contains(ip)) addresses.Add(ip);
-                            if (addresses.Count >= 16) break;
-                        }
-                    }
-                }
+                if (addresses.Count >= 16) break;
+                if (!addresses.Contains(ip)) addresses.Add(ip);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-            catch (Exception) { }
             var bridges = new List<PairingBridge>();
             foreach (string ip in addresses.Take(16))
             {
@@ -82,28 +69,40 @@ namespace LightFlowSync.Core
             catch (Exception) { return null; }
         }
 
-        public static string Find(string expectedId, CancellationToken token)
+        /// <summary>
+        /// The address where the bridge with this id answers, from mDNS, or from
+        /// the cloud lookup when <paramref name="cloud"/> is set. Null when not found.
+        /// </summary>
+        public static string Find(string expectedId, bool cloud, CancellationToken token)
         {
-            foreach (string candidate in Mdns(token))
+            foreach (string candidate in cloud ? Cloud(token) : Mdns(token))
                 if (Matches(candidate, expectedId, token)) return candidate;
+            return null;
+        }
+
+        /// <summary>The addresses the cloud lookup lists, or none when it cannot be reached.</summary>
+        private static List<string> Cloud(CancellationToken token)
+        {
+            var addresses = new List<string>();
             try
             {
                 using (var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
                     { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 65536 })
                 using (var response = http.GetAsync("https://discovery.meethue.com/", token).GetAwaiter().GetResult())
                 {
-                    if (!response.IsSuccessStatusCode) return null;
+                    if (!response.IsSuccessStatusCode) return addresses;
                     var entries = JArray.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-                    foreach (var entry in entries)
+                    foreach (var entry in entries.OfType<JObject>())
                     {
-                        string ip = (string)entry["internalipaddress"];
-                        if (IPAddress.TryParse(ip, out _) && Matches(ip, expectedId, token)) return ip;
+                        string ip = entry["internalipaddress"]?.Type == JTokenType.String ? (string)entry["internalipaddress"] : null;
+                        if (IPAddress.TryParse(ip, out _) && !addresses.Contains(ip)) addresses.Add(ip);
+                        if (addresses.Count >= 16) break;
                     }
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-            catch (Exception) { /* no internet is normal; retry mDNS later */ }
-            return null;
+            catch (Exception) { /* no internet is normal */ }
+            return addresses;
         }
 
         private static List<string> Mdns(CancellationToken token)

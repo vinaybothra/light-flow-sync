@@ -33,18 +33,19 @@ namespace LightFlowSync.Core.Tests
             trust.Verify(NativeOracle.Certificate("bridge"));
             Assert.Single(saved);
             Assert.Equal((string)NativeOracle.Data["certificates"][0]["sha256"], saved[0]);
+            // The bridge with another certificate is fatal; another device is not this bridge.
             Assert.Throws<BridgeIdentityException>(() => trust.Verify(NativeOracle.Certificate("changed")));
-            Assert.Throws<BridgeIdentityException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
+            Assert.Throws<BridgeMovedException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
             Assert.Single(saved);
         }
 
         [Fact]
         public void MissingOrWrongSubjectAndMalformedCertificatesFailClosed()
         {
-            var trust = new BridgeTrust("001788fffe000001", null, _ => Assert.True(false, "must not persist an untrusted certificate"));
+            var trust = new BridgeTrust("001788fffe000001", null, _ => Assert.Fail("must not persist an untrusted certificate"));
             Assert.Throws<BridgeIdentityException>(() => trust.Verify(null));
-            Assert.Throws<BridgeIdentityException>(() => trust.Verify(new byte[] { 0, 1, 2 }));
-            Assert.Throws<BridgeIdentityException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
+            Assert.Throws<BridgeMovedException>(() => trust.Verify(new byte[] { 0, 1, 2 }));
+            Assert.Throws<BridgeMovedException>(() => trust.Verify(NativeOracle.Certificate("wrong-subject")));
         }
 
         [Fact]
@@ -88,15 +89,93 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void RestorationContinuesPastAnIndividualLightFailure()
+        public void RestorationContinuesPastAnIndividualLightFailureAndCountsIt()
         {
             var handler = new ScriptedHttp();
             handler.Respond = request => request.RequestUri.AbsolutePath.EndsWith("/off")
                 ? ScriptedHttp.Json("{}", HttpStatusCode.NotFound) : ScriptedHttp.Json("{\"errors\":[],\"data\":[]}");
             var states = NativeOracle.Data["states"].Cast<JObject>().ToArray();
+            int written;
             using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
-                client.RestoreLightStates(states, CancellationToken.None);
-            Assert.Equal(states.Length, handler.Requests.Count);
+                written = client.RestoreLightStates(states, CancellationToken.None);
+            // The failed light is tried once more; the others once each.
+            Assert.Equal(states.Length + 1, handler.Requests.Count);
+            Assert.Equal(states.Length - 1, written);
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.Unauthorized)]
+        [InlineData(HttpStatusCode.Forbidden)]
+        public void ARefusedKeyAsksTheOwnerToPairAgain(HttpStatusCode status)
+        {
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json("{}", status) };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+            {
+                Assert.Throws<BridgeAccessException>(() => client.Areas(CancellationToken.None));
+                // Restoring is not a place to hide it either.
+                Assert.Throws<BridgeAccessException>(() =>
+                    client.RestoreLightStates(NativeOracle.Data["states"].Cast<JObject>().ToArray(), CancellationToken.None));
+                // The unauthenticated identity check is just a failed request.
+                Assert.IsType<BridgeHttpException>(Assert.ThrowsAny<BridgeException>(() => client.VerifyIdentity(CancellationToken.None)));
+            }
+        }
+
+        [Fact]
+        public void AMissingAreaAsksForARoomAgainButAMissingLightDoesNot()
+        {
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json("{}", HttpStatusCode.NotFound) };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+            {
+                Assert.Throws<AreaMissingException>(() => client.Area("00000000-0000-0000-0000-000000000099", CancellationToken.None));
+                Assert.Throws<AreaMissingException>(() => client.SetStreaming("00000000-0000-0000-0000-000000000099", true, CancellationToken.None));
+                Assert.Equal(0, client.RestoreLightStates(NativeOracle.Data["states"].Cast<JObject>().ToArray(), CancellationToken.None));
+            }
+            handler.Respond = _ => ScriptedHttp.Json("{\"errors\":[],\"data\":[]}");
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Throws<AreaMissingException>(() => client.Area("00000000-0000-0000-0000-000000000099", CancellationToken.None));
+        }
+
+        [Fact]
+        public void AReplyOverTheSizeLimitIsNotTakenForALostBridge()
+        {
+            string huge = "{\"errors\":[],\"data\":[\"" + new string('x', 1024 * 1024 + 16) + "\"]}";
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json(huge) };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+            {
+                var error = Assert.ThrowsAny<BridgeException>(() => client.Areas(CancellationToken.None));
+                Assert.IsNotType<BridgeConnectionException>(error);
+            }
+        }
+
+        [Fact]
+        public void AnotherBridgeAtTheSavedAddressMeansTheBridgeMoved()
+        {
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json("{\"bridgeid\":\"001788FFFE00FFFF\"}") };
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Throws<BridgeMovedException>(() => client.VerifyIdentity(CancellationToken.None));
+        }
+
+        [Fact]
+        public void ALightThatFailsOnceIsWrittenOnTheSecondTry()
+        {
+            int failures = 0;
+            var handler = new ScriptedHttp();
+            handler.Respond = request => request.RequestUri.AbsolutePath.EndsWith("/white") && failures++ == 0
+                ? ScriptedHttp.Json("{}", HttpStatusCode.ServiceUnavailable) : ScriptedHttp.Json("{\"errors\":[],\"data\":[]}");
+            var states = NativeOracle.Data["states"].Cast<JObject>().ToArray();
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Equal(states.Length, client.RestoreLightStates(states, CancellationToken.None));
+        }
+
+        [Fact]
+        public void ABridgeOutOfReachRestoresNothingAndSaysSo()
+        {
+            var handler = new ScriptedHttp { Respond = _ => throw new System.Net.Http.HttpRequestException("unreachable") };
+            var states = NativeOracle.Data["states"].Cast<JObject>().ToArray();
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+                Assert.Equal(0, client.RestoreLightStates(states, CancellationToken.None));
+            // One try and one retry, then the other lights are not waited on.
+            Assert.Equal(2, handler.Requests.Count);
         }
 
         [Fact]
@@ -183,14 +262,16 @@ namespace LightFlowSync.Core.Tests
                 Assert.Throws<BridgeException>(() => client.SetStreaming(cfg.Area.Id, true, CancellationToken.None));
         }
 
-        [Fact]
-        public void HttpFailuresDoNotExposeResponseBodiesOrCredentials()
+        [Theory]
+        [InlineData(HttpStatusCode.Forbidden)]
+        [InlineData(HttpStatusCode.InternalServerError)]
+        public void HttpFailuresDoNotExposeResponseBodiesOrCredentials(HttpStatusCode status)
         {
             var cfg = NativeOracle.Config();
-            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json(cfg.Bridge.ClientKey, HttpStatusCode.Forbidden) };
+            var handler = new ScriptedHttp { Respond = _ => ScriptedHttp.Json(cfg.Bridge.ClientKey, status) };
             using (var client = new BridgeClient(cfg.Bridge, handler))
             {
-                var error = Assert.Throws<BridgeException>(() => client.SetStreaming(cfg.Area.Id, true, CancellationToken.None));
+                var error = Assert.ThrowsAny<BridgeException>(() => client.SetStreaming(cfg.Area.Id, true, CancellationToken.None));
                 Assert.DoesNotContain(cfg.Bridge.ClientKey, error.Message);
                 Assert.DoesNotContain(cfg.Bridge.Username, error.Message);
             }

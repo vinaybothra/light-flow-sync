@@ -36,8 +36,13 @@ namespace LightFlowSync.Core.Tests
             }
             public void SetTransitionTimeZero(IReadOnlyList<string> ids, CancellationToken token) { }
             public void SetStreaming(string id, bool start, CancellationToken token) { Reach(); Trace.Add(start ? "start" : "stop"); }
-            public void RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
-            { Reach(); Trace.Add("restore"); Restored.Add(new JArray(states.Select(s => s.DeepClone()))); }
+            /// <summary>Like the real client: a bridge out of reach writes no light, and the count says so.</summary>
+            public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
+            {
+                if (Down) { Trace.Add("unreachable"); return 0; }
+                Trace.Add("restore"); Restored.Add(new JArray(states.Select(s => s.DeepClone())));
+                return states.Count;
+            }
             public IReadOnlyList<string> FixtureLights(JObject area, CancellationToken token)
             { return Enumerable.Range(0, 8).Select(i => "L" + i).ToArray(); }
             public void Identify(string light, CancellationToken token) { Trace.Add("identify:" + light); }
@@ -55,7 +60,7 @@ namespace LightFlowSync.Core.Tests
             public JArray Scenes(IReadOnlyList<string> lights, CancellationToken token)
             { return new JArray(new JObject { ["id"] = SceneId, ["name"] = "Relax", ["room"] = "Living room" }); }
             public JObject Health(IReadOnlyList<string> lights, CancellationToken token)
-            { return new JObject { ["lights"] = new JArray(), ["accessories"] = new JArray(), ["bridge"] = new JObject { ["update"] = "none" } }; }
+            { Reach(); Trace.Add("health"); return new JObject { ["lights"] = new JArray(), ["accessories"] = new JArray(), ["bridge"] = new JObject { ["update"] = "none" } }; }
             public TimeSpan? SunsetTime;
             public TimeSpan? SunsetToday(CancellationToken token) { return SunsetTime; }
             public void Dispose() { }
@@ -340,6 +345,53 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void FindingALightEndsAfterThirtySecondsUnlessAskedAgain()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            int Blinks() => bridge.Trace.Count(t => t == "identify:L1");
+            sync.Identify("light:" + AreaId + ":1");
+            int at29 = 0, at40 = 0;
+            for (double t = 0; t <= 40; t += 1)
+            {
+                clock.Advance(t);
+                sync.ChoreStep(CancellationToken.None);
+                if (t == 29) at29 = Blinks();
+            }
+            at40 = Blinks();
+            Assert.True(at29 >= 14, "blinks by 29 s: " + at29);
+            Assert.Equal(at29, at40);
+
+            // Asked again before the 30 s are up, it keeps blinking.
+            sync.Identify("light:" + AreaId + ":2");
+            for (double t = 41; t <= 100; t += 1)
+            {
+                clock.Advance(t);
+                if (t == 65) sync.Identify("light:" + AreaId + ":2");
+                sync.ChoreStep(CancellationToken.None);
+            }
+            int late = bridge.Trace.Count(t => t == "identify:L2");
+            Assert.InRange(late, 25, 28);
+        }
+
+        [Fact]
+        public void TheTvTurningOffStopsFindingLights()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            sync.Identify("area:" + AreaId);
+            sync.ChoreStep(CancellationToken.None);
+            Assert.Equal(8, bridge.Trace.Count(t => t.StartsWith("signal:alternating:")));
+            sync.SetTvPower(false);
+            sync.ChoreStep(CancellationToken.None);
+            Assert.Equal(8, bridge.Trace.Count(t => t.StartsWith("signal:no_signal:")));
+        }
+
+        [Fact]
         public void FindingALightThatStreamsFlashesItsChannelsInTheStream()
         {
             var clock = new VirtualClock();
@@ -379,6 +431,26 @@ namespace LightFlowSync.Core.Tests
         }
 
         // ---- 2. Light health ----
+
+        [Fact]
+        public void ALightRequestAfterAFailedOneConnectsAgain()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            sync.RefreshHealth();
+            sync.ChoreStep(CancellationToken.None);
+            // The bridge drops out for one request, within the 30 s the area's lights are remembered.
+            bridge.Down = true;
+            sync.RefreshHealth();
+            sync.ChoreStep(CancellationToken.None);
+            bridge.Down = false;
+            clock.Advance(5);
+            sync.RefreshHealth();
+            sync.ChoreStep(CancellationToken.None);
+            Assert.Equal(2, bridge.Trace.Count(t => t == "health"));
+        }
 
         [Fact]
         public void TheHealthReportHasStatesAndNamesButNoIdentities()

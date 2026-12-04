@@ -20,6 +20,29 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void SwitchingSyncOffWhileItWaitsForAPictureShowsOff()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge);
+            string waiting = null, off = null, again = null;
+            clock.At(2, () => waiting = sync.State);
+            clock.At(3, () => sync.SetEnabled(false));
+            clock.At(4, () => off = sync.State);
+            clock.At(5, () => sync.SetEnabled(true));
+            clock.At(6, () => again = sync.State);
+            clock.At(7, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("waiting", waiting);
+            Assert.Equal("off", off);
+            Assert.Equal("waiting", again);
+            Assert.Empty(bridge.Trace);
+        }
+
+        [Fact]
         public void OutsideTheActiveHoursSyncWaitsWithoutTouchingTheLightsThenStartsOnTime()
         {
             var clock = new VirtualClock();
@@ -273,6 +296,128 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void LightsThatCouldNotBeGivenBackAfterAnEffectKeepTheFirstSnapshot()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            byte[] picture = Picture(90);
+            var sync = Make(clock, frames, bridge, c => c.Tv.WhenStill = "candle",
+                (transport, s) => Publish(frames, picture, clock.Now));
+            Publish(frames, picture, 0);
+            string resting = null;
+            // The effect plays; then sync is stopped while the bridge is out of reach.
+            clock.At(35, () => { resting = sync.State; bridge.Down = true; sync.SetEnabled(false); });
+            clock.At(40, () => { bridge.Down = false; picture = Picture(200); Publish(frames, picture, 40); sync.SetEnabled(true); });
+            clock.At(45, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("resting", resting);
+            Assert.Contains("unreachable", bridge.Trace);
+            Assert.Equal(2, bridge.Trace.Count(t => t == "start"));
+            // The effect was never taken for the owner's own light state.
+            Assert.Single(bridge.Trace, "snapshot");
+            NativeOracle.EqualJson(NativeOracle.Data["states"], bridge.Restored.Last());
+        }
+
+        [Fact]
+        public void TheTvOffChoiceAppliesAfterTheRoomWasChangedWhileIdle()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var first = (JObject)NativeOracle.Data["parsed"][0]["area"].DeepClone();
+            first["metadata"] = new JObject { ["name"] = "Upstairs" };
+            var second = (JObject)first.DeepClone();
+            second["id"] = "00000000-0000-0000-0000-000000000099";
+            second["metadata"] = new JObject { ["name"] = "Downstairs" };
+            var bridge = new FakeHue { AreasReply = () => new JArray(first.DeepClone(), second.DeepClone()) };
+            var sync = Make(clock, frames, bridge, c => c.Tv.WhenTvOff = TvOffActions.Off,
+                (transport, s) => Publish(frames, Picture(90), clock.Now));
+            sync.RefreshAreas(CancellationToken.None);
+            // No picture yet: the room is changed while sync waits, then the TV is used and turned off.
+            clock.At(1, () => sync.SelectArea((string)second["id"]));
+            clock.At(2, () => Publish(frames, Picture(90), 2));
+            string state = null;
+            clock.At(4, () => state = sync.State);
+            clock.At(5, () => sync.SetTvPower(false));
+            clock.At(6, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("streaming", state);
+            Assert.Equal((string)second["id"], sync.AreaId);
+            Assert.True(bridge.Restored.Single().All(s => (bool)s["on"] == false));
+        }
+
+        [Fact]
+        public void ARefusedKeyStopsSyncWithAPlainMessageInsteadOfRetrying()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            int reads = 0;
+            var bridge = new FakeHue { AreaReply = () => { reads++; throw new BridgeAccessException(); } };
+            var sync = Make(clock, frames, bridge);
+            Publish(frames, Picture(90), 0);
+            sync.Run(CancellationToken.None);
+            Assert.Equal("error", sync.State);
+            Assert.Contains("Pair it again", sync.Error);
+            Assert.Equal(1, reads);
+        }
+
+        [Fact]
+        public void AMissingRoomWaitsForANewChoiceInsteadOfRetrying()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var first = (JObject)NativeOracle.Data["parsed"][0]["area"].DeepClone();
+            var second = (JObject)first.DeepClone();
+            second["id"] = "00000000-0000-0000-0000-000000000099";
+            bool gone = true;
+            int reads = 0;
+            var bridge = new FakeHue
+            {
+                AreasReply = () => new JArray(first.DeepClone(), second.DeepClone()),
+                AreaReply = () => { reads++; return gone ? throw new AreaMissingException() : (JObject)second.DeepClone(); }
+            };
+            var sync = Make(clock, frames, bridge, null, (transport, s) => Publish(frames, Picture(90), clock.Now));
+            sync.RefreshAreas(CancellationToken.None);
+            for (int t = 0; t <= 20; t++) { double at = t; clock.At(at, () => Publish(frames, Picture(90), at)); }
+            string missing = null, error = null, after = null;
+            int readsBefore = 0;
+            clock.At(8, () => { missing = sync.State; error = sync.Error; readsBefore = reads; });
+            clock.At(9, () => { gone = false; sync.SelectArea((string)second["id"]); });
+            clock.At(14, () => after = sync.State);
+            clock.At(15, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("error", missing);
+            Assert.Contains("Choose a room again", error);
+            Assert.Equal(1, readsBefore);
+            Assert.Equal("streaming", after);
+        }
+
+        [Fact]
+        public void APictureThatStopsComingIsNotTakenForAStillPicture()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new FakeHue();
+            var sync = Make(clock, frames, bridge, c => c.Tv.WhenStill = "candle");
+            // The same picture for 5 s, then capture stalls: no new frame at all.
+            for (int t = 0; t <= 5; t++) { double at = t; clock.At(at, () => Publish(frames, Picture(90), at)); }
+            string state = null;
+            clock.At(40, () => state = sync.State);
+            clock.At(41, stop.Cancel);
+            sync.Run(stop.Token);
+
+            Assert.Equal("streaming", state);
+            Assert.DoesNotContain(bridge.Trace, t => t.StartsWith("effect:"));
+        }
+
+        [Fact]
         public void TheLatencyMeterReportsCaptureWaitAndSkippedFrames()
         {
             var meter = new LatencyMeter();
@@ -280,7 +425,7 @@ namespace LightFlowSync.Core.Tests
             for (int i = 0; i < 25; i++)
             {
                 double at = i * .04;
-                var frame = new EdgeFrame(1, 1, new byte[4][], at, i, captureReturnedAt: at + .030);
+                var frame = new EdgeFrame(1, 1, new byte[12], at, i, captureReturnedAt: at + .030);
                 meter.Sent(at + .050, frame, i % 5 == 4 ? 1 : 0);
             }
             JObject json = JObject.Parse(meter.Json(1));

@@ -12,9 +12,20 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>Fatal until configuration is explicitly replaced, never retried.</summary>
-    public sealed class BridgeIdentityException : BridgeException
+    public class BridgeIdentityException : BridgeException
     {
         public BridgeIdentityException(string message) : base(message) { }
+    }
+
+    /// <summary>
+    /// Something other than this bridge answers at its saved address, as when
+    /// the router gave the address to another device. Nothing is sent to it,
+    /// but unlike a changed certificate this is not fatal: the bridge may be
+    /// found again at a new address.
+    /// </summary>
+    public sealed class BridgeMovedException : BridgeIdentityException
+    {
+        public BridgeMovedException(string message) : base(message) { }
     }
 
     public sealed class BridgeConnectionException : BridgeException
@@ -23,9 +34,34 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>
+    /// The bridge refuses this TV's key (HTTP 401 or 403). Retrying cannot help:
+    /// the owner has to pair again.
+    /// </summary>
+    public sealed class BridgeAccessException : BridgeException
+    {
+        public BridgeAccessException() : base("The Hue Bridge no longer accepts this TV. Pair it again.") { }
+    }
+
+    /// <summary>
+    /// The chosen entertainment area is gone from the bridge. Retrying cannot
+    /// help: the owner has to choose a room again.
+    /// </summary>
+    public sealed class AreaMissingException : BridgeException
+    {
+        public AreaMissingException() : base("The chosen room is gone from the Hue Bridge. Choose a room again.") { }
+    }
+
+    /// <summary>A reply that is not a success, with its HTTP status.</summary>
+    public sealed class BridgeHttpException : BridgeException
+    {
+        public int Status { get; }
+        public BridgeHttpException(int status) : base("Bridge returned HTTP " + status + ".") { Status = status; }
+    }
+
+    /// <summary>
     /// Subject-CN verification and TOFU leaf pinning. Called on EVERY TLS
-    /// connection, including reconnects. The spike's accept-all callback must
-    /// never be used in production. Persistence must succeed before trusting
+    /// connection, including reconnects. Never accept every certificate, not
+    /// even for testing on a TV. Persistence must succeed before trusting
     /// the first connection and sending any application key.
     /// </summary>
     public sealed class BridgeTrust
@@ -53,8 +89,9 @@ namespace LightFlowSync.Core
             if (der == null || der.Length == 0)
                 throw new BridgeIdentityException("The bridge presented no certificate.");
             string commonName = CommonName(der);
+            // Another device at this address: refused, but the bridge may be found elsewhere.
             if (!string.Equals(commonName, _bridgeId, StringComparison.OrdinalIgnoreCase))
-                throw new BridgeIdentityException("The certificate subject does not identify the configured bridge.");
+                throw new BridgeMovedException("The certificate subject does not identify the configured bridge.");
             string seen = Sha256(der);
             lock (_gate)
             {

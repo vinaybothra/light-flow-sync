@@ -4,8 +4,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
-using Org.BouncyCastle.Crypto.Tls;
 using Org.BouncyCastle.Security;
+using Org.BouncyCastle.Tls;
+using Org.BouncyCastle.Tls.Crypto.Impl.BC;
 
 namespace LightFlowSync.Core
 {
@@ -21,8 +22,8 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>
-    /// The device-proven BouncyCastle DTLS 1.2 PSK transport, with bounded
-    /// handshake time, cancellation, socket cleanup, and real error handling.
+    /// The BouncyCastle DTLS 1.2 PSK transport, with bounded handshake time,
+    /// cancellation, socket cleanup, and real error handling.
     /// </summary>
     public sealed class DtlsClient : IDtlsSession
     {
@@ -50,8 +51,8 @@ namespace LightFlowSync.Core
             {
                 socket.SendTimeout = 1000;
                 socket.Connect(new IPEndPoint(ip, settings.StreamPort));
-                var peer = new HuePskClient(settings.Username, key, settings.HandshakeTimeoutMs);
-                var transport = new DtlsClientProtocol(new SecureRandom()).Connect(peer, udp);
+                var peer = new HuePskClient(new HuePskIdentity(settings.Username, key), settings.HandshakeTimeoutMs);
+                var transport = new DtlsClientProtocol().Connect(peer, udp);
                 return new DtlsClient(transport, udp, peer);
             }
             catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException)
@@ -106,18 +107,32 @@ namespace LightFlowSync.Core
         {
             private readonly int _timeoutMs;
             public bool Closed { get; private set; }
-            public HuePskClient(string identity, byte[] key, int timeoutMs)
-                : base(new BasicTlsPskIdentity(Encoding.ASCII.GetBytes(identity), key))
+            public HuePskClient(TlsPskIdentity identity, int timeoutMs)
+                : base(new BcTlsCrypto(new SecureRandom()), identity)
             { _timeoutMs = timeoutMs; }
-            public override ProtocolVersion ClientVersion { get { return ProtocolVersion.DTLSv12; } }
-            public override ProtocolVersion MinimumVersion { get { return ProtocolVersion.DTLSv12; } }
-            public override int[] GetCipherSuites() { return new[] { CipherSuiteCode }; }
+            // DTLS 1.2 only, and only the one suite the bridge uses.
+            protected override ProtocolVersion[] GetSupportedVersions() { return ProtocolVersion.DTLSv12.Only(); }
+            protected override int[] GetSupportedCipherSuites() { return new[] { CipherSuiteCode }; }
             public override int GetHandshakeTimeoutMillis() { return _timeoutMs; }
-            public override void NotifyAlertReceived(byte level, byte description)
+            public override void NotifyAlertReceived(short level, short description)
             {
                 if (level == AlertLevel.fatal || description == AlertDescription.close_notify) Closed = true;
                 base.NotifyAlertReceived(level, description);
             }
+        }
+
+        /// <summary>
+        /// The PSK identity. Each read of the key gets a copy, which the
+        /// handshake clears once used; Connect clears the key buffer itself.
+        /// </summary>
+        private sealed class HuePskIdentity : TlsPskIdentity
+        {
+            private readonly byte[] _identity, _key;
+            public HuePskIdentity(string identity, byte[] key) { _identity = Encoding.ASCII.GetBytes(identity); _key = key; }
+            public void SkipIdentityHint() { }
+            public void NotifyIdentityHint(byte[] psk_identity_hint) { }
+            public byte[] GetPskIdentity() { return _identity; }
+            public byte[] GetPsk() { return (byte[])_key.Clone(); }
         }
 
         private sealed class UdpTransport : DatagramTransport

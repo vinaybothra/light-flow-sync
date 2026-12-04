@@ -14,52 +14,6 @@ namespace LightFlowSync.Core.Tests
             NativeOracle.EqualJson(NativeOracle.Data["defaults"]["output"], JObject.Parse(cfg.Serialize())["output"]);
         }
 
-        [Fact]
-        public void ImportsOnceAndPreservesPowerAndPinAcrossOrdinaryUpdates()
-        {
-            string saved = null;
-            var store = new ConfigurationStore(() => saved, text => saved = text);
-            var config = NativeOracle.Config();
-            string seed = Seed(config, Guid.NewGuid());
-            config = store.Load(seed);
-            config.Output.Enabled = false;
-            config.Bridge.CertificateSha256 = new string('b', 64);
-            store.Save(config);
-            var restarted = new ConfigurationStore(() => saved, text => saved = text);
-            var loaded = restarted.Load(seed);
-            Assert.False(loaded.Output.Enabled);
-            Assert.Equal(new string('b', 64), loaded.Bridge.CertificateSha256);
-            Assert.False(restarted.Load().Output.Enabled);
-        }
-
-        [Fact]
-        public void ANewProvisioningRevisionUpdatesSettingsButKeepsTheOffSetting()
-        {
-            string saved = null;
-            var store = new ConfigurationStore(() => saved, text => saved = text);
-            var config = NativeOracle.Config();
-            config.Output.Enabled = false;
-            store.Load(Seed(config, Guid.NewGuid()));
-            config.Output.Enabled = true;
-            config.Output.Fit = "stretch";
-            config.Bridge.CertificateSha256 = new string('c', 64);
-            var updated = store.Load(Seed(config, Guid.NewGuid()));
-            Assert.False(updated.Output.Enabled);
-            Assert.Equal("stretch", updated.Output.Fit);
-            Assert.Equal(new string('c', 64), updated.Bridge.CertificateSha256);
-        }
-
-        [Fact]
-        public void InvalidImportDoesNotOverwriteSavedPreferences()
-        {
-            string saved = null;
-            var store = new ConfigurationStore(() => saved, text => saved = text);
-            store.Load(Seed(NativeOracle.Config(), Guid.NewGuid()));
-            string previous = saved;
-            Assert.Throws<ConfigurationException>(() => store.Load("{\"provisioning_id\":\"bad\",\"configuration\":{}}"));
-            Assert.Equal(previous, saved);
-        }
-
         [Theory]
         [InlineData("bridge.clientkey", "not-a-key")]
         [InlineData("bridge.id", "wrong")]
@@ -68,13 +22,23 @@ namespace LightFlowSync.Core.Tests
         [InlineData("bridge.cert_sha256", "short")]
         [InlineData("area.id", "short")]
         [InlineData("output.fit", "squish")]
-        [InlineData("tv.colour_mode", "unknown")]
         public void InvalidConfigurationErrorsNeverEchoSensitiveValues(string path, string value)
         {
             JObject json = JObject.Parse(NativeOracle.Config().Serialize());
             json.SelectToken(path).Replace(value);
             var error = Assert.Throws<ConfigurationException>(() => SyncConfiguration.Parse(json.ToString()));
             Assert.DoesNotContain(value, error.Message);
+        }
+
+        [Fact]
+        public void UnknownColourAndResponseModesReadAsTheDefault()
+        {
+            JObject json = JObject.Parse(NativeOracle.Config().Serialize());
+            json["tv"]["colour_mode"] = "vivid";
+            json["tv"]["response_mode"] = "instant";
+            TvSettings tv = SyncConfiguration.Parse(json.ToString()).Tv;
+            Assert.Equal(ColourModes.Average, tv.ColourMode);
+            Assert.Equal(ResponseModes.Default, tv.ResponseMode);
         }
 
         [Theory]

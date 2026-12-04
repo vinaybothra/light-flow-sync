@@ -9,7 +9,7 @@ namespace LightFlowSync.Core
         public static bool IsValid(string mode) { return mode == Average || mode == Dominant; }
     }
 
-    /// <summary>The existing 7.0.5 response profile, shared by both colour modes.</summary>
+    /// <summary>The response timing, shared by both colour modes.</summary>
     public static class ColourResponse
     {
         public const int SlowMs = 160, UrgentMs = 65, FastMs = 55, SceneCutHoldMs = 180;
@@ -42,7 +42,7 @@ namespace LightFlowSync.Core
 
         public double[][] Apply(EdgeFrame frame, double gain = 1, bool smooth = true, double lift = 1)
         {
-            if (frame.Palettes == null) return _map.Apply(frame.Zones, gain, lift);
+            if (frame.Palettes == null) return _map.ApplyRgb(frame.Rgb, gain, lift);
             if (frame.Palettes.Length != _map.ZoneCount) throw new ArgumentException("Palette geometry differs from the map.");
             if (frame.Sequence != _sequence)
             {

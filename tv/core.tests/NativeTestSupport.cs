@@ -56,12 +56,15 @@ namespace LightFlowSync.Core.Tests
     sealed class VirtualClock : ISyncClock
     {
         private readonly List<KeyValuePair<double, Action>> _events = new List<KeyValuePair<double, Action>>();
+        private readonly double _budget;
+        /// <summary>A test may run up to <paramref name="budget"/> virtual seconds.</summary>
+        public VirtualClock(double budget = 120) { _budget = budget; }
         public double Now { get; private set; }
         public void At(double at, Action action)
         { _events.Add(new KeyValuePair<double, Action>(at, action)); _events.Sort((a, b) => a.Key.CompareTo(b.Key)); }
         public void Advance(double target)
         {
-            if (target > 120) throw new InvalidOperationException("Virtual test exceeded its time budget.");
+            if (target > _budget) throw new InvalidOperationException("Virtual test exceeded its time budget.");
             while (_events.Count > 0 && _events[0].Key <= target)
             {
                 var next = _events[0]; _events.RemoveAt(0);
