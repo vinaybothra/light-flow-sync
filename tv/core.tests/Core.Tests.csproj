@@ -8,6 +8,8 @@
     <IsPackable>false</IsPackable>
     <Nullable>disable</Nullable>
     <RootNamespace>LightFlowSync.Core.Tests</RootNamespace>
+    <!-- Restore exactly the package versions in packages.lock.json. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
