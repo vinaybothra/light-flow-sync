@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
-using System.Text;
 using System.Threading;
 using LightFlowSync.Core;
 
@@ -94,10 +92,11 @@ namespace LightFlowSync.Service
             return true;
         }
 
-        static int PointX(ColourSampler sampler, double u)
-        { return Clamp((int)(u * sampler.FullWidth) - sampler.BlockWidth / 2, 0, Math.Max(0, sampler.FullWidth - sampler.BlockWidth)); }
-        static int PointY(ColourSampler sampler, double v)
-        { return Clamp((int)(v * sampler.FullHeight) - sampler.BlockHeight / 2, 0, Math.Max(0, sampler.FullHeight - sampler.BlockHeight)); }
+        static int PointX(ColourSampler sampler, double u) { return BlockAt(u, sampler.FullWidth, sampler.BlockWidth); }
+        static int PointY(ColourSampler sampler, double v) { return BlockAt(v, sampler.FullHeight, sampler.BlockHeight); }
+        /// The corner of a block centred at <paramref name="fraction"/> of the sampler space, kept inside it.
+        static int BlockAt(double fraction, int full, int block)
+        { return Clamp((int)(fraction * full) - block / 2, 0, Math.Max(0, full - block)); }
         const int RoundFailuresBeforeRest = 24, RestSeconds = 30;
 
         static ColourSampler _colourSampler;
@@ -106,8 +105,7 @@ namespace LightFlowSync.Service
         static bool _samplerOnly;
         static string _colourSamplerStatus = "";
         static int _nextRound, _roundFailures;
-        static long _restUntil, _protectedFrames, _protectedEpisodes, _failedRounds;
-        static double _lastPassMs;
+        static long _restUntil;
         /// Whether low input lag was last logged as on; each switch is logged once.
         static bool _lowInputLagLogged;
 
@@ -149,7 +147,6 @@ namespace LightFlowSync.Service
                 {
                     // Never carry colours over from an earlier protected stream.
                     _protectedActive = true;
-                    _protectedEpisodes++;
                     _nextRound = 0;
                     Array.Clear(_pointValid, 0, _pointValid.Length);
                 }
@@ -164,7 +161,7 @@ namespace LightFlowSync.Service
                     if (_pictureShape() == Advanced.PictureShapes.Auto && SlotsForProbe(sampler) && Stopwatch.GetTimestamp() >= _nextProbe)
                     {
                         _nextProbe = Stopwatch.GetTimestamp() + ProbeEveryMs * Stopwatch.Frequency / 1000;
-                        if (!Probe(sampler, log, token)) _failedRounds++;
+                        Probe(sampler, log, token);
                         if (token.IsCancellationRequested) return true;
                     }
                     long started = Stopwatch.GetTimestamp();
@@ -199,7 +196,6 @@ namespace LightFlowSync.Service
                                 : "low input lag no longer reported") + "; waiting " + sampler.SettleMs + " ms per read");
                         }
                         if (!failed) { _roundFailures = 0; continue; }
-                        _failedRounds++;
                         if (++_roundFailures < RoundFailuresBeforeRest) continue;
                         _roundFailures = 0;
                         _restUntil = Stopwatch.GetTimestamp() + RestSeconds * Stopwatch.Frequency;
@@ -208,14 +204,12 @@ namespace LightFlowSync.Service
                     }
                     sampler.Proven();
                     long returned = Stopwatch.GetTimestamp();
-                    _lastPassMs = (returned - started) * 1000.0 / Stopwatch.Frequency;
                     if (AllPointsValid())
                     {
                         byte[] raw = BuildSampledFrame(packet);
                         if (token.IsCancellationRequested || !_running) return true;
                         bool published = publish(hc, vc, packet, null, raw, started / (double)Stopwatch.Frequency,
                             returned / (double)Stopwatch.Frequency, _layoutBottom);
-                        if (published) _protectedFrames++;
                         // The refused full-frame call started the menu's "No picture"
                         // timer; a sampled frame is a picture and clears it.
                         status?.Attempt(true, published, returned / (double)Stopwatch.Frequency);
@@ -346,10 +340,8 @@ namespace LightFlowSync.Service
             {
                 int at = kept[p];
                 pointZone[p] = at;
-                pointX[p] = Clamp((int)(u[at] * sampler.FullWidth) - sampler.BlockWidth / 2, 0,
-                    Math.Max(0, sampler.FullWidth - sampler.BlockWidth));
-                pointY[p] = Clamp((int)(v[at] * sampler.FullHeight) - sampler.BlockHeight / 2, 0,
-                    Math.Max(0, sampler.FullHeight - sampler.BlockHeight));
+                pointX[p] = PointX(sampler, u[at]);
+                pointY[p] = PointY(sampler, v[at]);
             }
 
             var before = new int[zones];
@@ -408,52 +400,7 @@ namespace LightFlowSync.Service
                 targets[zone * 3 + 1] = colour.G;
                 targets[zone * 3 + 2] = colour.B;
             }
-            ApplyTemporalSmoothing(targets, packet);
-            var raw = new byte[targets.Length];
-            for (int i = 0; i < raw.Length; i++)
-                raw[i] = (byte)Clamp((int)Math.Round(LinearToSrgb(targets[i]) * 255.0), 0, 255);
-            return raw;
+            return FinishFrame(targets, packet);
         }
-
-#if CAPTURE_MEASUREMENT
-        /// Up to three lines for the diagnostic panel; null until a refusal was seen.
-        static string[] ProtectedStatus()
-        {
-            if (!_colourSamplerTried) return null;
-            if (_colourSampler == null) return new[] { "Protected fallback unavailable: " + _colourSamplerStatus };
-            var colours = new StringBuilder("ring " + (_layoutPoints + 1) / 2 + "/" + _layoutPoints + " cw from top-left:");
-            for (int p = 0; p < _layoutPoints; p += 2)
-            {
-                colours.Append(' ');
-                for (int c = 0; c < 3; c++)
-                    colours.Append(Clamp((int)Math.Round(LinearToSrgb(_pointLinear[p * 3 + c]) * 255.0), 0, 255).ToString("X2"));
-            }
-            return new[]
-            {
-                "Protected fallback: " + _colourSamplerStatus,
-                "sampler frames " + _protectedFrames + " · episodes " + _protectedEpisodes + " · last pass "
-                    + _lastPassMs.ToString("F0", CultureInfo.InvariantCulture) + "ms · failed rounds " + _failedRounds
-                    + (_protectedActive ? " · active" : ""),
-                colours.ToString(),
-            };
-        }
-
-        /// Replaces the tail of the bounded panel report with the fallback's lines.
-        static string MergePanel(string panel, string[] extra)
-        {
-            if (extra == null || extra.Length == 0 || panel == null) return panel;
-            string[] report = panel.Split('\n');
-            int keep = Math.Max(0, Math.Min(report.Length, CaptureMeasurement.PanelLines - extra.Length));
-            var text = new StringBuilder();
-            for (int i = 0; i < keep; i++) text.Append(report[i]).Append('\n');
-            for (int i = 0; i < extra.Length; i++)
-            {
-                if (i > 0) text.Append('\n');
-                text.Append(extra[i].Length <= CaptureMeasurement.PanelColumns
-                    ? extra[i] : extra[i].Substring(0, CaptureMeasurement.PanelColumns - 1) + "…");
-            }
-            return text.ToString();
-        }
-#endif
     }
 }

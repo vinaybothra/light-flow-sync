@@ -31,9 +31,6 @@ namespace LightFlowSync.Service
         {
             base.OnCreate();
             Log("Native Hue service " + PanelProtocol.Version + ": loading settings.");
-#if CAPTURE_MEASUREMENT
-            Log(CaptureMeasurement.Label + ": diagnostic capture accounting is compiled in. Not a release build.");
-#endif
             string stage = "creating settings store";
             try
             {
@@ -165,11 +162,8 @@ namespace LightFlowSync.Service
                     + (edge.Length == 0 ? "" : "\n" + edge)
                     + (sampler.Length == 0 ? "" : "\n" + sampler), sync?.ShutdownReport,
                 sync?.Control.ColourMode, sync?.AreaId, sync?.AreasJson, sync?.AreasError,
-                Volatile.Read(ref _areaRefresh) != 0, sync?.Control.ResponseMode
-#if CAPTURE_MEASUREMENT
-                , capture: runtime?.CaptureReport
-#endif
-                , lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
+                Volatile.Read(ref _areaRefresh) != 0, sync?.Control.ResponseMode,
+                lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
                 brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff,
                 tvOffScene: sync?.TvOffScene, tvOffSceneName: sync?.TvOffSceneName, whenStill: sync?.WhenStill,
                 health: sync?.HealthJson, scenes: sync?.ScenesJson,

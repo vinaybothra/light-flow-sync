@@ -5,8 +5,9 @@ using System.Globalization;
 namespace LightFlowSync.Service
 {
     /// <summary>
-    /// Normal capture wrapper contract, established by SecondCapture. A zero
-    /// return alone is insufficient: the vendor can mask positive failures.
+    /// Checks each full-frame capture result before it is used. A zero return
+    /// alone is insufficient: the vendor can mask positive failures, so the
+    /// returned size and format must match the request too.
     /// This gate runs before copying or publishing and contains no native calls.
     /// Accepted metadata does not prove a new source frame.
     /// </summary>

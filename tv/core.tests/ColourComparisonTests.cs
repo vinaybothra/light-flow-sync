@@ -34,7 +34,7 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void AverageCaptureMatchesActual705SamplerWithAndWithoutPaletteCollection()
+        public void AverageCaptureMatchesTheFrozenSamplerWithAndWithoutPaletteCollection()
         {
             var oracle = CaptureOracle;
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
@@ -56,7 +56,7 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void SharedGamutProjectionMatchesActual705Sampler()
+        public void SharedGamutProjectionMatchesTheFrozenSampler()
         {
             foreach (var fixture in CaptureOracle["gamut"])
             {

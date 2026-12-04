@@ -18,10 +18,6 @@ namespace LightFlowSync.Service
         public CancellationToken Token { get { return _stop.Token; } }
         public string CaptureTiming { get { return _captureTiming; } }
         public CaptureHealth CaptureHealth { get; }
-#if CAPTURE_MEASUREMENT
-        private volatile string _captureReport = "";
-        public string CaptureReport { get { return _captureReport; } }
-#endif
 
         public NativeRuntime(SyncConfiguration config, Action<SyncConfiguration> save, Action<string> log)
         {
@@ -57,16 +53,7 @@ namespace LightFlowSync.Service
                                 log("Startup " + _captureTiming);
                             }
                             return usable;
-#if CAPTURE_MEASUREMENT
-                        }, (kind, message) =>
-                        {
-                            // The bundled panel reads this bounded text; nothing is sent elsewhere.
-                            if (kind == CaptureMeasurement.PanelKind) _captureReport = message;
-                            log(kind + ": " + message);
-                        }, _stop.Token,
-#else
                         }, (kind, message) => log(kind + ": " + message), _stop.Token,
-#endif
                             () => Sync.Control.Enabled && Sync.State != "error",
                             () => Sync.Control.ColourMode == ColourModes.Dominant, CaptureHealth,
                             Sync.NeedsBottomZones, () => Sync.PictureShape);

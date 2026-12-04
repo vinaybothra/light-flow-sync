@@ -1,7 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 using LightFlowSync.Core;
 
@@ -10,16 +8,12 @@ namespace LightFlowSync.Service
     /// <summary>
     /// Continuous ambilight edge sampler.
     ///
-    /// The probe (Capture.cs) established the capture path on this TV:
-    ///   /usr/lib/libsec-video-capture.so.0
-    ///   int secvideo_api_capture_screen(int w, int h, Info_t *info)  -> 0 on success
-    ///   Info_t { ySize, uvSize, width, height, *pImageY, *pImageUV, colorFormat, _, mode }
-    ///   colorFormat 0 = YUV420, chroma is NV12 (interleaved UV), verified two ways.
-    /// It works for built-in apps and for HDCP-protected HDMI sources alike.
+    /// Full frames come from the firmware's capture library (see
+    /// NativeFrameCapture). Firmware without it, and copy-protected video it
+    /// refuses, use the TV's colour sampler instead (Sampler.Protected.cs).
     ///
-    /// This class is the production path. Differences from the probe:
-    ///   - runs continuously instead of one sweep a minute;
-    ///   - bulk-copies the planes once per frame instead of marshalling per pixel;
+    /// For each captured frame the sampler:
+    ///   - bulk-copies the planes once instead of marshalling per pixel;
     ///   - reads only border regions, not the whole buffer;
     ///   - detects letterbox bars and samples inside them, so bars do not wash the
     ///     colours to black;
@@ -31,19 +25,6 @@ namespace LightFlowSync.Service
     /// </summary>
     static partial class Sampler
     {
-        [DllImport("libdl.so.2")] static extern IntPtr dlopen(string filename, int flags);
-        [DllImport("libdl.so.2")] static extern IntPtr dlsym(IntPtr handle, string symbol);
-        const int RTLD_NOW = 2;
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        delegate int CaptureScreenFunc(int w, int h, IntPtr info);
-
-        static readonly string[] LibPaths =
-        {
-            "/usr/lib/libsec-video-capture.so.0",
-            "/usr/lib/libsec-video-capture.so.0.1.0",
-        };
-
         static volatile bool _running;
         static double[] _smoothedZones;
         static double[] _previousTargets;
@@ -103,225 +84,66 @@ namespace LightFlowSync.Service
                                CancellationToken token, Func<bool> shouldCapture, Func<bool> gatherPalette,
                                CaptureHealth status = null, Func<int, int, bool> needsBottom = null, Func<string> pictureShape = null)
         {
+            Start(needsBottom, pictureShape);
+            NativeFrameCapture capture = NativeFrameCapture.Load(Config.CaptureWidth, Config.CaptureHeight, out string source);
+            if (capture == null)
+            {
+                log("Sampler", "no full-frame capture: " + source);
+                RunSamplerOnly(publish, log, token, shouldCapture, status);
+                return;
+            }
+            using (capture)
+            {
+                log("Sampler", "using " + source + " at " + Config.CaptureWidth + "x" + Config.CaptureHeight);
+                RunFullFrame(capture, publish, log, token, shouldCapture, gatherPalette, status);
+            }
+        }
+
+        /// The settings one run of the sampler reads.
+        static void Start(Func<int, int, bool> needsBottom, Func<string> pictureShape)
+        {
             _running = true;
             _needsBottom = needsBottom ?? ((hCount, vCount) => true);
             _pictureShape = pictureShape ?? (() => Advanced.PictureShapes.Full);
             _captureBottom = true; _capturePublished = false;
+        }
 
-            IntPtr lib = IntPtr.Zero;
-            string usedPath = null;
-            foreach (var p in LibPaths)
-            {
-                lib = dlopen(p, RTLD_NOW);
-                if (lib != IntPtr.Zero) { usedPath = p; break; }
-            }
-            if (lib == IntPtr.Zero)
-            {
-                log("Sampler", "FAIL: libsec-video-capture not loadable");
-                RunSamplerOnly(publish, log, token, shouldCapture, status);
-                return;
-            }
-
-            IntPtr fn = dlsym(lib, "secvideo_api_capture_screen");
-            if (fn == IntPtr.Zero)
-            {
-                log("Sampler", "FAIL: secvideo_api_capture_screen not exported");
-                RunSamplerOnly(publish, log, token, shouldCapture, status);
-                return;
-            }
-            var capture = (CaptureScreenFunc)Marshal.GetDelegateForFunctionPointer(fn, typeof(CaptureScreenFunc));
-
-            // The resolution sweep showed capture cost is fixed, not per-pixel, so the
-            // only remaining lever is a different entry point. video_only may skip the
-            // graphics-plane composite and return sooner. Alternate between the two and
-            // compare, rather than assuming.
-            CaptureScreenFunc captureVideoOnly = null;
-            IntPtr fnVo = dlsym(lib, "secvideo_api_capture_screen_video_only");
-            if (fnVo != IntPtr.Zero)
-                captureVideoOnly = (CaptureScreenFunc)Marshal.GetDelegateForFunctionPointer(fnVo, typeof(CaptureScreenFunc));
-            // "geometry=" is emitted only by builds from 5.7.0 onward. PLAN section 2
-            // warns that timestamps do not tell you which build is running; a field
-            // the previous build cannot produce does.
-            string geometry = Config.ResolutionSweepFrames > 0
-                ? $"sweeping/{Config.ResolutionSweepFrames}f"
-                : $"pinned {Config.ResolutionSweepWidths[0]}x{Config.ResolutionSweepHeights[0]}";
-            log("Sampler", $"using {usedPath} video_only={(captureVideoOnly != null ? "yes" : "no")} " +
-                           $"geometry={geometry}");
-
-            double voMs = 0, scrMs = 0; long voN = 0, scrN = 0;
-            long voFail = 0;
-
-            // Resolution sweep: is the 65ms capture cost per-pixel or fixed? Rotating
-            // the requested geometry answers it in one run. Buffers are sized for the
-            // largest candidate and reused.
-            int[] sweepW = Config.ResolutionSweepWidths;
-            int[] sweepH = Config.ResolutionSweepHeights;
-            int sweepIdx = 0;
-            var sweepMs = new double[sweepW.Length];
-            var sweepN = new long[sweepW.Length];
-
-            int maxW = 0, maxH = 0;
-            for (int i = 0; i < sweepW.Length; i++)
-            { if (sweepW[i] > maxW) maxW = sweepW[i]; if (sweepH[i] > maxH) maxH = sweepH[i]; }
-
-            int w = sweepW[0], h = sweepH[0];
-            int ySize = maxW * maxH, uvSize = maxW * maxH / 2;
-
-            IntPtr yPtr = IntPtr.Zero, uvPtr = IntPtr.Zero, info = IntPtr.Zero;
+        /// <summary>
+        /// Captures, analyses and publishes full frames until stopped. Copy-protected
+        /// video hands over to the colour sampler while the capture is refused.
+        /// </summary>
+        static void RunFullFrame(IFrameCapture capture, Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish,
+            Action<string, string> log, CancellationToken token, Func<bool> shouldCapture, Func<bool> gatherPalette, CaptureHealth status)
+        {
+            int w = Config.CaptureWidth, h = Config.CaptureHeight;
+            var y = new byte[w * h];
+            var uv = new byte[w * h / 2];
+            int hc = Config.HorizontalZones, vc = Config.VerticalZones;
+            var packet = new byte[(hc + vc) * 2 * 3];
+            ResetTemporalState((hc + vc) * 2);
             var health = new CaptureResultGate();
-            long beginning = Stopwatch.GetTimestamp(), lastReport = beginning;
-            long busyTicks = 0, copyTicks = 0, analyseTicks = 0, publishTicks = 0;
-#if CAPTURE_MEASUREMENT
-            // Opt-in diagnostic build. Observes the loop below; never changes
-            // which call is made, its arguments, pacing or what is published.
-            var measure = new CaptureMeasurement(beginning);
-            ReportMeasurement(measure, log, beginning);
-#endif
+            long beginning = Stopwatch.GetTimestamp(), lastReport = beginning, rejectedAtReport = 0;
+            var frameClock = new Stopwatch();
             int refusals = 0;
-
             try
             {
-                // Each successful allocation is covered even if a later one fails.
-                yPtr = Marshal.AllocHGlobal(ySize);
-                uvPtr = Marshal.AllocHGlobal(uvSize);
-                info = Marshal.AllocHGlobal(23 * 4);
-                var y = new byte[ySize];
-                var uv = new byte[uvSize];
-                int hc = Config.HorizontalZones, vc = Config.VerticalZones;
-                var packet = new byte[(hc + vc) * 2 * 3];
-                ResetTemporalState((hc + vc) * 2);
-                var frameClock = new Stopwatch();
-                var stageClock = new Stopwatch();
-
                 while (_running && !token.IsCancellationRequested)
                 {
                     if (!shouldCapture())
                     {
                         status?.Paused();
-#if CAPTURE_MEASUREMENT
-                        // Paused time ends the active window instead of diluting it.
-                        if (measure.Active && measure.Pause(Stopwatch.GetTimestamp()))
-                            ReportMeasurement(measure, log, Stopwatch.GetTimestamp());
-#endif
                         token.WaitHandle.WaitOne(100);
                         continue;
                     }
                     frameClock.Restart();
-                    if (Config.ResolutionSweepFrames > 0 && health.Accepted > 0
-                        && health.Accepted % Config.ResolutionSweepFrames == 0)
-                    {
-                        sweepIdx = (sweepIdx + 1) % sweepW.Length;
-                        w = sweepW[sweepIdx]; h = sweepH[sweepIdx];
-                    }
-                    for (int i = 0; i < 23; i++) Marshal.WriteInt32(info, i * 4, 0);
-                    Marshal.WriteInt32(info, 0, w * h);
-                    Marshal.WriteInt32(info, 4, w * h / 2);
-                    Marshal.WriteInt32(info, 8, w);
-                    Marshal.WriteInt32(info, 12, h);
-                    Marshal.WriteInt32(info, 16, yPtr.ToInt32());
-                    Marshal.WriteInt32(info, 20, uvPtr.ToInt32());
-
-                    bool useVo = captureVideoOnly != null && Config.CompareVideoOnly
-                                 && (health.Accepted / Math.Max(1, Config.ResolutionSweepFrames)) % 2 == 1;
-                    int ret;
-                    long captureStarted = Stopwatch.GetTimestamp();
-                    try { ret = useVo ? captureVideoOnly(w, h, info) : capture(w, h, info); }
-                    catch (Exception ex) { log("Sampler", $"capture threw {ex.GetType().Name}"); break; }
-                    long captureReturned = Stopwatch.GetTimestamp();
-                    if (useVo && ret != 0) voFail++;
-                    int returnedWidth = Marshal.ReadInt32(info, 8), returnedHeight = Marshal.ReadInt32(info, 12);
-                    int format = Marshal.ReadInt32(info, 24);
-                    int top = 0, bot = 0, rawTop = 0, rawBot = 0;
                     long publishedBefore = health.Published;
-
-                    bool accepted = health.Process(ret, returnedWidth, returnedHeight, format, w, h,
-                        captureStarted, captureReturned, () =>
-                        {
-                            if (token.IsCancellationRequested || !_running) return false;
-                            double captureMs = health.Milliseconds(captureReturned - captureStarted);
-                            sweepMs[sweepIdx] += captureMs; sweepN[sweepIdx]++;
-                            if (useVo) { voMs += captureMs; voN++; } else { scrMs += captureMs; scrN++; }
-
-                            // Invalid metadata never reaches these copies or the mailbox.
-                            stageClock.Restart();
-                            Marshal.Copy(yPtr, y, 0, w * h);
-                            Marshal.Copy(uvPtr, uv, 0, w * h / 2);
-                            copyTicks += stageClock.ElapsedTicks;
-
-                            stageClock.Restart();
-                            rawTop = FindContentTopRaw(y, w, h);
-                            rawBot = FindContentBottomRaw(y, w, h);
-                            top = FindContentTop(y, w, h);
-                            bot = FindContentBottom(y, w, h);
-                            if (bot - top < h / 8) { top = 0; bot = h; }
-                            // Side bars (4:3) only when the picture shape asks for them;
-                            // Full and Cinema keep the whole width, as before.
-                            int left = 0, right = w;
-                            string shape = _pictureShape();
-                            if (shape == Advanced.PictureShapes.Auto || shape == Advanced.PictureShapes.FourThree)
-                            {
-                                left = FindContentLeft(y, w, h, top, bot);
-                                right = FindContentRight(y, w, h, top, bot);
-                                if (right - left < w / 8) { left = 0; right = w; }
-                            }
-                            _fullFrameShape = left > w / 50 ? (bot - top < h * 49 / 50 ? "boxed" : Advanced.PictureShapes.FourThree)
-                                : top > h / 50 ? Advanced.PictureShapes.Cinema : Advanced.PictureShapes.Full;
-                            ColourPalette[] palettes = gatherPalette() ? new ColourPalette[(hc + vc) * 2] : null;
-                            byte[] raw = BuildFrame(y, uv, w, h, top, bot, hc, vc, packet, palettes, left, right);
-                            analyseTicks += stageClock.ElapsedTicks;
-
-                            if (token.IsCancellationRequested || !_running) return false;
-                            // The consumer owns a copy before returning. Call start is
-                            // observable; the actual source presentation time is unknown.
-                            stageClock.Restart();
-                            bool published = publish(hc, vc, packet, palettes, raw,
-                                captureStarted / (double)Stopwatch.Frequency,
-                                captureReturned / (double)Stopwatch.Frequency, CaptureUsesBottom(hc, vc, log));
-                            publishTicks += stageClock.ElapsedTicks;
-                            return published;
-                        });
-                    if (!accepted)
-                    {
-                        long rejected = health.NativeErrors + health.InvalidMetadata;
-                        if (rejected % 50 == 1)
-                            log("Sampler", $"capture rejected ret={ret} output={returnedWidth}x{returnedHeight} format={format} (rejected={rejected})");
-                    }
+                    if (!CaptureOneFrame(capture, w, h, y, uv, hc, vc, packet, health, publish, log, token, gatherPalette,
+                        out int ret, out bool accepted, out double returnedAt))
+                        break;
                     // A stop during the call is not a capture fault.
                     if (_running && !token.IsCancellationRequested)
-                        status?.Attempt(accepted, health.Published != publishedBefore, captureReturned / (double)Stopwatch.Frequency);
-                    busyTicks += frameClock.ElapsedTicks;
-#if CAPTURE_MEASUREMENT
-                    long measureFrom = Stopwatch.GetTimestamp();
-                    measure.Attempt(captureStarted, captureReturned, ret, returnedWidth, returnedHeight, format, accepted,
-                        health.Published, copyTicks, analyseTicks, publishTicks, y, w, h);
-#endif
-                    long now = Stopwatch.GetTimestamp();
-#if CAPTURE_MEASUREMENT
-                    measure.Overhead(now - measureFrom);
-#endif
-                    // This report also runs during continuous invalid output.
-                    if ((now - lastReport) / (double)Stopwatch.Frequency >= Config.StatsIntervalSec)
-                    {
-                        double samples = Math.Max(1, health.Accepted);
-                        log("Stats", health.Describe(now, beginning)
-                            + $" busy={health.Milliseconds(busyTicks) / Math.Max(1, health.Attempts):F3}ms/call"
-                            + $" [copy={health.Milliseconds(copyTicks) / samples:F3} analyse={health.Milliseconds(analyseTicks) / samples:F3}"
-                            + $" publish={health.Milliseconds(publishTicks) / samples:F3}]ms/accepted res={w}x{h}");
-                        var costs = new StringBuilder();
-                        for (int i = 0; i < sweepW.Length; i++)
-                            if (sweepN[i] > 0) costs.Append($"{sweepW[i]}x{sweepH[i]}={sweepMs[i] / sweepN[i]:F3}ms ");
-                        if (costs.Length > 0) log("CaptureCost", costs.ToString().Trim());
-                        if (voN > 0 || scrN > 0)
-                            log("EntryPoint", $"capture_screen={(scrN > 0 ? scrMs / scrN : 0):F3}ms/n={scrN} "
-                                + $"video_only={(voN > 0 ? voMs / voN : 0):F3}ms/n={voN} voFail={voFail}");
-                        if (accepted && (rawBot != bot || rawTop != top))
-                            log("Letterbox", $"run-filter changed the result: raw=[{rawTop},{rawBot}) filtered=[{top},{bot}) "
-                                + $"-> {RowProfile(y, w, h, Math.Min(rawBot, bot) - 4, Math.Max(rawBot, bot) + 4)}");
-#if CAPTURE_MEASUREMENT
-                        ReportMeasurement(measure, log, now);
-#endif
-                        lastReport = now;
-                    }
+                        status?.Attempt(accepted, health.Published != publishedBefore, returnedAt);
+                    ReportStats(health, log, beginning, ref lastReport, ref rejectedAtReport);
 
                     // Copy-protected video: the full-frame call is refused, so follow the
                     // picture through the TV's own colour sampler until it is allowed again.
@@ -331,39 +153,99 @@ namespace LightFlowSync.Service
                              && FollowProtectedPicture(publish, log, token, shouldCapture, hc, vc, packet, status))
                         continue;
 
-                    // Preserve normal pacing and the existing native-error backoff.
-                    // Invalid metadata uses that same backoff, avoiding a retry spin.
+                    // Keep the frame pace. Failed and invalid calls wait a whole frame budget.
                     int remaining = accepted ? Config.FrameBudgetMs - (int)frameClock.ElapsedMilliseconds : Config.FrameBudgetMs;
                     if (remaining > 0 && token.WaitHandle.WaitOne(remaining)) break;
                 }
             }
             finally
             {
-                if (yPtr != IntPtr.Zero) Marshal.FreeHGlobal(yPtr);
-                if (uvPtr != IntPtr.Zero) Marshal.FreeHGlobal(uvPtr);
-                if (info != IntPtr.Zero) Marshal.FreeHGlobal(info);
                 log("Sampler", "stopped " + health.Describe(Stopwatch.GetTimestamp(), beginning));
-#if CAPTURE_MEASUREMENT
-                long ended = Stopwatch.GetTimestamp();
-                measure.Pause(ended);
-                ReportMeasurement(measure, log, ended);
-#endif
             }
         }
 
-#if CAPTURE_MEASUREMENT
-        /// Runs at the statistics interval and when a window closes, never per frame.
-        static void ReportMeasurement(CaptureMeasurement measure, Action<string, string> log, long now)
+        /// <summary>
+        /// One capture call, checked by the result gate and, when accepted,
+        /// analysed and published. False when the call threw: the loop ends.
+        /// </summary>
+        static bool CaptureOneFrame(IFrameCapture capture, int w, int h, byte[] y, byte[] uv, int hc, int vc, byte[] packet,
+            CaptureResultGate health, Func<int, int, byte[], ColourPalette[], byte[], double, double, bool, bool> publish,
+            Action<string, string> log, CancellationToken token, Func<bool> gatherPalette,
+            out int ret, out bool accepted, out double returnedAt)
         {
-            log(CaptureMeasurement.PanelKind, MergePanel(measure.Panel(now), ProtectedStatus()));
-            measure.Detail(now, line => log(CaptureMeasurement.DetailKind, line));
+            long captureStarted = Stopwatch.GetTimestamp();
+            accepted = false; returnedAt = 0;
+            try { ret = capture.Capture(w, h); }
+            catch (Exception ex) { log("Sampler", "capture threw " + ex.GetType().Name); ret = 0; return false; }
+            long captureReturned = Stopwatch.GetTimestamp();
+            returnedAt = captureReturned / (double)Stopwatch.Frequency;
+            int returnedWidth = capture.Width, returnedHeight = capture.Height, format = capture.Format;
+            accepted = health.Process(ret, returnedWidth, returnedHeight, format, w, h, captureStarted, captureReturned, () =>
+            {
+                if (token.IsCancellationRequested || !_running) return false;
+                // Invalid metadata never reaches these copies or the mailbox.
+                capture.CopyTo(y, uv);
+                ColourPalette[] palettes = gatherPalette() ? new ColourPalette[(hc + vc) * 2] : null;
+                byte[] raw = AnalyseFrame(y, uv, w, h, hc, vc, packet, palettes);
+                if (token.IsCancellationRequested || !_running) return false;
+                // The consumer owns a copy before returning. Call start is
+                // observable; the actual source presentation time is unknown.
+                return publish(hc, vc, packet, palettes, raw, captureStarted / (double)Stopwatch.Frequency,
+                    captureReturned / (double)Stopwatch.Frequency, CaptureUsesBottom(hc, vc, log));
+            });
+            if (!accepted)
+            {
+                long rejected = health.NativeErrors + health.InvalidMetadata;
+                if (rejected % 50 == 1)
+                    log("Sampler", "capture rejected ret=" + ret + " output=" + returnedWidth + "x" + returnedHeight
+                        + " format=" + format + " (rejected=" + rejected + ")");
+            }
+            return true;
         }
-#endif
+
+        /// <summary>
+        /// The capture counters, at most every StatsIntervalSec and only when
+        /// calls were rejected since the last line. A healthy capture logs nothing.
+        /// </summary>
+        static void ReportStats(CaptureResultGate health, Action<string, string> log, long beginning,
+            ref long lastReport, ref long rejectedAtReport)
+        {
+            long now = Stopwatch.GetTimestamp();
+            if ((now - lastReport) / (double)Stopwatch.Frequency < Config.StatsIntervalSec) return;
+            lastReport = now;
+            long rejected = health.NativeErrors + health.InvalidMetadata;
+            if (rejected == rejectedAtReport) return;
+            rejectedAtReport = rejected;
+            log("Stats", health.Describe(now, beginning));
+        }
+
+        /// <summary>
+        /// Finds the picture inside any bars, notes its shape for Auto, and builds
+        /// the frame's edge colours.
+        /// </summary>
+        static byte[] AnalyseFrame(byte[] y, byte[] uv, int w, int h, int hc, int vc, byte[] packet, ColourPalette[] palettes)
+        {
+            int top = FindContentTop(y, w, h), bottom = FindContentBottom(y, w, h);
+            if (bottom - top < h / 8) { top = 0; bottom = h; }
+            // Side bars (4:3) only when the picture shape asks for them;
+            // Full and Cinema keep the whole width.
+            int left = 0, right = w;
+            string shape = _pictureShape();
+            if (shape == Advanced.PictureShapes.Auto || shape == Advanced.PictureShapes.FourThree)
+            {
+                left = FindContentLeft(y, w, h, top, bottom);
+                right = FindContentRight(y, w, h, top, bottom);
+                if (right - left < w / 8) { left = 0; right = w; }
+            }
+            _fullFrameShape = left > w / 50 ? (bottom - top < h * 49 / 50 ? "boxed" : Advanced.PictureShapes.FourThree)
+                : top > h / 50 ? Advanced.PictureShapes.Cinema : Advanced.PictureShapes.Full;
+            return BuildFrame(y, uv, w, h, top, bottom, hc, vc, packet, palettes, left, right);
+        }
 
         /// First row from the top starting a run of lit rows. A single-row test is
-        /// defeated by subtitles sitting inside the bottom bar, which is exactly what
-        /// was observed: the detected content area jumped between 268 and 298 rows
-        /// frame to frame. Requiring a run ignores isolated bright bands.
+        /// defeated by subtitles sitting inside the bottom bar: the detected content
+        /// area jumped between 268 and 298 rows frame to frame. Requiring a run
+        /// ignores isolated bright bands.
         static int FindContentTop(byte[] y, int w, int h)
         {
             int run = 0;
@@ -379,6 +261,20 @@ namespace LightFlowSync.Service
         }
 
         /// One past the last row from the bottom ending a run of lit rows.
+        static int FindContentBottom(byte[] y, int w, int h)
+        {
+            int run = 0;
+            for (int row = h - 1; row > h / 2; row--)
+            {
+                if (RowMean(y, w, row) > Config.LetterboxLumaThreshold)
+                {
+                    if (++run >= Config.LetterboxRunRows) return row + run;
+                }
+                else run = 0;
+            }
+            return h;
+        }
+
         /// First column from the left starting a run of lit columns, within the content rows.
         internal static int FindContentLeft(byte[] y, int w, int h, int top, int bottom)
         {
@@ -417,47 +313,6 @@ namespace LightFlowSync.Service
             return n == 0 ? 0 : (int)(sum / n);
         }
 
-        static int FindContentBottom(byte[] y, int w, int h)
-        {
-            int run = 0;
-            for (int row = h - 1; row > h / 2; row--)
-            {
-                if (RowMean(y, w, row) > Config.LetterboxLumaThreshold)
-                {
-                    if (++run >= Config.LetterboxRunRows) return row + run;
-                }
-                else run = 0;
-            }
-            return h;
-        }
-
-
-        /// Unfiltered single-row detection, kept so the run filter cannot mask whatever
-        /// is actually lighting rows inside the bar.
-        static int FindContentTopRaw(byte[] y, int w, int h)
-        {
-            for (int row = 0; row < h / 2; row++)
-                if (RowMean(y, w, row) > Config.LetterboxLumaThreshold) return row;
-            return 0;
-        }
-
-        static int FindContentBottomRaw(byte[] y, int w, int h)
-        {
-            for (int row = h - 1; row > h / 2; row--)
-                if (RowMean(y, w, row) > Config.LetterboxLumaThreshold) return row + 1;
-            return h;
-        }
-
-        /// Per-row mean luma across a row range, so we can see exactly which rows are
-        /// lit and by how much rather than inferring a cause.
-        static string RowProfile(byte[] y, int w, int h, int from, int to)
-        {
-            from = Math.Max(0, from); to = Math.Min(h, to);
-            var sb = new StringBuilder();
-            sb.Append($"rows {from}..{to - 1}: ");
-            for (int row = from; row < to; row++) sb.Append(RowMean(y, w, row)).Append(' ');
-            return sb.ToString().Trim();
-        }
         static int RowMean(byte[] y, int w, int row)
         {
             long sum = 0;
@@ -507,9 +362,18 @@ namespace LightFlowSync.Service
                                   contentTop + (sourceZone + 1) * ch / vc, targets, zone, palettes);
             }
 
+            return FinishFrame(targets, packet);
+        }
+
+        /// <summary>
+        /// The shared end of every frame, captured or sampled: temporal smoothing
+        /// into <paramref name="packet"/>, and the unsmoothed colours as sRGB bytes.
+        /// Both responses come from the same picture, so switching in the sender
+        /// can never consume a frame processed in the old mode.
+        /// </summary>
+        static byte[] FinishFrame(double[] targets, byte[] packet)
+        {
             ApplyTemporalSmoothing(targets, packet);
-            // Carry both responses from the same capture. Switching in the sender
-            // cannot accidentally consume a frame processed in the old mode.
             var raw = new byte[targets.Length];
             for (int i = 0; i < raw.Length; i++)
                 raw[i] = (byte)Clamp((int)Math.Round(LinearToSrgb(targets[i]) * 255.0), 0, 255);
@@ -651,13 +515,6 @@ namespace LightFlowSync.Service
             double dg = Math.Abs(LinearToSrgb(a[i + 1]) - LinearToSrgb(b[i + 1]));
             double db = Math.Abs(LinearToSrgb(a[i + 2]) - LinearToSrgb(b[i + 2]));
             return Math.Max(dr, Math.Max(dg, db));
-        }
-
-        static double SrgbToLinear(double value)
-        {
-            return value <= 0.04045
-                ? value / 12.92
-                : Math.Pow((value + 0.055) / 1.055, 2.4);
         }
 
         static double LinearToSrgb(double value)
