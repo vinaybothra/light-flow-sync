@@ -29,7 +29,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/home-syncing-light.jpg">
-  <img src="docs/images/home-syncing.jpg" alt="The launcher on the TV while sync is on: a map of the room with the colours being sent to each light, and tiles for Area, Colour, Response, Brightness and Help" width="880">
+  <img src="docs/images/home-syncing.jpg" alt="The launcher on the TV while sync is on: the TV with each light of the area drawn as it is, a strip around the screen and two floor lamps with their colour zones, in the colours being sent now, and tiles for Area, Colour, Response, Brightness and Help" width="880">
 </picture>
 
 </div>
@@ -130,9 +130,10 @@ around the TV.
 | **Response** | How quickly the lights react |
 | **Brightness** | How far dark scenes are lifted |
 
-Moving through the options shows a preview. Nothing is saved until you press **OK**, and
-**Back** leaves the setting as it was. While sync is running, the Brightness screen shows
-each level on your lights.
+Moving through the options shows a preview. For Response, a small graph under the TV shows
+the picture cutting between two scenes and how the light follows each cut. Nothing is
+saved until you press **OK**, and **Back** leaves the setting as it was. While sync is
+running, the Brightness screen shows each level on your lights.
 
 <img src="docs/images/settings-brightness.jpg" alt="Brightness picker with a live preview of the highlighted level" width="720">
 

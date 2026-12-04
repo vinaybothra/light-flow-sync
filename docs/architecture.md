@@ -90,7 +90,7 @@ sequenceDiagram
 | **Discover** | mDNS `_hue._tcp.local`. The engine also accepts a typed address; the launcher does not offer that yet |
 | **Trust** | The bridge certificate's subject CN must equal the bridge id. Its SHA-256 fingerprint is pinned at pairing; a later change fails closed |
 | **Pair** | Link button, then `POST /api` with `generateclientkey`. The bridge returns an application key and a stream key |
-| **Area** | `GET /clip/v2/resource/entertainment_configuration` gives each channel's id and position |
+| **Area** | `GET /clip/v2/resource/entertainment_configuration` gives each channel's id and position, and which segment of which light each channel colours. The launcher gets the positions and, per light, the channel of each segment, with no ids, so it can draw every light whole |
 | **Start** | The lights' state is saved, then `PUT …/entertainment_configuration/<id>` with `{"action":"start"}` |
 | **Connect** | DTLS 1.2, `TLS_PSK_WITH_AES_128_GCM_SHA256`, UDP 2100. Identity is the application key, the key is the stream key |
 | **Capture** | Point a sampler slot at a screen position, wait for it to settle, read the block's mean RGB |
