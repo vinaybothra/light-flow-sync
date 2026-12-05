@@ -2,7 +2,7 @@ using System;
 
 namespace LightFlowSync.Core
 {
-    /// <summary>sRGB transfer functions from hue/huesync/mapping.py.</summary>
+    /// <summary>sRGB transfer functions.</summary>
     public static class Colour
     {
         private static readonly double[] SrgbTable = BuildSrgbTable();

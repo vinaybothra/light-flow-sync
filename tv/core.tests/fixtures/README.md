@@ -1,51 +1,41 @@
 # Test fixtures
 
-The engine tests compare the C# port against results recorded from a reference
-implementation. Each fixture is made by a generator in `tv/core.tests/` that runs the
-reference on synthetic input and records the SHA-256 of the source it ran.
+The engine tests compare the C# engine against results recorded from a reference
+implementation. The fixtures are frozen: each records the SHA-256 of the source it was
+made from, and expected values are never adjusted to match the engine.
 
-| Fixture | Generator | Reference it runs |
-| --- | --- | --- |
-| `mapping.json` | `generate_mapping_fixtures.py` | `hue/huesync/mapping.py`, `hue/huesync/huestream.py` |
-| `native.json`, `*.der` | `generate_native_fixtures.py` | `hue/huesync/bridge.py`, `service.py`, `edges.py` |
-| `area-listing.json` | `generate_area_fixtures.py` | `hue/huesync/bridge.py` |
-| `pairing.json` | `generate_pairing_fixtures.py` | `hue/huesync/bridge.py` |
-| `capture-average.json` | `generate_capture_fixtures.py` | The [frozen C# capture reference](../oracle/capture/README.md) |
+| Fixture | Recorded from |
+| --- | --- |
+| `mapping.json` | The earlier Python implementation's mapping and HueStream encoder, which drove real lights |
+| `native.json`, `*.der` | The earlier Python implementation's bridge client, sender loop and edge handling |
+| `area-listing.json` | The earlier Python bridge client's area listing |
+| `pairing.json` | The earlier Python bridge client's pairing |
+| `capture-average.json` | The [frozen C# capture reference](../oracle/capture/README.md), through `generate_capture_fixtures.py` |
 
-No generator loads bridge configuration or credentials. Channel ids, positions,
-colours, the area UUID and the certificates are synthetic.
+No fixture holds bridge configuration or credentials. Channel ids, positions, colours,
+the area UUID and the certificates are synthetic.
 
-## Regenerate and check
-
-From the repository root, with the Python from `hue/requirements-dev.txt`. Use Python
-3.11 (3.9 and 3.10 also match). Python 3.12 changed floating-point summation and can
-change a packet at a rounding boundary, so it is not the oracle toolchain. The capture
-generator also needs the .NET 6 SDK.
+## Check
 
 ```sh
-for g in tv/core.tests/generate_*_fixtures.py; do "$HUESYNC_PYTHON" "$g"; done          # regenerate
-for g in tv/core.tests/generate_*_fixtures.py; do "$HUESYNC_PYTHON" "$g" --check; done  # verify
+python3 tv/core.tests/generate_capture_fixtures.py --check   # needs the .NET 6 SDK
 dotnet test tv/core.tests/Core.Tests.csproj -c Release
 ```
 
-> [!IMPORTANT]
-> CI runs every generator with `--check`. After any change under `hue/huesync/`,
-> regenerate, and review the diff against the Python change. Do not adjust expected
-> values to match the C# port.
-
-`--check` verifies provenance and results. Floating-point comparisons allow an absolute
-error of `1e-12` for host math-library differences. Source hashes, types, structure,
-integer values and complete wire messages must match exactly.
+CI runs both. Floating-point comparisons allow an absolute error of `1e-12` for host
+math-library differences. Types, structure, integer values and complete wire messages
+must match exactly.
 
 Mapping tests read the committed fixtures and need neither Python nor a bridge. The
-full suite also runs the Python mock bridge integration tests.
+full suite also runs the integration tests against the mock bridge
+(`tv/core.tests/mock_bridge.py`).
 
 ## Mapping
 
 Each case contains the raw channel inputs, clamped and fitted placements, frontness,
 perimeter positions, sparse normalised weights, diagnostic output, and a sequence of
 frames. `zones_hex` contains only consecutive 8-bit RGB triples in perimeter order (no
-UDP header). Each frame carries Python's mapped sRGB doubles and the complete HueStream
+UDP header). Each frame carries the reference's mapped sRGB doubles and the complete HueStream
 message, including its sequence byte.
 
 Coverage includes absolute/stretch fitting, the 0.25 stretch threshold, flat axes,
@@ -62,17 +52,15 @@ temporal smoothing live in `tv/service/Sampler.cs`; gamut projection is shared t
 ## Bridge and sender
 
 `native.json` covers channel parsing, light snapshots and restore request bodies,
-unwritten-zone repair, configuration defaults, and the actual Python sender loop under
-a virtual clock. The public `.der` certificates use different subject and issuer names;
-their temporary signing keys are discarded. Regeneration reuses those certificates to
-keep the fixtures deterministic.
+unwritten-zone repair, configuration defaults, and the reference sender loop under a
+virtual clock. The public `.der` certificates use different subject and issuer names;
+their temporary signing keys were discarded.
 
 `FrameRepair` repairs unwritten capture zones in the native mailbox. Pairing and bridge
 trust are described in the [architecture guide](../../../docs/architecture.md#trust-and-secrets);
 measuring on a TV in [docs/development.md](../../../docs/development.md#measuring-on-the-tv).
 
-`area-listing.json` runs Python's `Bridge.entertainment_configurations()` against
-synthetic responses. The C# client must match the GET path, the returned resources and
+`area-listing.json` records the reference's area listing against synthetic responses. The C# client must match the GET path, the returned resources and
 the rejection and empty behaviour.
 
 ## Capture reference and Dominant mode

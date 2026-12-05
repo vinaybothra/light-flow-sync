@@ -1,0 +1,2 @@
+# The mock bridge for the engine's integration tests. Python 3.9.2 or later.
+cryptography==51.0.1

@@ -9,8 +9,8 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>
-    /// HueStream v2 message encoding. A port of `hue/huesync/huestream.py`,
-    /// asserted byte-for-byte against it in the tests.
+    /// HueStream v2 message encoding, asserted byte for byte against recorded
+    /// messages in the tests.
     ///
     /// Layout, big-endian throughout:
     ///

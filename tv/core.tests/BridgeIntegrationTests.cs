@@ -10,7 +10,7 @@ using Xunit;
 
 namespace LightFlowSync.Core.Tests
 {
-    /// <summary>Real HTTPS plus independent OpenSSL DTLS from hue/tests/mock_bridge.py.</summary>
+    /// <summary>Real HTTPS plus independent OpenSSL DTLS from mock_bridge.py.</summary>
     public class BridgeIntegrationTests
     {
         sealed class MockProcess : IDisposable
@@ -22,9 +22,9 @@ namespace LightFlowSync.Core.Tests
             public MockProcess()
             {
                 var root = new DirectoryInfo(AppContext.BaseDirectory);
-                while (root != null && !File.Exists(Path.Combine(root.FullName, "hue", "tests", "mock_bridge.py"))) root = root.Parent;
+                while (root != null && !File.Exists(Path.Combine(root.FullName, "tv", "core.tests", "mock_bridge.py"))) root = root.Parent;
                 if (root == null) throw new InvalidOperationException("Run integration tests from a repository checkout.");
-                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("HUESYNC_PYTHON") ?? "python3")
+                var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("MOCK_BRIDGE_PYTHON") ?? "python3")
                 {
                     RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                     UseShellExecute = false, WorkingDirectory = root.FullName

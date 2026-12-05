@@ -23,9 +23,10 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Removed
 
-- The legacy Python reference under `hue/` no longer has its command-line tool or its
-  control page. It is now only test tooling: the mock bridge and the fixture generators.
-  Nothing on the TV changes.
+- The earlier Python implementation under `hue/` is gone from the repository. The mock
+  bridge the engine tests use moved to `tv/core.tests/`, and the test fixtures it
+  produced are kept as frozen data. The variable for the tests' Python is now
+  `MOCK_BRIDGE_PYTHON`. Nothing on the TV changes.
 
 ## [0.2.1] - 2026-12-04
 

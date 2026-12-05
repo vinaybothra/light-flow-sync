@@ -244,7 +244,7 @@ the service, so the lights and area names are made up.</sub>
 | To build | You need |
 | --- | --- |
 | The package | .NET SDK 6.0.4xx (pinned in `global.json`; the Tizen .NET SDK needs 6.0), Node.js `^20.19.0 \|\| >=22.12.0` (Vite 8; CI uses 22), Python 3.9 or later |
-| The engine tests | The above, Python 3.9.2 or later with the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH`. Regenerating the test fixtures needs Python 3.11 (3.9 and 3.10 also match) |
+| The engine tests | The above, Python 3.9.2 or later with the packages in `tv/core.tests/requirements.txt` for the mock bridge, and OpenSSL 3 on the `PATH` |
 | The bridge probe | Python 3.11 or later |
 
 ### The package
@@ -264,8 +264,8 @@ The launcher also runs in a desktop browser against a built-in mock of the servi
 ### The engine and its tests
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r hue/requirements-dev.txt
-export HUESYNC_PYTHON="$PWD/.venv/bin/python"
+python3 -m venv .venv && .venv/bin/pip install -r tv/core.tests/requirements.txt
+export MOCK_BRIDGE_PYTHON="$PWD/.venv/bin/python"
 dotnet test tv/core.tests/Core.Tests.csproj -c Release
 dotnet build tv/service/Service.csproj -c Release
 ```
@@ -302,9 +302,8 @@ them. Every command and safety check is described in
 | [`tv/service/`](tv/service) | The background service on the TV: colour sampler, settings, bridge session |
 | [`tv/core/`](tv/core) | Portable engine: mapping, colour, HueStream, DTLS, pairing, bridge trust. No TV dependencies |
 | [`tv/shared/`](tv/shared) | The key and value protocol between the launcher and the service |
-| [`tv/core.tests/`](tv/core.tests) | Tests for the engine. They run on a computer |
+| [`tv/core.tests/`](tv/core.tests) | Tests for the engine, with a mock bridge. They run on a computer |
 | [`tv/packaging/`](tv/packaging) | Builds the launcher and the service into one `.wgt` package |
-| [`hue/`](hue) | Legacy Python reference of the protocol. The tests use it as a mock bridge and to generate their fixtures |
 | [`tools/bridge-probe/`](tools/bridge-probe) | Command-line check of a bridge's Entertainment API: pairing, areas, a test stream |
 | [`docs/install.md`](docs/install.md) | Installing, updating and removing the app |
 | [`docs/supported-devices.md`](docs/supported-devices.md) | The supported TVs, Hue Bridges and lights |
@@ -320,7 +319,7 @@ them. Every command and safety check is described in
 | --- | --- | --- |
 | `HUE_BRIDGE_HOST` | bridge probe | Bridge address, instead of `--host` |
 | `HUE_BRIDGE_ID` | bridge probe | Bridge id, instead of `--bridge-id` |
-| `HUESYNC_PYTHON` | engine tests | Python that runs the mock bridge. Defaults to `python3` |
+| `MOCK_BRIDGE_PYTHON` | engine tests | Python that runs the mock bridge. Defaults to `python3` |
 
 > [!IMPORTANT]
 > Pairing credentials are written to a gitignored file with owner-only permissions. Never

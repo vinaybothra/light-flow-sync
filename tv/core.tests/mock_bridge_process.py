@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Expose the unchanged Python mock bridge to the laptop C# integration tests.
+"""Expose the Python mock bridge to the C# integration tests.
 
 stdin/stdout are a private test-control channel. All credentials are the mock's
 public synthetic fixtures, never the user's bridge configuration.
 """
+import hashlib
 import json
 from pathlib import Path
 import socket
@@ -11,16 +12,36 @@ import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "hue"))
-from huesync import bridge as reference  # noqa: E402
-from tests.mock_bridge import MockBridge, openssl_binary, free_port, BRIDGE_ID, USERNAME, CLIENTKEY  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mock_bridge import MockBridge, openssl_binary, free_port, BRIDGE_ID, USERNAME, CLIENTKEY  # noqa: E402
 from cryptography import x509  # noqa: E402
 from cryptography.hazmat.primitives.serialization import Encoding  # noqa: E402
 
 
 def emit(value):
     print(json.dumps(value), flush=True)
+
+
+def expected_restore(light):
+    """The CLIP v2 body that puts one light back as it was, as the engine must send it.
+
+    Colour-temperature lights report both xy and mirek; `mirek_valid` says which is in
+    effect. Brightness and colour go only to a light that was on, because a dimming
+    write switches a light on.
+    """
+    on = bool((light.get("on") or {}).get("on", False))
+    body = {"on": {"on": on}, "dynamics": {"duration": 400}}
+    if on:
+        brightness = (light.get("dimming") or {}).get("brightness")
+        ct = light.get("color_temperature") or {}
+        xy = (light.get("color") or {}).get("xy")
+        if brightness is not None:
+            body["dimming"] = {"brightness": brightness}
+        if ct.get("mirek_valid") and ct.get("mirek") is not None:
+            body["color_temperature"] = {"mirek": ct["mirek"]}
+        elif isinstance(xy, dict):
+            body["color"] = {"xy": dict(xy)}
+    return [light["id"], body]
 
 
 class ObservedMockBridge(MockBridge):
@@ -68,7 +89,7 @@ def main():
         mock.start_stream_endpoint(openssl)
         certificate = x509.load_pem_x509_certificate(Path(mock.cert_path).read_bytes()).public_bytes(Encoding.DER)
         emit(dict(bridge=dict(ip="127.0.0.1", id=BRIDGE_ID, username=USERNAME, clientkey=CLIENTKEY,
-                              cert_sha256=reference.certificate_fingerprint(certificate),
+                              cert_sha256=hashlib.sha256(certificate).hexdigest(),
                               https_port=mock.https_port, stream_port=mock.stream_port),
                   area=dict(id=mock.area["id"], name="Mock area")))
         for line in sys.stdin:
@@ -76,10 +97,7 @@ def main():
             if command == "quit":
                 break
             if command == "state":
-                expected = []
-                client = reference.Bridge("127.0.0.1")
-                client._clip_v2 = lambda method, path, body=None: expected.append([path.rsplit("/", 1)[-1], body])
-                client.restore_light_states([reference._light_state(light) for light in mock.lights.values()])
+                expected = [expected_restore(light) for light in mock.lights.values() if light.get("id")]
                 emit(dict(started=mock.stream_started, stopped=mock.stream_stopped,
                           requests=mock.requests, transitions=mock.transition_zero_lights,
                           light_writes=mock.light_writes, expected_restore=expected,

@@ -1,6 +1,6 @@
 # Licenses and third-party notices
 
-Third-party code in this directory and in `hue/`, with the license each part is used
+Third-party code in this directory, with the license each part is used
 under. Each linked license governs its own component.
 
 ## Included source and packaged libraries
@@ -41,8 +41,8 @@ are not distributed in this repository or in the TV package.
 | [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/17.13.0) | 17.13.0, test tooling | Microsoft .NET Library license (`LICENSE_NET.txt` in that package); component notices also apply |
 | [xUnit.net](https://www.nuget.org/packages/xunit/2.9.3) | 2.9.3, test framework | Apache-2.0 |
 | [xunit.runner.visualstudio](https://www.nuget.org/packages/xunit.runner.visualstudio/3.0.2) | 3.0.2, test adapter | Apache-2.0 |
-| [Python](https://docs.python.org/3/license.html) | Reference client and test harness | Python Software Foundation license and included component notices |
-| [cryptography](https://github.com/pyca/cryptography/tree/51.0.1) | 51.0.1, reference/test cryptography | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
+| [Python](https://docs.python.org/3/license.html) | Test harness (mock bridge) | Python Software Foundation license and included component notices |
+| [cryptography](https://github.com/pyca/cryptography/tree/51.0.1) | 51.0.1, mock bridge certificates | Apache-2.0 OR BSD-3-Clause; downloaded wheels include additional notices |
 | [OpenSSL](https://www.openssl.org/source/license.html) | OpenSSL 3, independent DTLS test peer | Apache-2.0 |
 | [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | Recommended separate TV installer | [GPL-3.0](https://github.com/Apps2Samsung/Apps2Samsung/blob/beta/LICENSE); not shipped in the package, see its own notices |
 | [tizen-community-packages](https://github.com/Apps2Samsung/tizen-community-packages/tree/94f5afbd1564e5e0363f08ece55b2119b9f889a7) | The signed-list generator, run by `.github/workflows/apps2samsung.yml` (adapted from its `templates/independent-repo`); not shipped in the package | [MIT](https://github.com/Apps2Samsung/tizen-community-packages/blob/main/LICENSE), Copyright (c) 2025 Patrick Stel |

@@ -58,7 +58,7 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>
-    /// Port of hue/huesync/mapping.py. Front lights follow a screen region;
+    /// Front lights follow a screen region;
     /// back lights follow a column, ignoring height. The sparse Gaussian
     /// weights are built once per area/geometry/settings change.
     /// </summary>
@@ -186,7 +186,7 @@ namespace LightFlowSync.Core
         /// it. A single row or column of segments (a light tube under the TV, a
         /// gradient floor lamp) does not trace a screen, and neither do several
         /// of them together; when no light traces one, all lights are the
-        /// frame, as in hue/huesync/mapping.py.
+        /// frame.
         /// </summary>
         public static IReadOnlyList<Channel> StretchFrame(IReadOnlyList<Channel> channels)
         {

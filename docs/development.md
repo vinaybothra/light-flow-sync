@@ -12,12 +12,11 @@ Toolchain, conventions and how to run things.
 | Path | What it holds |
 | --- | --- |
 | `docs/` | Design and development notes |
-| `hue/` | Legacy Python reference (an earlier desktop service): generates the engine's test fixtures and runs the mock bridge for the tests |
 | `tools/bridge-probe/` | Command-line check of a bridge (Python) |
 | `tv/core/` | Portable engine (`netstandard2.0`) |
 | `tv/service/` | Background service for the TV (`tizen50`) |
 | `tv/shared/` | Launcher and service protocol |
-| `tv/core.tests/` | Engine tests (`net6.0`, run on a computer) |
+| `tv/core.tests/` | Engine tests (`net6.0`, run on a computer), fixtures and the mock bridge |
 | `tv/build/` | Shared MSBuild targets |
 | `tv/licenses/` | License texts that ship in the package |
 | `tv/app/` | Web launcher (React, TypeScript, Vite) |
@@ -32,16 +31,15 @@ short and links down.
 | Tool | Version | Why |
 | --- | --- | --- |
 | .NET SDK | 6.0.4xx, pinned in `global.json` | The Tizen .NET SDK (`Tizen.NET.Sdk` 1.1.9, `tizen50`) builds the service only with .NET 6 |
-| Python | 3.9.2 or later; 3.11 to regenerate fixtures (3.9 and 3.10 also match) | `cryptography` 51 needs 3.9.2 or later. Python 3.12 changed floating-point summation and can change a fixture packet at a rounding boundary |
+| Python | 3.9.2 or later | Runs the mock bridge. `cryptography` 51 needs 3.9.2 or later |
 | OpenSSL | 3, on the `PATH` | The independent DTLS peer in the integration tests. macOS's own `openssl` is LibreSSL and cannot do it |
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r hue/requirements-dev.txt
-export HUESYNC_PYTHON="$PWD/.venv/bin/python"
+.venv/bin/pip install -r tv/core.tests/requirements.txt
+export MOCK_BRIDGE_PYTHON="$PWD/.venv/bin/python"
 
 dotnet test tv/core.tests/Core.Tests.csproj -c Release     # engine tests
-(cd hue && "$HUESYNC_PYTHON" -m unittest discover -s tests -t .)   # reference tests
 dotnet build tv/service/Service.csproj -c Release           # service package
 ```
 
@@ -49,22 +47,16 @@ The first build downloads the Tizen .NET SDK and reference packages from NuGet. 
 service builds to `tv/service/bin/Release/tizen50/` as a `.tpk`; `tv/packaging/build.sh`
 combines it with the launcher into the installable `.wgt`.
 
-Without OpenSSL 3 the Python integration tests are skipped. Set
-`HUESYNC_REQUIRE_OPENSSL=1`, as CI does, to make that a failure instead.
+The integration tests start the mock bridge (`tv/core.tests/mock_bridge.py`) with that
+Python. It answers HTTPS itself and uses `openssl s_server` as an independent DTLS peer,
+so without OpenSSL 3 those tests fail.
 
 ### Test fixtures
 
-The engine tests compare against JSON fixtures in `tv/core.tests/fixtures/`, made by
-running the Python reference (and, for capture, a frozen copy of an earlier C# sampler).
-After changing anything in `hue/huesync/`, regenerate them and review the diff:
-
-```bash
-for g in tv/core.tests/generate_*_fixtures.py; do "$HUESYNC_PYTHON" "$g"; done
-for g in tv/core.tests/generate_*_fixtures.py; do "$HUESYNC_PYTHON" "$g" --check; done
-```
-
-CI runs every generator with `--check`, so a fixture that no longer matches its source
-fails the build. See [`tv/core.tests/fixtures/README.md`](../tv/core.tests/fixtures/README.md).
+The engine tests compare against JSON fixtures in `tv/core.tests/fixtures/`. They are
+frozen: recorded once from an earlier Python implementation that drove real lights, and
+from a frozen copy of an earlier C# sampler for capture. Do not change expected values
+to match the engine. CI checks the capture fixture against its reference. See [`tv/core.tests/fixtures/README.md`](../tv/core.tests/fixtures/README.md).
 
 > [!IMPORTANT]
 > Some files are third-party code under their own licenses. Keep `tv/licenses/` and
@@ -140,7 +132,7 @@ Keep working notes with device details in `notes/`, which is gitignored.
 ## Conventions
 
 - Branch from `main` (`feature/…`, `fix/…`, `chore/…`) and open a pull request. CI runs
-  the Python reference tests, the fixture checks, the engine tests, the launcher's checks
+  the capture fixture check, the engine tests, the launcher's checks
   and build, and the release package build on every pull request; the package is kept
   as a build artifact for 14 days.
 - Small commits with a message that says what changed and why.

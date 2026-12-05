@@ -1,2 +1,0 @@
-# Python reference and integration tests. Python 3.9.2 or later; see README.md.
-cryptography==51.0.1

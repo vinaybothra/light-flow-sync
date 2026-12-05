@@ -28,7 +28,7 @@ the advisory is published, with credit to you unless you prefer otherwise.
 | --- | --- |
 | The TV app: the service and launcher in `tv/`, the engine in `tv/core/`, the packaging scripts, including how they store the pairing key and verify the bridge | In scope |
 | The bridge probe in `tools/bridge-probe/` | In scope |
-| `hue/`, an earlier desktop service kept as test tooling only. It generates the engine's test fixtures and runs the mock bridge in the tests; it has no command-line tool or web page and is not part of the TV app | Reports accepted; fixed as reference code |
+| The test tooling in `tv/core.tests/`, including the mock bridge. It runs only on a developer's computer, on the loopback interface | Reports accepted |
 | The Hue Bridge firmware, Samsung's TV firmware, and the third-party installer used to sideload the package | Out of scope. Report those to their makers |
 
 ## For people using the app
