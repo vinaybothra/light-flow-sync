@@ -107,7 +107,7 @@ flowchart LR
 Install it once with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free
 installer for Samsung TVs. The [install guide](docs/install.md) walks through each step:
 
-1. Turn on Developer Mode on the TV, with your computer's IP address, and restart the TV.
+1. Turn on Developer Mode on the TV: in **Apps**, highlight **App Settings** at the very bottom, type **1 2 3 4 5**, switch it on with your computer's IP address, and restart the TV.
 2. Get Apps2Samsung for Mac, Windows or Linux.
 3. With Apps2Samsung installed, use these two buttons. The first adds the signed Light Flow
    Sync list (check the key fingerprint in the [guide](docs/install.md#3-add-the-light-flow-sync-list)

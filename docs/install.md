@@ -26,14 +26,31 @@ flowchart LR
 
 ## 1. Turn on Developer Mode on the TV
 
+The TV only opens the Developer Mode window when the code arrives while **App Settings**
+is highlighted, so the order matters.
+
 1. Find your computer's IP address. Apps2Samsung shows it, or look in your computer's
    network settings. It looks like `192.168.1.20`.
-2. On the TV, open **Apps**.
-3. Type **1 2 3 4 5** with the remote's number keys. If your remote has no number keys,
-   use Apps2Samsung's built-in remote, which works without Developer Mode.
-4. Switch **Developer mode** to **On**, type your computer's IP address, and choose **OK**.
-5. Restart the TV for real: hold the power button until the logo appears, or unplug it
+2. On the TV, press **Home** and open **Apps**.
+3. Press **Down** past all the app tiles until **App Settings**, at the very bottom of the
+   screen, is highlighted. Do not open it: leave the highlight on it.
+4. Type **1 2 3 4 5**. If your remote has no number keys, as with the slim Solar remote
+   of recent models, use the keypad of **Apps2Samsung's built-in remote** on your
+   computer, which works without Developer Mode. The remote's own **123** button does
+   not show a number pad on this screen.
+5. In the **Developer mode** window, switch it **On**, type your computer's IP address in
+   **Host PC IP**, and choose **OK**.
+6. Restart the TV for real: hold the power button until the logo appears, or unplug it
    for 30 seconds. Standby is not enough, and installs are refused until the TV restarts.
+
+```mermaid
+flowchart LR
+    A["Home"] --> B["Apps"] --> C["Down to<br/><b>App Settings</b><br/>(highlighted)"] --> D["1 2 3 4 5"] --> E["Developer mode <b>On</b><br/>+ Host PC IP, OK"] --> F["Full restart"]
+```
+
+> [!TIP]
+> If nothing opens after the code, the highlight is not on App Settings. Press **Down**
+> again until it sits on App Settings at the bottom, then send the code again.
 
 > [!NOTE]
 > The IP address you typed must match your computer's address on the day you install or
@@ -118,6 +135,10 @@ Developer Mode must be on, with your computer's current IP address, while you up
 On our 2024 TV, yes: with Developer Mode off and after a full restart, the app still opens
 and syncs. This has been tried on one model only, so if the app disappears from yours,
 turn Developer Mode back on and install again. Turn it on again whenever you update.
+
+To turn it off, follow the same steps as in [section 1](#1-turn-on-developer-mode-on-the-tv):
+App Settings highlighted, the code, switch **Developer mode** to **Off**, and a full
+restart.
 
 ## Removing the app
 
