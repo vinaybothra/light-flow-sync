@@ -29,7 +29,7 @@ Every route needs Developer Mode on (step 1) and installs the same signed packag
 
 | | Requirement |
 | --- | --- |
-| 📺 | A Samsung TV that has the colour sampler. Tested on a 2024 Q60D (Tizen 9.0). Other models: [tell us how it goes](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
+| 📺 | A Samsung TV that has the colour sampler. Tested on a 2024 Q60D (Tizen 9.0); a user reports a 2022 Q70B working. Other models: [tell us how it goes](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
 | 🌉 | A Hue Bridge with an entertainment area made in the Hue app |
 | 💻 | A Mac, Windows or Linux computer on the same network as the TV |
 | 👤 | A free Samsung account, used once to make the signing certificate for your TV |

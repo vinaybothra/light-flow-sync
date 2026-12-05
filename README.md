@@ -41,7 +41,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 
 > [!NOTE]
 > **Early development.** The engine and the launcher build into one installable package,
-> and it has run on one 2024 TV. Expect rough edges, and
+> and it runs on a 2024 Q60D and, from a user's report, a 2022 Q70B. Expect rough edges, and
 > [tell us how it goes on yours](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml).
 
 > [!IMPORTANT]
@@ -98,8 +98,8 @@ flowchart LR
 
 | | Requirement | Tested with |
 | --- | --- | --- |
-| 📺 | A Samsung TV whose video processor exposes the colour sampler, with Developer Mode on | 2024 Q60D, Tizen 9.0 |
-| 🌉 | A Hue Bridge with an entertainment area created in the Hue app | Hue Bridge Pro (`BSB003`) |
+| 📺 | A Samsung TV whose video processor exposes the colour sampler, with Developer Mode on | 2024 Q60D (Tizen 9.0). A user reports a 2022 Q70B working |
+| 🌉 | A Hue Bridge with an entertainment area created in the Hue app | Hue Bridge Pro (`BSB003`). A user reports the Hue Bridge V2 (`BSB002`) working |
 | 💻 | A computer on the same network to install the package | macOS |
 
 ### Install
@@ -394,7 +394,8 @@ instead.
 <br>
 
 If your Samsung TV runs Tizen and its video processor exposes the colour sampler, it
-should. It has been tested on one 2024 model so far. Try it and
+should. It runs on a 2024 Q60D, and a user reports a 2022 Q70B with the Hue Bridge V2
+working. Try it and
 [file a compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml),
 whether it works or not.
 
