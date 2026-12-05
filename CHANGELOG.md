@@ -17,6 +17,9 @@ All notable changes to Light Flow Sync are listed here. The format follows
 - The install guide gives the exact Developer Mode steps (open App Settings, then the
   code), sets out three install routes, updates from the command line with `install`,
   and explains removing the app's entry from the Hue Bridge when uninstalling.
+- The README's "What's next" list now covers other TV brands (LG, Google TV, Android TV,
+  Philips) and other lights as open questions. The installer idea is gone, since
+  Apps2Samsung already installs in a few clicks.
 
 ### Removed
 

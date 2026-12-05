@@ -45,9 +45,9 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 > [tell us how it goes on yours](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml).
 
 > [!IMPORTANT]
-> **Light Flow Sync is built by one person, in spare time.** It is free, with no
-> ads, no account and no tracking, and it can only grow with your support: every new TV it
-> works on has to be bought or borrowed and tested by hand. If it saved you a sync box,
+> **Light Flow Sync is free and open source,** with no ads, no account and no tracking,
+> and it can only grow with your support: every new TV it
+> works on has to be bought or borrowed and set up by hand. If it saved you a sync box,
 > **[❤ sponsor it on GitHub](https://github.com/sponsors/vinaybothra)** or **[☕ buy me a coffee](https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI)** and help fund
 > [what comes next](#whats-next).
 
@@ -432,9 +432,8 @@ part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support the project
 
-Light Flow Sync is free and stays free, with no ads, no account and no tracking. It is
-built by one person, and the next steps cost real money: TVs to test on, and the time to
-make it work on each of them. If it saved you a sync box or a subscription, your support
+Light Flow Sync is free and stays free, with no ads, no account and no tracking. The next
+steps cost real money: TVs to test on, and the time to make it work on each of them. If it saved you a sync box or a subscription, your support
 is what decides how far it goes.
 
 <p>
@@ -449,16 +448,20 @@ is what decides how far it goes.
 
 ### What's next
 
-Planned next, roughly in order. Support decides how soon each one arrives; a 👍 on its
-issue helps decide which comes first.
+Ideas for what comes next. Support decides how soon each one arrives; a 👍 on its issue
+helps decide which comes first.
 
-| Idea | What it would add |
-| --- | --- |
-| 📺 **More Samsung TVs** | Tested and tuned on more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
-| 🧩 **One-click installer** | Our own installer for Mac and Windows that does every step for you. Today Apps2Samsung does the job in a few steps ([install guide](docs/install.md)) |
-| ⚡ **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
-| 🌐 **Other TV brands** | Find out whether the same idea can work on LG (webOS) and Google TV |
-| 💡 **More than Hue** | Look at other lights, such as WLED strips |
+| | Idea | What it would add |
+| --- | --- | --- |
+| 📺 | **More Samsung TVs** | Support for more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
+| ⚡ | **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
+| 🌐 | **Other TV brands** | Sync on LG (webOS), Google TV, Android TV and Philips TVs, which people keep asking for |
+| 💡 | **More lights** | Other light strips and lamps besides Hue, such as WLED |
+
+> [!NOTE]
+> **Other TV brands** and **More lights** are open questions. Each platform decides what an
+> app may see of the picture, and nobody knows yet whether these can work. They will be
+> looked into, with no promise that they will happen.
 
 Not in a position to give? A ⭐ on the repository, or a
 [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)
