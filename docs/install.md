@@ -190,11 +190,15 @@ apps2samsung-cli sources add https://vinaybothra.github.io/light-flow-sync/repos
 apps2samsung-cli install "Light Flow Sync" --tv <tv-ip>
 ```
 
-To update later:
+To update later, install it again. The newer version goes over the old one and your
+pairing and settings are kept:
 
 ```bash
-apps2samsung-cli update "Light Flow Sync" --tv <tv-ip>
+apps2samsung-cli install "Light Flow Sync" --tv <tv-ip>
 ```
+
+`apps2samsung-cli update` does not offer updates for apps from a list you added, so it
+answers "No update" for Light Flow Sync.
 
 A package you [built yourself](../README.md#build-from-source) installs the same way:
 
