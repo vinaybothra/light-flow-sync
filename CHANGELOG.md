@@ -6,6 +6,12 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The legacy Python reference under `hue/` no longer has its command-line tool or its
+  control page. It is now only test tooling: the mock bridge and the fixture generators.
+  Nothing on the TV changes.
+
 ## [0.2.1] - 2026-12-04
 
 ### Added

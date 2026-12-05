@@ -38,7 +38,7 @@ LibreSSL). Set `HUESYNC_REQUIRE_OPENSSL=1` to make that a failure, as CI does.
 
 | Path | What it is |
 | --- | --- |
-| `huesync/` | The reference client and service: pairing, areas, mapping, HueStream encoding, DTLS, and a control page |
+| `huesync/` | The reference client and service: pairing, areas, mapping, HueStream encoding and DTLS |
 | `tests/` | Its tests |
 | `tests/mock_bridge.py` | The mock bridge |
 | `tools/edge_sim.py` | Supplies synthetic TV frames to the integration tests |
@@ -46,16 +46,9 @@ LibreSSL). Set `HUESYNC_REQUIRE_OPENSSL=1` to make that a failure, as CI does.
 All test credentials and responses are synthetic. OpenSSL provides an independent DTLS
 peer, so the client is not tested against itself.
 
-## If you run the service
+## What is not here
 
-Every listener binds `127.0.0.1` unless configured otherwise.
-
-| Listener | Default | To widen it |
-| --- | --- | --- |
-| Control page (no login) | `127.0.0.1:9080` | `huesync run --web-bind <address>`, the `HUESYNC_WEB_BIND` variable, or `web.bind` in the configuration. A warning is logged |
-| Edge frames from the TV | `127.0.0.1:9001` | `input.bind` in the configuration. A warning is logged |
-| Discovery replies to the TV | `127.0.0.1:9003` | Follows `input.bind`; a TV's broadcast is heard only on `0.0.0.0` |
-
-> [!WARNING]
-> The control page can switch and change the lights and has no login. Open it to a
-> network only if everyone on that network may do that.
+The command-line tool and the control page from the desktop days are gone. Nothing in
+this folder is meant to be run on its own any more: the tests and the fixture generators
+use it as a library. The listeners the tests start (edge frames and discovery replies)
+bind `127.0.0.1`.
