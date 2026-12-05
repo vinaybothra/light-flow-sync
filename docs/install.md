@@ -15,6 +15,16 @@ flowchart LR
     D --> E["5. Open the app<br/>and pair the bridge"]
 ```
 
+## Choose your route
+
+| Route | For | How |
+| --- | --- | --- |
+| 🟢 **Simple** | Most people | The Apps2Samsung app on your computer, with the Light Flow Sync list. This guide, steps 1 to 5 |
+| 🟡 **Command line** | People comfortable in a terminal | The same steps with `apps2samsung-cli`. See [Using the Apps2Samsung command line](#if-something-goes-wrong) at the end of this guide |
+| 🔴 **Advanced** | When Apps2Samsung does not work for you | Samsung's own Tizen Studio. A large download and many more steps. See [Without Apps2Samsung](#if-something-goes-wrong) at the end of this guide |
+
+Every route needs Developer Mode on (step 1) and installs the same signed package.
+
 ## What you need
 
 | | Requirement |
@@ -145,9 +155,19 @@ restart.
 
 ## Removing the app
 
-In Apps2Samsung, pick your TV, find Light Flow Sync in its list of installed apps and
-choose **Uninstall**. This also removes the pairing with the bridge. The lights are left
-as they are.
+1. In Apps2Samsung, pick your TV, find Light Flow Sync in its list of installed apps and
+   choose **Uninstall**. This removes the app, its settings and its copy of the bridge key
+   from the TV. The lights are left as they are.
+2. Remove its entry from your Hue Bridge too. Uninstalling does not tell the bridge, so
+   the app's key stays listed there until you remove it. Sign in at
+   [account.philips-hue.com](https://www.account.philips-hue.com/homes), open
+   **My Philips Hue system**, and under **All applications → Network-based applications**
+   remove **Light Flow Sync**.
+
+> [!WARNING]
+> Remove only the Light Flow Sync entries. Every app that talks to your bridge has an
+> entry there, including the Hue app on your phone and other sync apps, and each one you
+> remove has to be paired again.
 
 ## If something goes wrong
 
