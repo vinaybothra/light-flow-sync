@@ -11,7 +11,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 <a href="https://github.com/vinaybothra/light-flow-sync/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/vinaybothra/light-flow-sync/ci.yml?branch=main&label=CI"></a>
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22c55e"></a>
 <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-f59e0b">
-<img alt="Runs on Tizen 9" src="https://img.shields.io/badge/Tizen-9.0-1428a0">
+<a href="docs/supported-devices.md"><img alt="Supported devices" src="https://img.shields.io/badge/Samsung%20TV-supported%20devices-1428a0"></a>
 <img alt="Hue Entertainment API" src="https://img.shields.io/badge/Hue-Entertainment%20API-7c3aed">
 <a href="#support-the-project"><img alt="Buy me a coffee" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-support-ffdd00"></a>
 </p>
@@ -40,12 +40,12 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 </div>
 
 > [!NOTE]
-> **Early development.** The engine and the launcher build into one installable package,
-> and it runs on a 2024 Q60D and, from a user's report, a 2022 Q70B. Expect rough edges, and
+> **Early development.** Expect rough edges. See the
+> [supported devices](docs/supported-devices.md), and
 > [tell us how it goes on yours](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml).
 
 > [!IMPORTANT]
-> **Light Flow Sync is built by one person, in spare time, on one TV.** It is free, with no
+> **Light Flow Sync is built by one person, in spare time.** It is free, with no
 > ads, no account and no tracking, and it can only grow with your support: every new TV it
 > works on has to be bought or borrowed and tested by hand. If it saved you a sync box,
 > **[❤ sponsor it on GitHub](https://github.com/sponsors/vinaybothra)** or **[☕ buy me a coffee](https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI)** and help fund
@@ -96,11 +96,13 @@ flowchart LR
 
 ### You need
 
-| | Requirement | Tested with |
-| --- | --- | --- |
-| 📺 | A Samsung TV whose video processor exposes the colour sampler, with Developer Mode on | 2024 Q60D (Tizen 9.0). A user reports a 2022 Q70B working |
-| 🌉 | A Hue Bridge with an entertainment area created in the Hue app | Hue Bridge Pro (`BSB003`). A user reports the Hue Bridge V2 (`BSB002`) working |
-| 💻 | A computer on the same network to install the package | macOS |
+| | Requirement |
+| --- | --- |
+| 📺 | A supported Samsung TV, with Developer Mode on |
+| 🌉 | A Hue Bridge Pro or Hue Bridge (second generation), with an entertainment area created in the Hue app |
+| 💻 | A Mac, Windows or Linux computer on the same network, to install the package |
+
+The TVs, bridges and lights are listed in [supported devices](docs/supported-devices.md).
 
 ### Install
 
@@ -304,6 +306,8 @@ them. Every command and safety check is described in
 | [`tv/packaging/`](tv/packaging) | Builds the launcher and the service into one `.wgt` package |
 | [`hue/`](hue) | Legacy Python reference of the protocol. The tests use it as a mock bridge and to generate their fixtures |
 | [`tools/bridge-probe/`](tools/bridge-probe) | Command-line check of a bridge's Entertainment API: pairing, areas, a test stream |
+| [`docs/install.md`](docs/install.md) | Installing, updating and removing the app |
+| [`docs/supported-devices.md`](docs/supported-devices.md) | The supported TVs, Hue Bridges and lights |
 | [`docs/architecture.md`](docs/architecture.md) | How the system is designed and why |
 | [`docs/development.md`](docs/development.md) | Toolchain, conventions and how to run things |
 | [`tv/THIRD_PARTY_NOTICES.md`](tv/THIRD_PARTY_NOTICES.md) | Third-party code in the engine and its licenses |
@@ -393,9 +397,9 @@ instead.
 
 <br>
 
-If your Samsung TV runs Tizen and its video processor exposes the colour sampler, it
-should. It runs on a 2024 Q60D, and a user reports a 2022 Q70B with the Hue Bridge V2
-working. Try it and
+If it is in the [supported devices](docs/supported-devices.md), yes. If not, it may
+still work: a Samsung TV with Tizen 5.0 or newer whose video processor exposes the colour
+sampler should. Try it and
 [file a compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml),
 whether it works or not.
 

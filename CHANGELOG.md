@@ -6,6 +6,18 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Supported devices** (`docs/supported-devices.md`): the supported Samsung TVs (Q60D
+  2024, Q70B 2022), Hue Bridges (Pro and second generation) and lights, what a TV needs,
+  and how to check yours. The README and the install guide link to it.
+
+### Changed
+
+- The install guide gives the exact Developer Mode steps (open App Settings, then the
+  code), sets out three install routes, updates from the command line with `install`,
+  and explains removing the app's entry from the Hue Bridge when uninstalling.
+
 ### Removed
 
 - The legacy Python reference under `hue/` no longer has its command-line tool or its

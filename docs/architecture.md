@@ -42,9 +42,9 @@ following the picture.
 
 | Component | Runs on | Role | State |
 | --- | --- | --- | --- |
-| **Launcher** (`tv/app`) | TV, web runtime | Setup, start and stop, settings, diagnostics. React and TypeScript, driven by the remote | Built, runs on a TV |
-| **Service** (`tv/service`) | TV, .NET | Capture, mapping, bridge session. Keeps running when the launcher closes | Built, runs on a TV |
-| **Core** (`tv/core`) | TV and host tests | Portable logic with no TV dependencies: mapping, colour, protocol, pairing, trust | Built, tested |
+| **Launcher** (`tv/app`) | TV, web runtime | Setup, start and stop, settings, diagnostics. React and TypeScript, driven by the remote | Done |
+| **Service** (`tv/service`) | TV, .NET | Capture, mapping, bridge session. Keeps running when the launcher closes | Done |
+| **Core** (`tv/core`) | TV and host tests | Portable logic with no TV dependencies: mapping, colour, protocol, pairing, trust | Done |
 | **Bridge probe** (`tools/bridge-probe`) | Computer | Runs the bridge-side steps without a TV | Done |
 
 The launcher and the service ship in one hybrid package and share a package id, so one
@@ -135,7 +135,7 @@ firmware offers.
 | Path | Native interface | Used when | What it gives |
 | --- | --- | --- | --- |
 | **Full-frame capture** | `secvideo_api_capture_screen` in `libsec-video-capture.so.0` | The library loads (older firmware) | A whole 640×360 frame, YUV 4:2:0 with NV12 chroma |
-| **Colour sampler** | `ppi_ve_*` in `libvideoenhance.so` | There is no full-frame capture (the tested 2024 TV), or while full-frame capture refuses copy-protected video | The mean colour of a few small blocks |
+| **Colour sampler** | `ppi_ve_*` in `libvideoenhance.so` | There is no full-frame capture (Tizen 9), or while full-frame capture refuses copy-protected video | The mean colour of a few small blocks |
 
 ```mermaid
 flowchart LR
@@ -165,7 +165,7 @@ Each pass asks for a 640×360 frame, at most every 33 ms.
    lights elsewhere in the room.
 
 On some firmware the call is refused (`-4`) for as long as a copy-protected stream
-plays; measured on a 2022 TV with Tizen 6.5. After six refusals in a row the service
+plays, seen on Tizen 6.5. After six refusals in a row the service
 follows the picture with the colour sampler, asks for a full frame again every 2 s, and
 switches back as soon as one is allowed. A TV without the sampler fades the lights
 instead, after the idle time.
@@ -223,7 +223,7 @@ request to the service's app id with the command as extra data, and the reply ca
 the full status. The service answers only its own launcher: the caller's app id must be
 `<package id>.ui`. Keys and values are defined in `tv/shared/PanelProtocol.cs`.
 
-Measured on a 2024 TV (Tizen 9.0, Chromium 120):
+On Tizen 9.0 (Chromium 120):
 
 | Request | Time |
 | --- | --- |
@@ -266,7 +266,7 @@ cancelled when it closes.
 
 A TV is far slower than a computer, so effects are measured on the TV.
 
-| Measured on the same TV | Result |
+| Measured on a Tizen 9.0 TV | Result |
 | --- | --- |
 | Full-screen WebGL 2 shader | 3 to 4 frames a second |
 | CSS on `transform` and `opacity`, small elements | 60 frames a second |
@@ -322,4 +322,4 @@ TV's own device interface on `127.0.0.1` to notice standby.
 | Bridge unreachable during a session | After 20 s of failed reads the session ends (`lost`) and the service reconnects with backoff, finding a moved bridge by mDNS on each attempt and by the public lookup at most once an hour. If the lights could not be restored then, the next session keeps the first snapshot instead of saving sync's own colours |
 | Certificate does not match | Stop before sending; ask for pairing again |
 | Launcher closed | Service continues; reopening shows live state |
-| TV turned off | Measured on a 2024 TV: standby is reported after about 4 s, while the sampler keeps returning frames and the service keeps running for about 20 s before it is frozen without a shutdown call. The power check acts inside that window; without it, the bridge times the stream out and the lights keep their last colour |
+| TV turned off | On Tizen 9.0, standby is reported after about 4 s, while the sampler keeps returning frames and the service keeps running for about 20 s before it is frozen without a shutdown call. The power check acts inside that window; without it, the bridge times the stream out and the lights keep their last colour |

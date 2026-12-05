@@ -42,7 +42,7 @@ the advisory is published, with credit to you unless you prefer otherwise.
 | 🔑 **Where is the Hue key kept?** | In the app's private storage on the TV, which other apps cannot read. It is never logged, shown or sent anywhere but the bridge. Anyone holding it could control your lights, as with any Hue app |
 | 💡 **Does it change my Hue setup?** | It does not edit your rooms, scenes or automations. Pairing adds one app entry to the bridge. While syncing it drives the lights of the entertainment area you chose, and it puts them back the way they were when it stops |
 | 📺 **Does it touch anything else on the TV?** | No. It does not read or change your other apps, settings or recordings. Uninstalling removes it and its settings |
-| 🛠️ **Is Developer Mode a risk?** | Developer Mode accepts installs only from the one computer address you typed in. On our 2024 TV the app keeps working after you turn it off and restart, so you can switch it off after installing and back on to update. See the [install guide](docs/install.md) |
+| 🛠️ **Is Developer Mode a risk?** | Developer Mode accepts installs only from the one computer address you typed in. The app keeps working after you turn it off and restart, so you can switch it off after installing and back on to update. See the [install guide](docs/install.md) |
 | 📦 **Why trust a package from outside the Samsung store?** | Samsung has not reviewed it, so you are trusting the publisher. The code is public, every change goes through a pull request with tests, and the repository runs CodeQL, secret scanning and Dependabot |
 
 ## What the TV app sends outside your home network

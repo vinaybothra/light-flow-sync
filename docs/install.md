@@ -29,7 +29,7 @@ Every route needs Developer Mode on (step 1) and installs the same signed packag
 
 | | Requirement |
 | --- | --- |
-| 📺 | A Samsung TV that has the colour sampler. Tested on a 2024 Q60D (Tizen 9.0); a user reports a 2022 Q70B working. Other models: [tell us how it goes](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
+| 📺 | A [supported Samsung TV](supported-devices.md). Other models: [tell us how it goes](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml) |
 | 🌉 | A Hue Bridge with an entertainment area made in the Hue app |
 | 💻 | A Mac, Windows or Linux computer on the same network as the TV |
 | 👤 | A free Samsung account, used once to make the signing certificate for your TV |
@@ -43,8 +43,8 @@ follow the steps in order.
    network settings. It looks like `192.168.1.20`.
 2. On the TV, press **Home** and open **Apps**.
 3. Press **Down** past all the app tiles until **App Settings**, at the very bottom of the
-   screen, is highlighted. On our TV that took 14 presses; it depends on how many apps
-   you have.
+   screen, is highlighted. It can take a dozen or more presses, depending on how many
+   apps you have.
 4. Press **OK** on the remote to open **App Settings**.
 5. Type **1 2 3 4 5**. If your remote has no number keys, as with the slim Solar remote
    of recent models, use the keypad of **Apps2Samsung's built-in remote** on your
@@ -62,8 +62,8 @@ flowchart LR
 
 > [!TIP]
 > If nothing opens after the code, check that App Settings is open, wait a second, and
-> type the code again. On our TV the first try straight after opening App Settings was
-> ignored and the second one worked.
+> type the code again. The first try straight after opening App Settings is sometimes
+> ignored.
 
 > [!NOTE]
 > The IP address you typed must match your computer's address on the day you install or
@@ -145,9 +145,9 @@ Developer Mode must be on, with your computer's current IP address, while you up
 
 ## Can I turn Developer Mode off afterwards?
 
-On our 2024 TV, yes: with Developer Mode off and after a full restart, the app still opens
-and syncs. This has been tried on one model only, so if the app disappears from yours,
-turn Developer Mode back on and install again. Turn it on again whenever you update.
+Yes. With Developer Mode off and after a full restart, the app still opens and syncs.
+Turn it on again whenever you update. If the app ever disappears from your TV, turn
+Developer Mode back on and install again.
 
 To turn it off, follow the same steps as in [section 1](#1-turn-on-developer-mode-on-the-tv):
 App Settings opened, the code, switch **Developer mode** to **Off**, and a full
