@@ -1,7 +1,7 @@
 {
   "provenance": {
     "hue/huesync/bridge.py": "3ea88e3cef035ed57f440e96c5c3e5befe88408839e719e95fb16cb4fd07be38",
-    "hue/huesync/service.py": "cce184562515a596e2ad19bd73bc41536378206ab9886f2b48ad00445d853bd6",
+    "hue/huesync/service.py": "0f8d0f3b6bc2c4f7b227af1476f6e82433bc7cda7c132f2848569882db76a9e2",
     "hue/huesync/edges.py": "56ee10f7caa739d2549a9a26cdf1a9444751c816fd0ddd24185d98780c6ea2b1"
   },
   "certificates": [
@@ -3937,11 +3937,6 @@
       "discovery_port": 9003,
       "advertise_ip": null,
       "repair_unwritten_zones": true
-    },
-    "web": {
-      "enabled": true,
-      "port": 9080,
-      "bind": "127.0.0.1"
     },
     "output": {
       "enabled": true,

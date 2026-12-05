@@ -417,12 +417,10 @@ class TestListenersDefaultToLoopback(unittest.TestCase):
     def test_configuration_defaults(self):
         from huesync.config import Config
         cfg = Config()
-        self.assertEqual(cfg.web["bind"], "127.0.0.1")
         self.assertEqual(cfg.input["bind"], "127.0.0.1")
 
     def test_listener_defaults(self):
-        from huesync import discovery, webui
-        self.assertEqual(webui.ControlServer(None).bind, "127.0.0.1")
+        from huesync import discovery
         self.assertEqual(edges.EdgeReceiver().bind, "127.0.0.1")
         self.assertEqual(discovery.DiscoveryResponder().bind, "127.0.0.1")
 

@@ -2,9 +2,7 @@
 
 Everything the service needs to start unattended lives in one JSON file: which
 bridge, which credentials, which entertainment area, and the tuning.  Pairing
-writes it; `huesync run` reads it and needs nothing else.  That is what makes
-"no manual steps after the service starts" achievable -- there is no interactive
-step left in the run path.
+writes it; the service reads it and needs nothing else.
 """
 
 from __future__ import annotations
@@ -18,13 +16,10 @@ DEFAULT_PATH = os.path.join(
     os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
     "lightflowsync", "hue.json")
 
-# Every listener binds the loopback interface unless told otherwise. The control
-# page has no login, and the edge receiver accepts frames from anyone who can
-# reach it, so opening either to the network is a choice the owner makes.
+# Every listener binds the loopback interface unless told otherwise. The edge
+# receiver accepts frames from anyone who can reach it, so opening it to the
+# network is a choice the owner makes.
 LOOPBACK = "127.0.0.1"
-
-# Widens the control page's address without editing the file, e.g. 0.0.0.0.
-WEB_BIND_ENV = "HUESYNC_WEB_BIND"
 
 
 def is_loopback(address: str) -> bool:
@@ -71,18 +66,9 @@ DEFAULTS: Dict[str, Any] = {
         # capture side stops doing it -- it simply never triggers.
         "repair_unwritten_zones": True,
     },
-    # The control page and its API. On by default: without it the only way to
-    # stop the lights is an SSH session, which is the wrong answer when someone
-    # just wants to watch television. It has no login, so it listens on this
-    # host only; `run --web-bind` or HUESYNC_WEB_BIND widens it.
-    "web": {
-        "enabled": True,
-        "port": 9080,
-        "bind": LOOPBACK,
-    },
     "output": {
-        # Whether to drive the lights at all. Persisted, so turning it off from
-        # the control page survives a restart of the service or the host --
+        # Whether to drive the lights at all. Persisted, so turning it off
+        # survives a restart of the service or the host --
         # an off switch that silently turns itself back on is not an off switch.
         "enabled": True,
         # The bridge pushes to Zigbee at 25 Hz. Streaming faster is accepted by
@@ -178,10 +164,6 @@ class Config:
     @property
     def output(self) -> Dict[str, Any]:
         return self.data["output"]
-
-    @property
-    def web(self) -> Dict[str, Any]:
-        return self.data["web"]
 
     @property
     def is_paired(self) -> bool:

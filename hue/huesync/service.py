@@ -25,8 +25,8 @@ import time
 from typing import Callable, List, Optional, Tuple
 
 from . import bridge as bridge_mod
-from . import discovery, edges, huestream, mapping, webui
-from .config import LOOPBACK, Config
+from . import discovery, edges, huestream, mapping
+from .config import Config
 from .dtls import DtlsError, DtlsPskClient
 
 log = logging.getLogger(__name__)
@@ -95,10 +95,7 @@ class SyncService:
     """Owns the whole run loop: bridge session, DTLS, and the 25 Hz sender."""
 
     def __init__(self, config: Config, dry_run: bool = False,
-                 on_frame: Optional[Callable[[List[Tuple[float, float, float]]], None]] = None,
-                 web_bind: Optional[str] = None):
-        # web_bind overrides web.bind for this run only; the control page saves
-        # the configuration, and a one-off override must not end up in it.
+                 on_frame: Optional[Callable[[List[Tuple[float, float, float]]], None]] = None):
         self.config = config
         self.dry_run = dry_run
         self.on_frame = on_frame
@@ -114,11 +111,6 @@ class SyncService:
                 bind=str(config.input["bind"]),
                 advertise=config.input.get("advertise_ip"))
             if config.input.get("respond_to_discovery", True) else None)
-        self.control = (
-            webui.ControlServer(self,
-                                port=int(config.web.get("port", webui.DEFAULT_PORT)),
-                                bind=str(web_bind or config.web.get("bind", LOOPBACK)))
-            if config.web.get("enabled", True) else None)
         self.stats = Stats()
         self._stop = threading.Event()
         # Set means "drive the lights". Cleared releases the entertainment area
@@ -206,8 +198,6 @@ class SyncService:
         self.receiver.start()
         if self.responder is not None:
             self.responder.start()
-        if self.control is not None:
-            self.control.start()
         attempt = 0
         try:
             while not self._stop.is_set():
@@ -228,8 +218,6 @@ class SyncService:
                     if self._stop.wait(delay):
                         break
         finally:
-            if self.control is not None:
-                self.control.stop()
             if self.responder is not None:
                 self.responder.stop()
             self.receiver.stop()
