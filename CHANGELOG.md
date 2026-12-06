@@ -23,6 +23,11 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Changed
 
+- **A black screen no longer blinks the lights.** With Dark scenes set to Go dark or
+  Warm glow, a fully black picture keeps the last colours for 0.75 s, then fades them
+  over 2 s: into the warm glow with Warm glow, to off with Go dark. Short black frames
+  between scenes pass without a flash of darkness.
+  Follow the picture still follows every frame.
 - The code holds release code only. The test-only tools (the measurement reports sent
   to a computer, the effect probe, the test pictures and the test clock) are gone, and
   `build.sh` makes only release packages.

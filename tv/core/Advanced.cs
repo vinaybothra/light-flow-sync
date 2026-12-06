@@ -123,8 +123,8 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>
-    /// The last passes before a picture is packed, in this order: dark scenes,
-    /// flash limiter, night comfort's dimming, each light's max and floor, then
+    /// The last passes before a picture is packed, in this order: the black
+    /// screen hold, dark scenes, flash limiter, night comfort's dimming, each light's max and floor, then
     /// night comfort's warm whites. Works in linear light on sRGB in and out, and
     /// keeps each colour's hue, except that night comfort turns whites warm. One
     /// instance per session; the time-based passes keep their own state.
@@ -136,6 +136,10 @@ namespace LightFlowSync.Core
         public const double DarkOff = 0.02, DarkOn = 0.03;
         public const double GlowEnter = 0.03, GlowLevel = 0.08, GlowAfterSeconds = 0.5, GlowFadeSeconds = 0.4;
         public const double FlashRise = 0.45, FlashWindowSeconds = 0.12, FlashSpreadSeconds = 0.4;
+        /// <summary>A fully black screen keeps the last colours this long, then fades them over BlackFadeSeconds.</summary>
+        public const double BlackHoldSeconds = 0.75, BlackFadeSeconds = 2.0;
+        /// <summary>The linear peak at or below which a channel reads as black: the bar detector's 6/255.</summary>
+        internal static readonly double BlackPeak = Colour.SrgbToLinear(BarDetector.BlackLuma / 255.0);
 
         private bool[] _off;
         private double[][] _lastHue;
@@ -143,6 +147,9 @@ namespace LightFlowSync.Core
         private double _lastNow = double.NaN, _shownMean;
         private bool _limiting;
         private double _flashFrom;
+        /// <summary>The last picture that was not black, in linear light, and when the black screen began.</summary>
+        private double[][] _lit;
+        private double _blackSince = double.NaN, _holdFade;
         /// <summary>How far night comfort has faded in (0 to 1); NaN until the first picture.</summary>
         private double _night = double.NaN;
         private readonly Queue<KeyValuePair<double, double>> _recent = new Queue<KeyValuePair<double, double>>();
@@ -151,6 +158,7 @@ namespace LightFlowSync.Core
         {
             _off = null; _darkSince = double.NaN; _glowFrom = double.NaN;
             _lastNow = double.NaN; _limiting = false; _recent.Clear();
+            _lit = null; _blackSince = double.NaN;
         }
 
         /// <summary>Whether this setup changes anything at all. When not, Apply returns its input untouched.</summary>
@@ -191,8 +199,13 @@ namespace LightFlowSync.Core
                 else _night = night ? Math.Min(1, _night + dt / Advanced.NightComfort.FadeSeconds)
                                     : Math.Max(0, _night - dt / Advanced.NightComfort.FadeSeconds);
                 nightK = _night;
+                bool glow = dark == Advanced.DarkScenes.Glow;
+                // Judged before the hold, so the glow's timer runs from the moment the picture went dark.
+                bool pictureDark = glow && MeanSourcePeak(c, gain, lift) < GlowEnter;
+                bool holding = dark != Advanced.DarkScenes.Follow && HoldThroughBlack(c, now, gain, lift, source, glow);
+                if (dark == Advanced.DarkScenes.Follow) { _lit = null; _blackSince = double.NaN; }
                 if (dark == Advanced.DarkScenes.Dark) GoDark(c, gain, lift); else _off = null;
-                if (dark == Advanced.DarkScenes.Glow) Glow(c, now, gain, lift); else { _darkSince = double.NaN; _glowFrom = double.NaN; }
+                if (glow) Glow(c, now, pictureDark, holding); else { _darkSince = double.NaN; _glowFrom = double.NaN; }
                 if (flash || night) LimitFlash(c, now, dt, source); else { _limiting = false; _recent.Clear(); _shownMean = Mean(c); }
             }
             if (nightK > 0) foreach (double[] x in c) Scale(x, 1 - (1 - Advanced.NightComfort.Scale) * nightK);
@@ -250,13 +263,62 @@ namespace LightFlowSync.Core
             }
         }
 
-        private void Glow(double[][] c, double now, double gain, double lift)
+        private static double MeanSourcePeak(double[][] c, double gain, double lift)
         {
+            if (c.Length == 0) return 1;
             double sum = 0;
             foreach (double[] x in c) sum += SourcePeak(Peak(x), gain, lift);
-            bool dark = c.Length > 0 && sum / c.Length < GlowEnter;
+            return sum / c.Length;
+        }
+
+        /// <summary>
+        /// A fully black screen (every channel at or below 6/255 in the picture
+        /// itself) keeps the last colours for BlackHoldSeconds, then fades them
+        /// over BlackFadeSeconds: to the warm glow when <paramref name="toGlow"/>,
+        /// otherwise to the picture. A short black frame between scenes, or an
+        /// HDMI source changing format, no longer blinks the lights. A picture
+        /// that has faded out (gain zero) is never held. Returns whether the
+        /// hold changed this picture.
+        /// </summary>
+        private bool HoldThroughBlack(double[][] c, double now, double gain, double lift, double[][] source, bool toGlow)
+        {
+            bool live = gain > 1e-6, black = live && c.Length > 0;
+            for (int i = 0; black && i < c.Length; i++)
+                black = source != null && i < source.Length
+                    ? Math.Max(source[i][0], Math.Max(source[i][1], source[i][2])) <= BarDetector.BlackLuma / 255.0
+                    : SourcePeak(Peak(c[i]), gain, lift) <= BlackPeak;
+            if (!black)
+            {
+                _blackSince = double.NaN;
+                if (!live) _lit = null;
+                else
+                {
+                    if (_lit == null || _lit.Length != c.Length) _lit = new double[c.Length][];
+                    for (int i = 0; i < c.Length; i++) _lit[i] = (double[])c[i].Clone();
+                }
+                return false;
+            }
+            if (_lit == null || _lit.Length != c.Length) return false;
+            if (double.IsNaN(_blackSince)) _blackSince = now;
+            double k = Math.Max(0, now - _blackSince - BlackHoldSeconds) / BlackFadeSeconds;
+            if (k >= 1) { _lit = null; return false; }
+            _holdFade = k;
+            for (int i = 0; i < c.Length; i++)
+                for (int k3 = 0; k3 < 3; k3++)
+                {
+                    double to = toGlow ? WarmWhite[k3] * GlowLevel : c[i][k3];
+                    c[i][k3] = _lit[i][k3] + (to - _lit[i][k3]) * k;
+                }
+            return true;
+        }
+
+        private void Glow(double[][] c, double now, bool dark, bool held)
+        {
             if (!dark) { _darkSince = double.NaN; _glowFrom = double.NaN; return; }
             if (double.IsNaN(_darkSince)) _darkSince = now;
+            // While the black screen hold runs, it fades to the glow itself, and the
+            // glow keeps pace, so it is already there when the hold ends.
+            if (held) { _glowFrom = now - GlowFadeSeconds * _holdFade; return; }
             if (now - _darkSince < GlowAfterSeconds) return;
             if (double.IsNaN(_glowFrom)) _glowFrom = now;
             double k = Math.Min(1, (now - _glowFrom) / GlowFadeSeconds);

@@ -231,6 +231,64 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void ABlackScreenHoldsTheLastColoursThenFadesThemOut()
+        {
+            var shaper = new OutputShaper();
+            Func<double, double, double> run = (linear, at) => Peak(shaper.Apply(Grey(2, linear), at, 1, 1, "dark", false, false, null)[0]);
+            Assert.Equal(.5, run(.5, 0), 3);
+            Assert.Equal(.5, run(0, .04), 3);                  // black: the last colours stay
+            Assert.Equal(.5, run(0, .04 + .74), 3);            // for 0.75 s
+            Assert.Equal(.25, run(0, .04 + .75 + 1.0), 2);     // then fade over 2 s, in linear light
+            Assert.Equal(0, run(0, .04 + .75 + 2.0 + .04));    // and are off
+            Assert.Equal(0, run(0, 4));
+        }
+
+        [Fact]
+        public void ABlackScreenInGlowFadesFromTheLastColoursIntoTheGlowWithoutADip()
+        {
+            var shaper = new OutputShaper();
+            shaper.Apply(Grey(2, .5), 0, 1, 1, "glow", false, false, null);
+            double low = 1, last = 0;
+            for (int i = 1; i <= 100; i++)
+            {
+                last = Peak(shaper.Apply(Grey(2, 0), i * .04, 1, 1, "glow", false, false, null)[0]);
+                low = Math.Min(low, last);
+            }
+            Assert.True(low >= OutputShaper.GlowLevel - .002, "never darker than the glow on the way: " + low);
+            Assert.Equal(OutputShaper.GlowLevel, last, 3);
+        }
+
+        [Fact]
+        public void AShortBlackBetweenScenesKeepsTheColoursAndThePictureReturnsAtOnce()
+        {
+            var shaper = new OutputShaper();
+            shaper.Apply(Grey(1, .4), 0, 1, 1, "glow", false, false, null);
+            for (int i = 1; i <= 8; i++) Assert.Equal(.4, Peak(shaper.Apply(Grey(1, 0), i * .04, 1, 1, "glow", false, false, null)[0]), 3);
+            Assert.Equal(.7, Peak(shaper.Apply(Grey(1, .7), .40, 1, 1, "glow", false, false, null)[0]), 3);
+        }
+
+        [Fact]
+        public void FollowAndAFadedOutPictureAreNeverHeld()
+        {
+            var follow = new OutputShaper();
+            follow.Apply(Grey(1, .5), 0, 1, 1, "follow", true, false, null);
+            Assert.Equal(0, Peak(follow.Apply(Grey(1, 0), .04, 1, 1, "follow", true, false, null)[0]));
+            // No picture for a while: the sender's gain has reached zero, and the lights go dark.
+            var faded = new OutputShaper();
+            faded.Apply(Grey(1, .5), 0, 1, 1, "dark", false, false, null);
+            Assert.Equal(0, Peak(faded.Apply(Grey(1, 0), .04, 0, 1, "dark", false, false, null)[0]));
+        }
+
+        [Fact]
+        public void AClockedResponseIsJudgedBlackOnThePictureItselfNotOnTheFollower()
+        {
+            var shaper = new OutputShaper();
+            shaper.Apply(Grey(1, .3), 0, 1, 1, "dark", false, false, null, source: Grey(1, .3));
+            // The follower is still on its way down when the picture is already black.
+            Assert.Equal(.3, Peak(shaper.Apply(Grey(1, .2), .04, 1, 1, "dark", false, false, null, source: Grey(1, 0))[0]), 3);
+        }
+
+        [Fact]
         public void TheFlashLimiterSpreadsASuddenScreenWideRiseButNotFallsOrOrdinaryChanges()
         {
             var shaper = new OutputShaper();
