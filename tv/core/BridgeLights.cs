@@ -73,11 +73,18 @@ namespace LightFlowSync.Core
             return ScenesFor(scenes, groups, lights);
         }
 
+        /// <summary>
+        /// The health report, plus "switches": the dimmer switches with their ids
+        /// (<see cref="DimmerSwitch.ToJson"/>), which the caller takes out before showing it.
+        /// </summary>
         public JObject Health(IReadOnlyList<string> lights, CancellationToken token)
         {
-            return HealthReport(lights, Clip(HttpMethod.Get, "light", null, token), Clip(HttpMethod.Get, "device", null, token),
-                Clip(HttpMethod.Get, "zigbee_connectivity", null, token), Clip(HttpMethod.Get, "device_software_update", null, token),
-                Clip(HttpMethod.Get, "device_power", null, token));
+            JArray devices = Clip(HttpMethod.Get, "device", null, token), lightResources = Clip(HttpMethod.Get, "light", null, token),
+                power = Clip(HttpMethod.Get, "device_power", null, token);
+            JObject report = HealthReport(lights, lightResources, devices,
+                Clip(HttpMethod.Get, "zigbee_connectivity", null, token), Clip(HttpMethod.Get, "device_software_update", null, token), power);
+            report["switches"] = DimmerSwitch.ToJson(SwitchesFrom(lights, lightResources, devices, power, token));
+            return report;
         }
 
         public TimeSpan? SunsetToday(CancellationToken token) { return ParseSunset(Clip(HttpMethod.Get, "geolocation", null, token)); }
@@ -185,7 +192,8 @@ namespace LightFlowSync.Core
             var accessories = new JArray();
             foreach (var pair in battery)
             {
-                if (areaDevices.Contains(pair.Key) || !deviceById.TryGetValue(pair.Key, out JToken device)) continue;
+                // Dimmer switches are listed apart, where they can be turned on or off for sync.
+                if (areaDevices.Contains(pair.Key) || !deviceById.TryGetValue(pair.Key, out JToken device) || DimmerSwitch.IsDimmer(device)) continue;
                 JToken level = pair.Value["power_state"]?["battery_level"];
                 if (level == null || level.Type != JTokenType.Integer) continue;
                 string state = (string)pair.Value["power_state"]?["battery_state"];
@@ -204,8 +212,21 @@ namespace LightFlowSync.Core
             {
                 ["lights"] = lightList,
                 ["accessories"] = accessories,
-                ["bridge"] = new JObject { ["update"] = bridgeOwner != null && update.TryGetValue(bridgeOwner, out JToken b) ? Update((string)b["state"]) : "none" }
+                ["bridge"] = Bridge(bridgeDevice, bridgeOwner != null && update.TryGetValue(bridgeOwner, out JToken b) ? Update((string)b["state"]) : "none")
             };
+        }
+
+        /// <summary>The bridge's update state, model and software version, for Diagnostics. No id or serial.</summary>
+        private static JObject Bridge(JToken device, string update)
+        {
+            var bridge = new JObject { ["update"] = update };
+            JToken product = device?["product_data"];
+            string model = (string)product?["model_id"], name = TvSettings.CleanName((string)product?["product_name"]),
+                software = (string)product?["software_version"];
+            if (model != null && System.Text.RegularExpressions.Regex.IsMatch(model, "^[A-Za-z0-9_-]{1,24}$")) bridge["model"] = model;
+            if (name != null) bridge["product"] = name;
+            if (software != null && System.Text.RegularExpressions.Regex.IsMatch(software, "^[0-9.]{1,32}$")) bridge["software"] = software;
+            return bridge;
         }
 
         private static string Link(string status)

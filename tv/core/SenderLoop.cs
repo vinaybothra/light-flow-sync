@@ -50,7 +50,7 @@ namespace LightFlowSync.Core
         public double HoldUntil { get { lock (_gate) return _holdUntil; } }
         public void SetEnabled(bool enabled) { lock (_gate) _enabled = enabled; }
 
-        private string _whenStill = StillActions.Default;
+        private string _whenStill = StillActions.Keep;
         /// <summary>A StillActions name: what happens once the picture has been still for a while.</summary>
         public string WhenStill { get { lock (_gate) return _whenStill; } }
         public void SetWhenStill(string action)
@@ -61,7 +61,7 @@ namespace LightFlowSync.Core
 
         // The Advanced output passes (see OutputShaper). Every change bumps the
         // version, so a scene the menu holds is drawn again with it.
-        private string _darkScenes = Advanced.DarkScenes.Default;
+        private string _darkScenes = Advanced.DarkScenes.Follow;
         private bool _flashLimit, _night;
         private Dictionary<string, LightLimit> _limits = new Dictionary<string, LightLimit>(StringComparer.OrdinalIgnoreCase);
         private string _previewLight;
@@ -79,6 +79,15 @@ namespace LightFlowSync.Core
         }
         public void SetFlashLimit(bool on) { lock (_gate) { if (_flashLimit != on) { _flashLimit = on; _shapingVersion++; } } }
         public void SetNightActive(bool on) { lock (_gate) { if (_night != on) { _night = on; _shapingVersion++; } } }
+        private int _dimmerLevel = Advanced.DimmerLevels.Default;
+        /// <summary>The dimmer switch's step, in percent of full: scales every light, on top of the Brightness level.</summary>
+        public int DimmerLevel { get { lock (_gate) return _dimmerLevel; } }
+        public double DimmerScale { get { lock (_gate) return _dimmerLevel / 100.0; } }
+        public void SetDimmerLevel(int percent)
+        {
+            if (!Advanced.DimmerLevels.IsValid(percent)) throw new ConfigurationException("Choose a dimmer level from the list.");
+            lock (_gate) { if (_dimmerLevel != percent) { _dimmerLevel = percent; _shapingVersion++; } }
+        }
         /// <summary>Each light's limit, keyed by its entertainment service id (Channel.Light).</summary>
         public void SetLightLimits(IDictionary<string, LightLimit> limits)
         {
@@ -187,8 +196,9 @@ namespace LightFlowSync.Core
         /// <summary>Stopped: cancelled or switched off. Released: no picture for a long time.
         /// Still: the picture stopped moving. Taken: another app now streams to the lights.
         /// Lost: the bridge ended the stream by itself.
-        /// Schedule: the active hours ended.</summary>
-        public const string Stopped = "stopped", Released = "released", Still = "still", Taken = "taken", Lost = "lost", Schedule = "schedule";
+        /// Schedule: the active hours ended. Switch: Off was pressed on the chosen dimmer switch.</summary>
+        public const string Stopped = "stopped", Released = "released", Still = "still", Taken = "taken", Lost = "lost", Schedule = "schedule",
+            Switch = "switch";
     }
 
     /// <summary>
@@ -314,7 +324,7 @@ namespace LightFlowSync.Core
                         int version = control.ShapingVersion;
                         if (held != null && (shown != heldLevel || version != heldVersion))
                         {
-                            double heldGain = lastFade * BrightnessLevels.Scale(shown), heldLift = BrightnessLevels.Lift(shown);
+                            double heldGain = lastFade * BrightnessLevels.Scale(shown) * control.DimmerScale, heldLift = BrightnessLevels.Lift(shown);
                             lastMessage = encoder.Encode(shaper.Apply(BrightnessLevels.Render(held, heldGain, heldLift), now, heldGain, heldLift,
                                 control.DarkScenes, control.FlashLimit, control.NightActive, control.LimitsFor(channels, true), timed: false));
                             heldLevel = shown; heldVersion = version;
@@ -354,7 +364,7 @@ namespace LightFlowSync.Core
                         // Read once per send, so a change in the menu applies to the
                         // next packet without reconnecting or disturbing the response.
                         string brightness = control.Brightness;
-                        double fade = Gain(output, age), gain = fade * BrightnessLevels.Scale(brightness);
+                        double fade = Gain(output, age), gain = fade * BrightnessLevels.Scale(brightness) * control.DimmerScale;
                         double lift = BrightnessLevels.Lift(brightness);
                         string mode = control.ColourMode;
                         responseMode = control.ResponseMode;

@@ -11,7 +11,7 @@ namespace LightFlowSync.Core
     {
         /// <summary>Sunset: the bridge's own slow fade to off. Scene: recall the scene chosen in tv.tv_off_scene.</summary>
         public const string Restore = "restore", Off = "off", Sunset = "sunset", Scene = "scene";
-        public const string Default = Restore;
+        public const string Default = Off;
         public static bool IsValid(string action) { return action == Restore || action == Off || action == Sunset || action == Scene; }
         /// <summary>How long the sunset fade lasts.</summary>
         public const int SunsetMs = 30 * 60 * 1000;
@@ -25,7 +25,7 @@ namespace LightFlowSync.Core
     public static class StillActions
     {
         public const string Keep = "keep";
-        public const string Default = Keep;
+        public const string Default = "fire";
         public static readonly string[] Effects = { "candle", "fire", "underwater", "cosmos", "enchant" };
         public static bool IsValid(string action) { return action == Keep || Array.IndexOf(Effects, action) >= 0; }
         /// <summary>How long the picture must stay still before the effect starts.</summary>

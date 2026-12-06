@@ -29,7 +29,7 @@ export const DETECTED_SHAPES = ['full', 'cinema', 'four_three', 'boxed'] as cons
 export const DARK_SCENES = ['follow', 'dark', 'glow'] as const;
 export const FLASH_LIMITS = ['off', 'on'] as const;
 export const ACTIVE_FROM = ['always', 'sunset', '17:00', '18:00', '19:00', '20:00'] as const;
-export const NIGHT_FROM = ['off', '22:00', '23:00', '00:00'] as const;
+export const NIGHT_FROM = ['off', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00'] as const;
 export const LIGHT_MAX = [100, 80, 60, 40, 20] as const;
 export const LIGHT_FLOOR = [0, 5, 10, 20] as const;
 export const LINK_STATES = ['ok', 'weak', 'lost'] as const;
@@ -60,8 +60,14 @@ export type Latency = {
 /** index: the light's place in the area's fixtures. */
 export type LightHealth = { index: number; name: string; product: string; link: LinkState; update: UpdateState };
 export type Accessory = { name: string; battery: number; low: boolean };
-export type Health = { lights: LightHealth[]; accessories: Accessory[]; bridgeUpdate: UpdateState };
+/** The bridge's model id (BSB002, BSB003), product name and software version; empty when unknown. */
+export type BridgeInfo = { model: string; product: string; software: string };
+export type Health = { lights: LightHealth[]; accessories: Accessory[]; bridgeUpdate: UpdateState; bridge: BridgeInfo };
+/** What Diagnostics shows about the TV. Empty or null where the TV does not say. */
+export type TvDetails = { model: string; year: number | null; firmware: string; resolution: string; network: '' | 'wired' | 'wireless'; tizen: string };
 export type Scene = { id: string; name: string; room: string };
+/** A Hue dimmer switch on the bridge, and whether it steers sync. Battery is null when the bridge does not say. */
+export type DimmerSwitch = { id: string; name: string; on: boolean; battery: number | null; low: boolean };
 
 export interface Setup {
   context: string;
@@ -118,7 +124,13 @@ export interface Status {
   /** "HH:mm" when the active hours open; empty when they never close. */
   syncStarts: string;
   nightActive: boolean;
+  /** The step the dimmer switches left sync's brightness at, 10 to 100 %. */
+  dimmerLevel: number;
+  /** The bridge's dimmer switches. Null until the service has read them. */
+  switches: DimmerSwitch[] | null;
   latency: Latency | null;
+  /** Null until the service has read the TV's details. */
+  tv: TvDetails | null;
   setup: Setup;
 }
 
@@ -199,6 +211,19 @@ function health(json: string): Health | null {
           .map((a) => ({ name: text(a.name) || 'Accessory', battery: a.battery as number, low: a.low === true }))
       : [],
     bridgeUpdate: oneOf(isRecord(h.bridge) ? text(h.bridge.update) : '', UPDATE_STATES, 'none'),
+    bridge: isRecord(h.bridge)
+      ? { model: text(h.bridge.model), product: text(h.bridge.product), software: text(h.bridge.software) }
+      : { model: '', product: '', software: '' },
+  };
+}
+
+function tvDetails(json: string): TvDetails | null {
+  const t: unknown = JSON.parse(json);
+  if (!isRecord(t)) return null;
+  const network = text(t.network);
+  return {
+    model: text(t.model), year: Number.isInteger(t.year) ? (t.year as number) : null, firmware: text(t.firmware),
+    resolution: text(t.resolution), network: network === 'wired' || network === 'wireless' ? network : '', tizen: text(t.tizen),
   };
 }
 
@@ -210,6 +235,17 @@ function limit(item: unknown): LightLimit | null {
   return isRecord(item) && isIndex(item.index) && Number.isInteger(item.max) && Number.isInteger(item.min)
     ? { index: item.index, max: item.max as number, min: item.min as number }
     : null;
+}
+
+function dimmerSwitch(item: unknown): DimmerSwitch | null {
+  if (!isRecord(item) || typeof item.id !== 'string' || !item.id) return null;
+  const battery = Number.isInteger(item.battery) ? Math.max(0, Math.min(100, item.battery as number)) : null;
+  return { id: item.id, name: text(item.name) || 'Dimmer switch', on: item.on !== false, battery, low: item.low === true };
+}
+
+function level(value: string | undefined): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 10 && n <= 100 ? n : 100;
 }
 
 function latency(json: string): Latency | null {
@@ -249,26 +285,29 @@ export function parseStatus(p: Pairs): Status {
     colourMode: oneOf(p.colour_mode, COLOUR_MODES, 'average'),
     responseMode: oneOf(p.response_mode, RESPONSE_MODES, 'output-clocked'),
     brightness: oneOf(p.brightness, BRIGHTNESS_LEVELS, 'standard'),
-    whenTvOff: oneOf(p.when_tv_off, TV_OFF_ACTIONS, 'restore'),
+    whenTvOff: oneOf(p.when_tv_off, TV_OFF_ACTIONS, 'off'),
     tvOffScene: p.tv_off_scene || '',
     tvOffSceneName: p.tv_off_scene_name || '',
-    whenStill: oneOf(p.when_still, STILL_ACTIONS, 'keep'),
+    whenStill: oneOf(p.when_still, STILL_ACTIONS, 'fire'),
     health: cached('health', p.health, health),
     // The service leaves the key out until it has read the scenes, and sends "[]" for none.
     scenes: p.scenes === undefined ? null : list('scenes', p.scenes, scene) ?? NONE,
     lightColours: cached('light_colours', p.light_colours, colours) ?? NO_COLOURS,
     captureProblem: p.capture_problem || '',
     pictureShape: oneOf(p.picture_shape, PICTURE_SHAPES, 'full'),
-    activeFrom: oneOf(p.active_from, ACTIVE_FROM, 'always'),
-    nightFrom: oneOf(p.night_from, NIGHT_FROM, 'off'),
-    darkScenes: oneOf(p.dark_scenes, DARK_SCENES, 'follow'),
-    flashLimit: oneOf(p.flash_limit, FLASH_LIMITS, 'off'),
+    activeFrom: oneOf(p.active_from, ACTIVE_FROM, '17:00'),
+    nightFrom: oneOf(p.night_from, NIGHT_FROM, '18:00'),
+    darkScenes: oneOf(p.dark_scenes, DARK_SCENES, 'glow'),
+    flashLimit: oneOf(p.flash_limit, FLASH_LIMITS, 'on'),
     lightLimits: list('light_limits', p.light_limits, limit) ?? NONE,
     sunsetKnown: p.sunset_known === 'true' ? true : p.sunset_known === 'false' ? false : null,
     shapeDetected: p.shape_detected ? oneOf<DetectedShape | ''>(p.shape_detected, DETECTED_SHAPES, '') || null : null,
     syncStarts: p.sync_starts || '',
     nightActive: p.night_active === 'true',
+    dimmerLevel: level(p.dimmer_level),
+    switches: p.switches === undefined ? null : list('switches', p.switches, dimmerSwitch) ?? NONE,
     latency: cached('latency', p.latency, latency),
+    tv: cached('tv', p.tv, tvDetails),
     setup: {
       context: p.setup_context || '',
       stage: oneOf(p.setup_stage, SETUP_STAGES, 'ready'),

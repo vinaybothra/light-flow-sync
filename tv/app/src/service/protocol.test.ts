@@ -9,13 +9,13 @@ describe('parseStatus', () => {
     expect(s.colourMode).toBe('average');
     expect(s.responseMode).toBe('output-clocked');
     expect(s.brightness).toBe('standard');
-    expect(s.whenTvOff).toBe('restore');
-    expect(s.whenStill).toBe('keep');
+    expect(s.whenTvOff).toBe('off');
+    expect(s.whenStill).toBe('fire');
     expect(s.pictureShape).toBe('full');
-    expect(s.activeFrom).toBe('always');
-    expect(s.nightFrom).toBe('off');
-    expect(s.darkScenes).toBe('follow');
-    expect(s.flashLimit).toBe('off');
+    expect(s.activeFrom).toBe('17:00');
+    expect(s.nightFrom).toBe('18:00');
+    expect(s.darkScenes).toBe('glow');
+    expect(s.flashLimit).toBe('on');
     expect(s.areas).toEqual([]);
     expect(s.health).toBeNull();
     expect(s.scenes).toBeNull();
@@ -36,13 +36,13 @@ describe('parseStatus', () => {
     expect(s.colourMode).toBe('average');
     expect(s.responseMode).toBe('output-clocked');
     expect(s.brightness).toBe('standard');
-    expect(s.whenTvOff).toBe('restore');
-    expect(s.whenStill).toBe('keep');
+    expect(s.whenTvOff).toBe('off');
+    expect(s.whenStill).toBe('fire');
     expect(s.pictureShape).toBe('full');
-    expect(s.activeFrom).toBe('always');
-    expect(s.nightFrom).toBe('off');
-    expect(s.darkScenes).toBe('follow');
-    expect(s.flashLimit).toBe('off');
+    expect(s.activeFrom).toBe('17:00');
+    expect(s.nightFrom).toBe('18:00');
+    expect(s.darkScenes).toBe('glow');
+    expect(s.flashLimit).toBe('on');
     expect(s.setup.stage).toBe('ready');
     expect(s.shapeDetected).toBeNull();
   });
@@ -55,6 +55,11 @@ describe('parseStatus', () => {
     expect(s.activeFrom).toBe('19:00');
     expect(s.setup.stage).toBe('bridges');
     expect(s.shapeDetected).toBe('cinema');
+  });
+
+  it('knows every night comfort start, from 18:00 to 00:00', () => {
+    for (const h of ['18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00']) expect(parseStatus({ night_from: h }).nightFrom).toBe(h);
+    expect(parseStatus({ night_from: '17:00' }).nightFrom).toBe('18:00');
   });
 
   it('reads bad JSON as empty instead of throwing', () => {
@@ -106,6 +111,21 @@ describe('parseStatus', () => {
   it('accepts only short lists of hex colours', () => {
     expect(parseStatus({ light_colours: 'ff0000,00ff00' }).lightColours).toEqual(['#ff0000', '#00ff00']);
     expect(parseStatus({ light_colours: 'ff0000,red' }).lightColours).toEqual([]);
+  });
+
+  it('reads the dimmer switches and the step they left sync at', () => {
+    const none = parseStatus({});
+    expect(none.dimmerLevel).toBe(100);
+    expect(none.switches).toBeNull();
+    const s = parseStatus({ dimmer_level: '45', switches: '[{"id":"sw","name":"Hall","on":false,"battery":130,"low":true},{"name":"no id"},{"id":"x"}]' });
+    expect(s.dimmerLevel).toBe(45);
+    expect(s.switches).toEqual([
+      { id: 'sw', name: 'Hall', on: false, battery: 100, low: true },
+      { id: 'x', name: 'Dimmer switch', on: true, battery: null, low: false },
+    ]);
+    expect(parseStatus({ dimmer_level: '5' }).dimmerLevel).toBe(100);
+    expect(parseStatus({ dimmer_level: '33.5' }).dimmerLevel).toBe(100);
+    expect(parseStatus({ switches: '[]' }).switches).toEqual([]);
   });
 
   it('gives back the same objects while a field does not change', () => {

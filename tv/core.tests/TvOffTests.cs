@@ -170,7 +170,7 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void TheChoiceIsSavedAndUnknownNamesReadAsRestore()
+        public void TheChoiceIsSavedAndUnknownNamesReadAsTheDefault()
         {
             var clock = new VirtualClock();
             using var frames = new FrameMailbox();
@@ -188,9 +188,9 @@ namespace LightFlowSync.Core.Tests
             var cfg = NativeOracle.Config();
             var json = JObject.Parse(cfg.Serialize());
             json["tv"]["when_tv_off"] = "dim-slowly";
-            Assert.Equal(TvOffActions.Restore, SyncConfiguration.Parse(json.ToString()).Tv.WhenTvOff);
-            json["tv"]["when_tv_off"] = "off";
             Assert.Equal(TvOffActions.Off, SyncConfiguration.Parse(json.ToString()).Tv.WhenTvOff);
+            json["tv"]["when_tv_off"] = "restore";
+            Assert.Equal(TvOffActions.Restore, SyncConfiguration.Parse(json.ToString()).Tv.WhenTvOff);
         }
 
         [Fact]

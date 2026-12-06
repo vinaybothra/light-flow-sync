@@ -101,8 +101,8 @@ export function activeLabel(value: ActiveFrom): Short {
 }
 
 export function nightLabel(value: NightFrom): Short {
-  if (value === 'off') return { title: 'Off', desc: 'The same brightness all night.', short: 'Off' };
-  return { title: 'From ' + value, desc: `Dimmer and calmer from ${value} until 6:00.`, short: 'From ' + value };
+  if (value === 'off') return { title: 'Off', desc: 'The same brightness and colours all night.', short: 'Off' };
+  return { title: 'From ' + value, desc: `Dimmer, warmer and calmer from ${value} until 6:00.`, short: 'From ' + value };
 }
 
 /** "Max 60 % · Floor 10 %", or "Full range". */

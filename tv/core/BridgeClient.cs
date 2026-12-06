@@ -34,18 +34,25 @@ namespace LightFlowSync.Core
         // The last certificate check's failure, written on a TLS thread and read
         // by the request that failed. A later check that passes clears it.
         private volatile Exception _trustFailure;
+        // Each long-lived event stream gets its own pinned handler, so it never
+        // holds up the requests a session makes.
+        private readonly Func<HttpMessageHandler> _newHandler;
 
         public BridgeClient(BridgeSettings settings, BridgeTrust trust, Action<string> log = null)
         {
             _settings = settings;
             _log = log ?? (_ => { });
-            var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false };
-            handler.ServerCertificateCustomValidationCallback = (request, cert, chain, errors) =>
+            _newHandler = () =>
             {
-                try { trust.Verify(cert == null ? null : cert.RawData); _trustFailure = null; return true; }
-                catch (Exception ex) { _trustFailure = ex; return false; }
+                var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false };
+                handler.ServerCertificateCustomValidationCallback = (request, cert, chain, errors) =>
+                {
+                    try { trust.Verify(cert == null ? null : cert.RawData); _trustFailure = null; return true; }
+                    catch (Exception ex) { _trustFailure = ex; return false; }
+                };
+                return handler;
             };
-            _http = CreateHttp(handler);
+            _http = CreateHttp(_newHandler());
         }
 
         // Injectable HTTP for request/response oracle tests; production always
@@ -54,7 +61,15 @@ namespace LightFlowSync.Core
         {
             _settings = settings;
             _log = log ?? (_ => { });
+            _newHandler = () => new SharedHandler(handler);
             _http = CreateHttp(handler);
+        }
+
+        /// <summary>Lets a test's one handler serve several clients without being disposed by them.</summary>
+        private sealed class SharedHandler : DelegatingHandler
+        {
+            public SharedHandler(HttpMessageHandler inner) : base(inner) { }
+            protected override void Dispose(bool disposing) { }
         }
 
         private HttpClient CreateHttp(HttpMessageHandler handler)

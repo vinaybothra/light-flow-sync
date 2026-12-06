@@ -248,7 +248,7 @@ export function App({ client }: { client: ServiceClient }) {
     engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff, status.whenStill].join(' '),
     advanced: status && [status.pictureShape, status.activeFrom, status.nightFrom, status.darkScenes, status.flashLimit,
       JSON.stringify(status.lightLimits), 'sunset=' + status.sunsetKnown, 'shape=' + status.shapeDetected, 'starts=' + status.syncStarts,
-      'night=' + status.nightActive].join(' '),
+      'night=' + status.nightActive, 'dimmer=' + status.dimmerLevel + ' ' + (status.switches ?? []).map((d) => (d.on ? 'on' : 'off')).join(',')].join(' '),
     lightColours: status?.lightColours.join(','),
     appearance: theme + ' calm=' + (readSetting(STORAGE.calm) ?? 'unset') + ' stored=' + (readSetting(STORAGE.theme) ?? 'unset'),
     latency: status?.latency,
@@ -258,6 +258,8 @@ export function App({ client }: { client: ServiceClient }) {
     warning: status?.warning,
     error: status?.error,
     captureProblem: status?.captureProblem,
+    tv: status?.tv,
+    bridge: status?.health?.bridge,
   })));
 
   const screen = !status || offline

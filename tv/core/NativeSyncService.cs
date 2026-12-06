@@ -105,6 +105,7 @@ namespace LightFlowSync.Core
             Control.SetWhenStill(config.Tv.WhenStill);
             Control.SetDarkScenes(config.Tv.DarkScenes);
             Control.SetFlashLimit(config.Tv.FlashLimit == Advanced.FlashLimit.On);
+            Control.SetDimmerLevel(config.Tv.DimmerLevel);
             ApplyLightLimits();
             UpdateSchedule(true);
         }
@@ -601,6 +602,7 @@ namespace LightFlowSync.Core
                     _error = "";
                     startup.Begin("first frame");
                     var watch = new TakeoverWatch(bridge, areaId, _background, token);
+                    SwitchWatch dimmer = StartSwitchWatch(bridge, lights.Ids, token);
                     Latency.Reset();
                     stats = new SenderLoop(_clock).Run(transport, _frames, lights.Channels, areaId,
                         _config.Output, Control, token, _log, () =>
@@ -611,7 +613,7 @@ namespace LightFlowSync.Core
                             RefreshHealth();
                         }, colours => _lightColours = new LightSnapshot(areaId, colours), now =>
                             // The active hours closing ends the session and gives the lights back.
-                            !UpdateSchedule(false) ? SessionEnd.Schedule : watch.Check(now), Latency);
+                            !UpdateSchedule(false) ? SessionEnd.Schedule : dimmer?.Check() ?? watch.Check(now), Latency);
                 }
                 finally
                 {
@@ -666,10 +668,13 @@ namespace LightFlowSync.Core
                 else
                 {
                     if (resting && extras != null) ClearEffects(extras, lights.Ids, cleanup.Token);
-                    bool tvOff = TvTurnedOff(shutdownToken, areaRevision);
-                    shutdown.Begin(tvOff ? "lights off" : "restore");
+                    bool switchOff = ended == SessionEnd.Switch;
+                    bool tvOff = !switchOff && TvTurnedOff(shutdownToken, areaRevision);
+                    shutdown.Begin(tvOff || switchOff ? "lights off" : "restore");
+                    // The dimmer switch's Off: the lights go off, as the switch asked, and sync stays off.
+                    if (switchOff) TurnOffFromSwitch();
                     // Not given back (the bridge is out of reach): keep the snapshot for the next session.
-                    if (!ApplyEnd(bridge, lights.Previous, tvOff, cleanup.Token))
+                    if (!(switchOff ? Restore(bridge, LightsOff(lights.Previous), false, cleanup.Token) : ApplyEnd(bridge, lights.Previous, tvOff, cleanup.Token)))
                         _custody.KeepUnrestored(new KeptLights(areaId, lights.Ids, lights.Previous, null, areaRevision));
                 }
                 shutdown.Complete();

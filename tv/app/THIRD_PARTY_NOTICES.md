@@ -13,8 +13,9 @@
 | --- | --- | --- | --- |
 | React, React DOM | 19.3.1 | MIT | [licenses/React-MIT.txt](licenses/React-MIT.txt) |
 | Scheduler (used by React DOM) | 0.28.0 | MIT | [licenses/React-MIT.txt](licenses/React-MIT.txt) |
+| uqr (QR code on Diagnostics) | 0.1.3 | MIT | [licenses/uqr-MIT.txt](licenses/uqr-MIT.txt) |
 
-The three packages carry the same license text and copyright line. Every production
+The three React packages carry the same license text and copyright line. Every production
 dependency in `package-lock.json` needs a text in [licenses/](licenses) that names it
 on its `Packages:` line; `tv/packaging/pack.py` refuses a release without one.
 
