@@ -55,7 +55,7 @@ export function Advanced({ status, go, calm, setCalm, theme, setTheme }: {
             value={STILL[status.whenStill].short} onClick={() => go('still')} />
           <Card id="limits" title="Brightness per light" desc="A most and a least for each light."
             value={limited ? `${limited} light${limited === 1 ? '' : 's'} set` : 'All full range'} tone={limited ? '' : 'plain'} onClick={() => go('limits')} />
-          <Card id="dark" title="Dark scenes" desc="Dimly lit, off, or a warm glow."
+          <Card id="dark" title="Dark scenes" desc="Dimly lit, off, a warm glow, or a slow fade."
             value={DARK[status.darkScenes].short} tone={status.darkScenes === 'follow' ? 'plain' : ''} onClick={() => go('dark')} />
           <Card id="flash" title="Flash limiter" desc="Softens sudden full-screen flashes."
             value={FLASH[status.flashLimit].short} tone={status.flashLimit === 'on' ? '' : 'plain'} onClick={() => go('flash')} />

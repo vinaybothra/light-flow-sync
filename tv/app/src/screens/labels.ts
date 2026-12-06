@@ -86,6 +86,7 @@ export const DARK: Record<DarkScenes, Short> = {
   follow: { title: 'Follow the picture', desc: 'Dark scenes stay dimly lit, as the picture is.', short: 'Follow' },
   dark: { title: 'Go dark', desc: 'A light switches off when its part of the picture is nearly black.', short: 'Go dark' },
   glow: { title: 'Warm glow', desc: 'When the whole picture is dark, every light keeps a soft warm glow.', short: 'Warm glow' },
+  hold: { title: 'Hold, then fade', desc: 'Follows the picture. A fully black screen keeps the last colours for half a second, then fades them out over 2 seconds.', short: 'Hold, then fade' },
 };
 
 export const FLASH: Record<FlashLimit, Short> = {

@@ -8,6 +8,10 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Added
 
+- **Hold, then fade**, a new Dark scenes choice. The lights follow the picture, but a
+  fully black screen keeps the last colours for half a second, then fades them out over
+  2 seconds, so a black frame between scenes doesn't blink the lights. Follow the
+  picture, Go dark and Warm glow are unchanged.
 - **Diagnostics on one screen.** A line at the top says whether sync works or what is
   wrong, then the TV (model, year, Tizen version, picture size, network), the Hue Bridge
   (model, software, updates), the area's lights with their signal and accessories,
@@ -23,11 +27,6 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Changed
 
-- **A black screen no longer blinks the lights.** With Dark scenes set to Go dark or
-  Warm glow, a fully black picture keeps the last colours for 0.75 s, then fades them
-  over 2 s: into the warm glow with Warm glow, to off with Go dark. Short black frames
-  between scenes pass without a flash of darkness.
-  Follow the picture still follows every frame.
 - The code holds release code only. The test-only tools (the measurement reports sent
   to a computer, the effect probe, the test pictures and the test clock) are gone, and
   `build.sh` makes only release packages.
