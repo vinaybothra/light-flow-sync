@@ -21,6 +21,13 @@ All notable changes to Light Flow Sync are listed here. The format follows
   Philips) and other lights as open questions. The installer idea is gone, since
   Apps2Samsung already installs in a few clicks.
 
+### Fixed
+
+- **The app opens on TVs from 2019 to 2021 again.** On Tizen 5.0, 5.5 and 6.0 the screen
+  stayed blank: the launcher used JavaScript newer than those TVs' web engine. It is now
+  built for the oldest one, the build fails if newer code slips in, and the spacing that
+  those engines do not support is drawn another way.
+
 ### Removed
 
 - The earlier Python implementation under `hue/` is gone from the repository. The mock

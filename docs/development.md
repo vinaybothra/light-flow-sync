@@ -78,6 +78,15 @@ tv/packaging/build.sh               # dist/LightFlowSync-<version>.wgt (run from
 `?state=`; the states are listed in [`tv/app/README.md`](../tv/app/README.md). The release
 build has no mock: off a TV it shows "Not on a TV".
 
+The launcher must run on the oldest supported TV: Tizen 5.0 (2019), whose web engine is
+Chromium 63. TVs before 2022 have Chromium 63, 69 or 76. So:
+
+| | How |
+| --- | --- |
+| Syntax | Vite builds for `chrome63`. Both builds then run `scripts/check-old-tv.mjs`, which fails if `dist/assets/app.js` needs anything newer than ECMAScript 2018 |
+| Browser APIs | `tsconfig.json` lists only the ES2018 library, so TypeScript rejects newer calls such as `flatMap` or `Object.fromEntries` |
+| Flex `gap` | Chromium before 84 ignores it in flex layouts. The build adds margin rules for those engines (`src/design/flexGap.ts`), and `main.tsx` switches them on only where `gap` does nothing. Put text that sits next to another element in its own `<span>` |
+
 The version comes from the top-level `VERSION` file. `build.sh` writes it into
 `config.xml`, `tizen-manifest.xml` and `package.json`, passes it to the launcher and the
 service, and `pack.py` refuses a package whose parts disagree. A development build

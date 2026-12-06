@@ -87,7 +87,7 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
   return (
     <section className="screen" aria-labelledby={ids.title} aria-describedby={ids.lead}>
       <header className="topbar">
-        <div className="brand"><Logo />Light Flow Sync</div>
+        <div className="brand"><Logo /><span>Light Flow Sync</span></div>
         <div className="pill">
           <i className={'dot ' + (live ? 'good live' : s.tone === 'bad' ? 'bad' : s.tone === 'warn' ? 'warn' : '')} />
           {status.area ? status.area : 'No area chosen'}
@@ -116,7 +116,7 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
           </div>
           {problem && !starting && !confirmed && (
             <Focusable focusId="lights" className="notice" onClick={() => go('lights')}>
-              <i className={'dot ' + (lost.length ? 'bad' : 'warn')} />{sentence(problem)}
+              <i className={'dot ' + (lost.length ? 'bad' : 'warn')} /><span>{sentence(problem)}</span>
               <Icon name="chevron" className="chevron" />
             </Focusable>
           )}

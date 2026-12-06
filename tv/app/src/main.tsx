@@ -6,6 +6,7 @@ import { ServiceClient } from './service/client';
 import { MockTransport, scenarioFrom } from './service/mock';
 import { TizenTransport, type Transport } from './service/transport';
 import { startReport } from './dev/report';
+import { NO_FLEX_GAP, supportsFlexGap } from './design/flexGap';
 import './design/tokens.css';
 import './design/app.css';
 
@@ -21,6 +22,9 @@ function transport(): Transport | null {
   if (DEMO) return new MockTransport(scenarioFrom(window.location.search), window.location.search);
   return null;
 }
+
+// Older TVs ignore gap in flex layouts: the stylesheet then spaces with margins.
+if (!supportsFlexGap()) document.documentElement.classList.add(NO_FLEX_GAP);
 
 // The canvas is 1920×1080. A TV shows it 1:1; a desktop window scales it to fit.
 const fit = () => document.documentElement.style.setProperty('--fit', String(Math.min(window.innerWidth / 1920, window.innerHeight / 1080)));

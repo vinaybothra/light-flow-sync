@@ -26,13 +26,13 @@ function Frame({ step, children, back, ids, screenRef }: {
   return (
     <section ref={screenRef} className="screen" aria-labelledby={ids.title} aria-describedby={ids.lead}>
       <header className="topbar">
-        <div className="brand"><Logo />Light Flow Sync</div>
+        <div className="brand"><Logo /><span>Light Flow Sync</span></div>
         <div className="steps" aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
           {STEPS.map((name, i) => (
             <div key={name} className="step-wrap" aria-hidden>
               {i > 0 && <i className="step-line" />}
               <div className={'step ' + (i < step ? 'done' : i === step ? 'now' : '')}>
-                <span>{i < step ? '✓' : i + 1}</span>{name}
+                <span className="step-num">{i < step ? '✓' : i + 1}</span><span>{name}</span>
               </div>
             </div>
           ))}
