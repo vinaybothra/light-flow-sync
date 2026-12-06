@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -60,6 +61,24 @@ namespace LightFlowSync.Core.Tests
                 }
                 _process.Dispose();
             }
+        }
+
+        [Fact]
+        public void TheEventStreamDeliversADimmerPressOverPinnedHttpsAndRefusesAWrongKey()
+        {
+            using var mock = new MockProcess();
+            var cfg = mock.Config;
+            var got = new List<string>();
+            using (var bridge = new BridgeClient(cfg.Bridge, new BridgeTrust(cfg.Bridge.Id, cfg.Bridge.CertificateSha256, null)))
+            using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
+            {
+                // The session ends as soon as the press arrives; the open stream closes with it.
+                Assert.ThrowsAny<OperationCanceledException>(new Action(() => bridge.Listen((id, ev) => { got.Add(id + " " + ev); stop.Cancel(); }, stop.Token)));
+            }
+            Assert.Equal(new[] { "bbbbbbbb-0001-4000-8000-000000000002 initial_press" }, got);
+            cfg.Bridge.Username = "not-the-key";
+            using (var bridge = new BridgeClient(cfg.Bridge, new BridgeTrust(cfg.Bridge.Id, cfg.Bridge.CertificateSha256, null)))
+                Assert.Throws<BridgeAccessException>(new Action(() => bridge.Listen((id, ev) => { }, CancellationToken.None)));
         }
 
         [Fact]

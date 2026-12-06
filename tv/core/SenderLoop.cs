@@ -79,6 +79,15 @@ namespace LightFlowSync.Core
         }
         public void SetFlashLimit(bool on) { lock (_gate) { if (_flashLimit != on) { _flashLimit = on; _shapingVersion++; } } }
         public void SetNightActive(bool on) { lock (_gate) { if (_night != on) { _night = on; _shapingVersion++; } } }
+        private int _dimmerLevel = Advanced.DimmerLevels.Default;
+        /// <summary>The dimmer switch's step, in percent of full: scales every light, on top of the Brightness level.</summary>
+        public int DimmerLevel { get { lock (_gate) return _dimmerLevel; } }
+        public double DimmerScale { get { lock (_gate) return _dimmerLevel / 100.0; } }
+        public void SetDimmerLevel(int percent)
+        {
+            if (!Advanced.DimmerLevels.IsValid(percent)) throw new ConfigurationException("Choose a dimmer level from the list.");
+            lock (_gate) { if (_dimmerLevel != percent) { _dimmerLevel = percent; _shapingVersion++; } }
+        }
         /// <summary>Each light's limit, keyed by its entertainment service id (Channel.Light).</summary>
         public void SetLightLimits(IDictionary<string, LightLimit> limits)
         {
@@ -187,8 +196,9 @@ namespace LightFlowSync.Core
         /// <summary>Stopped: cancelled or switched off. Released: no picture for a long time.
         /// Still: the picture stopped moving. Taken: another app now streams to the lights.
         /// Lost: the bridge ended the stream by itself.
-        /// Schedule: the active hours ended.</summary>
-        public const string Stopped = "stopped", Released = "released", Still = "still", Taken = "taken", Lost = "lost", Schedule = "schedule";
+        /// Schedule: the active hours ended. Switch: Off was pressed on the chosen dimmer switch.</summary>
+        public const string Stopped = "stopped", Released = "released", Still = "still", Taken = "taken", Lost = "lost", Schedule = "schedule",
+            Switch = "switch";
     }
 
     /// <summary>
@@ -265,6 +275,7 @@ namespace LightFlowSync.Core
             string heldLevel = null;
             bool wasHolding = false;
             int heldVersion = -1;
+            double heldDimmer = 1;
             var shaper = new OutputShaper();
             int limitsVersion = -1;
             LightLimit[] limits = null;
@@ -299,6 +310,7 @@ namespace LightFlowSync.Core
                             held = HeldScene(map, dominant, response, lastFrame, lastMode, lastResponse);
                             heldLevel = lastLevel;
                             heldVersion = control.ShapingVersion;
+                            heldDimmer = control.DimmerScale;
                         }
                         response.Reset(); targets = null;
                         countGaps = false;
@@ -312,12 +324,16 @@ namespace LightFlowSync.Core
                         // unchanged.
                         string shown = control.PreviewBrightness ?? control.Brightness;
                         int version = control.ShapingVersion;
-                        if (held != null && (shown != heldLevel || version != heldVersion))
+                        // A dimmer switch press counts with the menu open too. A brightness
+                        // being previewed is shown at full dimmer level, because choosing it
+                        // sets the dimmer back to 100 %.
+                        double dimmer = control.PreviewBrightness != null ? 1 : control.DimmerScale;
+                        if (held != null && (shown != heldLevel || version != heldVersion || dimmer != heldDimmer))
                         {
-                            double heldGain = lastFade * BrightnessLevels.Scale(shown), heldLift = BrightnessLevels.Lift(shown);
+                            double heldGain = lastFade * BrightnessLevels.Scale(shown) * dimmer, heldLift = BrightnessLevels.Lift(shown);
                             lastMessage = encoder.Encode(shaper.Apply(BrightnessLevels.Render(held, heldGain, heldLift), now, heldGain, heldLift,
                                 control.DarkScenes, control.FlashLimit, control.NightActive, control.LimitsFor(channels, true), timed: false));
-                            heldLevel = shown; heldVersion = version;
+                            heldLevel = shown; heldVersion = version; heldDimmer = dimmer;
                         }
                         stats.Idle++;
                     }
@@ -354,7 +370,7 @@ namespace LightFlowSync.Core
                         // Read once per send, so a change in the menu applies to the
                         // next packet without reconnecting or disturbing the response.
                         string brightness = control.Brightness;
-                        double fade = Gain(output, age), gain = fade * BrightnessLevels.Scale(brightness);
+                        double fade = Gain(output, age), gain = fade * BrightnessLevels.Scale(brightness) * control.DimmerScale;
                         double lift = BrightnessLevels.Lift(brightness);
                         string mode = control.ColourMode;
                         responseMode = control.ResponseMode;

@@ -59,6 +59,21 @@ namespace LightFlowSync.Core
             public static bool IsValid(string s) { return s == Off || Array.IndexOf(StartHours, HourOf(s)) >= 0; }
         }
 
+        /// <summary>The steps a dimmer switch moves sync's brightness through, in percent of full.</summary>
+        public static class DimmerLevels
+        {
+            public static readonly int[] All = { 10, 20, 30, 45, 60, 80, 100 };
+            public const int Default = 100;
+            public static bool IsValid(int level) { return Array.IndexOf(All, level) >= 0; }
+            /// <summary>One step up (+1) or down (-1), stopping at the ends.</summary>
+            public static int Step(int level, int direction)
+            {
+                int i = Array.IndexOf(All, level);
+                if (i < 0) return Default;
+                return All[Math.Max(0, Math.Min(All.Length - 1, i + Math.Sign(direction)))];
+            }
+        }
+
         public static readonly int[] MaxChoices = { 100, 80, 60, 40, 20 };
         public static readonly int[] FloorChoices = { 0, 5, 10, 20 };
 

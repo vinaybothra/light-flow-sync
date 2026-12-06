@@ -198,8 +198,8 @@ the TV is back on.
 
 | Item | What it does |
 | --- | --- |
-| **Diagnostics** | One screen to photograph for a report: whether sync is working, the TV (model, year, Tizen), the bridge (model, software), the area's lights and accessories, capture-to-light timings, the settings you changed, and messages that open in full. A QR code opens a new issue on your phone with these details filled in. It shows no addresses, serial numbers or ids |
-| **Lights and accessories** | Each light of the area and whether it answers, plus the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
+| **Diagnostics** | One screen to photograph for a report: whether sync is working, the TV (model, year, Tizen), the bridge (model, software), the area's lights and switches, capture-to-light timings, the settings you changed, and messages that open in full. A QR code opens a new issue on your phone with these details filled in. It shows no addresses, serial numbers or ids |
+| **Lights and accessories** | Each light of the area and whether it answers, your dimmer switches, and the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
 | **Advanced** | The settings below, each already set for an evening at home |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
 
@@ -211,6 +211,13 @@ If the background service stops answering, the launcher says so, and carries on 
 once it is back.
 Moving through the areas in setup or in the Area picker makes that area's lights flash,
 too.
+
+**Dimmer switches.** While sync runs, a Hue dimmer switch steers it: **brighten** and
+**dim** step sync's brightness (100, 80, 60, 45, 30, 20 or 10 %, kept for next time), and
+**Off** (or the power button) stops sync and turns the lights off. When sync is off, the
+switch works as usual. Every dimmer switch on the bridge does this, except one the Hue app
+set up only for rooms without a synced light. Each switch has its own row under **Lights
+and accessories**, where OK turns it on or off for sync.
 
 <img src="docs/images/lights.jpg" alt="Lights and accessories: three lights marked Connected, one with a firmware update ready, a dimmer switch at 100 percent battery, and a room map with the focused lamp highlighted" width="720">
 

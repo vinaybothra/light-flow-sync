@@ -56,10 +56,10 @@ const MANY_AREA: MockArea = {
   fixtures: [[0, 0, 1, 1], [2, 2, 3, 3], [2, 4, 4, 0], [5], [10], [9], [6], [11], [7], [12]],
 };
 const ACCESSORY_NAMES = [
-  'Dimmer switch hallway', 'Tap dial switch living room', 'Motion sensor staircase upper', 'Motion sensor staircase lower', 'Smart button bedside left',
-  'Smart button bedside right', 'Dimmer switch kitchen island', 'Outdoor motion sensor driveway', 'Tap dial switch dining room', 'Dimmer switch study',
-  'Smart button front door', 'Motion sensor bathroom', 'Dimmer switch garage', 'Smart button back door', 'Motion sensor walk-in wardrobe',
-  'Tap dial switch bedroom', 'Dimmer switch utility room', 'Outdoor motion sensor garden path', 'Smart button nursery', 'Dimmer switch guest room',
+  'Contact sensor hallway', 'Tap dial switch living room', 'Motion sensor staircase upper', 'Motion sensor staircase lower', 'Smart button bedside left',
+  'Smart button bedside right', 'Contact sensor kitchen island', 'Outdoor motion sensor driveway', 'Tap dial switch dining room', 'Contact sensor study',
+  'Smart button front door', 'Motion sensor bathroom', 'Contact sensor garage', 'Smart button back door', 'Motion sensor walk-in wardrobe',
+  'Tap dial switch bedroom', 'Contact sensor utility room', 'Outdoor motion sensor garden path', 'Smart button nursery', 'Contact sensor guest room',
 ];
 const BATTERIES = [100, 84, 9, 62, 45, 100, 5, 71, 93, 38, 27, 100, 56, 14, 88, 67, 100, 79, 31, 90];
 const manyAccessories = () => ACCESSORY_NAMES.map((name, i) => ({ name, battery: BATTERIES[i] ?? 100, low: (BATTERIES[i] ?? 100) < 15 }));
@@ -105,6 +105,9 @@ export class MockTransport implements Transport {
   private nightFrom = '18:00';
   private darkScenes = 'glow';
   private flashLimit = 'on';
+  /** Switches turned on or off against their default (on, except the bedroom's, set up for another room). */
+  private dimmerChoices: Record<string, boolean> = {};
+  private dimmerLevel = 100;
   private limits: { index: number; max: number; min: number }[] = [];
   private scenesRead = false;
   private identify = 'stop';
@@ -153,6 +156,8 @@ export class MockTransport implements Transport {
       this.darkScenes = 'glow';
       this.flashLimit = 'on';
       this.limits = [{ index: 0, max: 60, min: 10 }, { index: 2, max: 100, min: 5 }];
+      this.dimmerChoices = { 'sw-2': true };
+      this.dimmerLevel = 60;
     } else if (scenario === 'many') {
       this.enabled = true;
       this.state = 'streaming';
@@ -241,6 +246,17 @@ export class MockTransport implements Transport {
     }
   }
 
+  /** ?switches=none shows a bridge without a dimmer switch. The many scenario's names are long. */
+  private switches(): { id: string; name: string; on: boolean; battery?: number; low?: boolean }[] {
+    if (this.params.get('switches') === 'none') return [];
+    const list = this.scenario === 'many'
+      ? [{ id: 'sw-1', name: 'Living room dimmer by the sofa and the window', battery: 7, low: true, elsewhere: false },
+         { id: 'sw-2', name: 'Hallway dimmer switch', battery: 64, low: false, elsewhere: true }]
+      : [{ id: 'sw-1', name: 'Living room dimmer', battery: 85, low: false, elsewhere: false },
+         { id: 'sw-2', name: 'Bedroom dimmer', battery: 40, low: false, elsewhere: true }];
+    return list.map(({ elsewhere, ...s }) => ({ ...s, on: this.dimmerChoices[s.id] ?? !elsewhere }));
+  }
+
   private health(): string {
     const area = this.areas.find((a) => a.id === this.areaId);
     if (!area) return '';
@@ -260,7 +276,7 @@ export class MockTransport implements Transport {
         index: i, name: names[i] ?? `Light ${i + 1}`, product: products[i] ?? 'Hue light',
         link: lostLight && i === 1 ? 'lost' : 'ok', update: i === 2 ? 'ready' : 'none',
       })),
-      accessories: [{ name: 'Dimmer switch', battery: lostLight ? 12 : 100, low: lostLight }],
+      accessories: [{ name: 'Hallway motion sensor', battery: lostLight ? 12 : 100, low: lostLight }],
       bridge: { update: 'none', model: 'BSB003', product: 'Hue Bridge Pro', software: '1.71.2071030000' },
     });
   }
@@ -315,6 +331,11 @@ export class MockTransport implements Transport {
         if (q.night_from) this.nightFrom = q.night_from;
         if (q.dark_scenes) this.darkScenes = q.dark_scenes;
         if (q.flash_limit) this.flashLimit = q.flash_limit;
+        for (const change of (q.dimmer_switch ?? '').split(',')) {
+          const toggle = /^(.+):(on|off)$/.exec(change);
+          if (toggle && this.switches().some((s) => s.id === toggle[1])) this.dimmerChoices = { ...this.dimmerChoices, [toggle[1]!]: toggle[2] === 'on' };
+        }
+        if (q.dimmer_switch && !this.switches().some((s) => s.on)) this.dimmerLevel = 100;
         if (q.light_limit) {
           const [index = 0, max = 100, min = 0] = q.light_limit.split(':').map(Number);
           this.limits = [...this.limits.filter((l) => l.index !== index), ...(max === 100 && min === 0 ? [] : [{ index, max, min }])].sort((a, b) => a.index - b.index);
@@ -375,6 +396,8 @@ export class MockTransport implements Transport {
     reply.dark_scenes = this.darkScenes;
     reply.flash_limit = this.flashLimit;
     reply.light_limits = JSON.stringify(this.limits);
+    if (this.stage === 'ready') reply.switches = JSON.stringify(this.switches());
+    if (this.dimmerLevel !== 100) reply.dimmer_level = String(this.dimmerLevel);
     // ?sunset=none shows a bridge without a location.
     reply.sunset_known = this.params.get('sunset') === 'none' ? 'false' : 'true';
     if (this.pictureShape === 'auto') reply.shape_detected = 'four_three';

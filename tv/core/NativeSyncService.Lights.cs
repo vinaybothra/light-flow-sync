@@ -95,7 +95,7 @@ namespace LightFlowSync.Core
         private string _identify = "stop", _identifyDone = "stop";
         private double _identifyNext, _identifyAt;
         private bool _healthWanted, _scenesWanted;
-        private volatile string _healthJson = "", _scenesJson = "";
+        private volatile string _healthJson = "", _scenesJson = "", _switchesJson = "";
         private IBridgeClient _choreBridge;
         private readonly List<string> _signalled = new List<string>();
         private sealed class AreaLights
@@ -107,6 +107,38 @@ namespace LightFlowSync.Core
 
         /// <summary>The health report for the selected area, as JSON, or empty before the first read.</summary>
         public string HealthJson { get { return _healthJson; } }
+        private int _switchesVersion;
+        private string _switchesShown = "", _switchesShownFrom;
+        private int _switchesShownVersion = -1;
+        /// <summary>
+        /// The bridge's dimmer switches, [{id, name, on, battery, low}], as JSON,
+        /// where on says whether each steers sync; empty before the first health read.
+        /// </summary>
+        public string SwitchesJson
+        {
+            get
+            {
+                string raw = _switchesJson;
+                lock (_gate)
+                {
+                    if (ReferenceEquals(raw, _switchesShownFrom) && _switchesShownVersion == _switchesVersion) return _switchesShown;
+                    string shown = "";
+                    if (raw.Length > 0)
+                    {
+                        JArray list = ParseJsonArray(raw);
+                        foreach (JObject s in list.OfType<JObject>())
+                        {
+                            bool other = (bool)(s["other_room"] ?? false);
+                            s["on"] = _config.Tv.DimmerSwitches.TryGetValue((string)s["id"] ?? "", out bool on) ? on : !other;
+                            s.Remove("other_room");
+                        }
+                        shown = list.ToString(Formatting.None);
+                    }
+                    _switchesShown = shown; _switchesShownFrom = raw; _switchesShownVersion = _switchesVersion;
+                    return shown;
+                }
+            }
+        }
         /// <summary>The scenes that include the selected area's lights, as JSON, or empty before the first read.</summary>
         public string ScenesJson { get { return _scenesJson; } }
 
@@ -271,7 +303,12 @@ namespace LightFlowSync.Core
             if (string.IsNullOrEmpty(areaId)) { _healthJson = ""; return; }
             AreaLights lights = LightsOf(areaId, token);
             if (lights == null) return;
-            _healthJson = ChoreBridge(token).Health(lights.Lights, token).ToString(Formatting.None);
+            JObject health = ChoreBridge(token).Health(lights.Lights, token);
+            // The switches carry ids for choosing one; the health report itself names no device.
+            JToken switches = health["switches"];
+            health.Remove("switches");
+            _switchesJson = (switches ?? new JArray()).ToString(Formatting.None);
+            _healthJson = health.ToString(Formatting.None);
         }
 
         private void ReadScenes(CancellationToken token)

@@ -448,5 +448,66 @@ namespace LightFlowSync.Core.Tests
             Assert.Equal(17, (int)json["skipped_pct"]);   // 5 of 30 captures
             Assert.Equal("", meter.Json(20));               // nothing in the last 10 s
         }
+
+        // ---- Dimmer switches ----
+
+        [Fact]
+        public void DimmerSwitchesCanBeTurnedOnAndOffAndTheListSaysWhichSteerSync()
+        {
+            const string Lounge = "aaaaaaaa-0000-4000-8000-000000000001", Bedroom = "aaaaaaaa-0000-4000-8000-000000000002";
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var bridge = new FakeHue
+            {
+                Switches = JArray.Parse(@"[{""id"":""" + Lounge + @""",""name"":""Lounge"",""other_room"":false,""battery"":80,""low"":false},
+                                          {""id"":""" + Bedroom + @""",""name"":""Bedroom"",""other_room"":true}]")
+            };
+            var sync = Make(clock, frames, bridge);
+            Assert.Throws<ConfigurationException>(() => sync.SetDimmerSwitch(Lounge + ":off"));   // not listed yet
+            sync.RefreshHealth();
+            sync.ChoreStep(CancellationToken.None);
+            Assert.DoesNotContain("switches", sync.HealthJson);
+
+            JArray Shown() => JArray.Parse(sync.SwitchesJson);
+            Assert.Equal(new[] { true, false }, Shown().Select(s => (bool)s["on"]));
+            Assert.Null(Shown()[0]["other_room"]);
+            Assert.Equal(80, (int)Shown()[0]["battery"]);
+
+            sync.SetDimmerSwitch(Bedroom + ":on");
+            Assert.Equal(new[] { true, true }, Shown().Select(s => (bool)s["on"]));
+            sync.SetDimmerSwitch(Lounge.ToUpperInvariant() + ":off");
+            Assert.Equal(new[] { false, true }, Shown().Select(s => (bool)s["on"]));
+            sync.StepDimmer(-1);
+            Assert.Equal(80, sync.DimmerLevel);
+            // Back to its default.
+            sync.SetDimmerSwitch(Bedroom + ":off");
+            Assert.Equal(new[] { false, false }, Shown().Select(s => (bool)s["on"]));
+            Assert.Equal(100, sync.DimmerLevel);   // no switch steers sync: the level goes back to full
+
+            sync.SetDimmerSwitch(Lounge + ":on," + Bedroom + ":on");
+            Assert.Equal(new[] { true, true }, Shown().Select(s => (bool)s["on"]));
+            Assert.Throws<ConfigurationException>(() => sync.SetDimmerSwitch(Lounge + ":maybe"));
+            Assert.Throws<ConfigurationException>(() => sync.SetDimmerSwitch("dddddddd-0000-4000-8000-000000000009:on"));
+        }
+
+        [Fact]
+        public void ChoosingABrightnessSetsTheDimmerBackToFull()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var sync = Make(clock, frames, new FakeHue());
+            sync.StepDimmer(-1); sync.StepDimmer(-1);
+            Assert.Equal(60, sync.DimmerLevel);
+            // A new level: the dimmer step no longer holds the lights at a fraction of it.
+            sync.SetBrightness(BrightnessLevels.Dim);
+            Assert.Equal(100, sync.DimmerLevel);
+            Assert.Equal(BrightnessLevels.Dim, sync.Control.Brightness);
+            // The same level again still counts as the latest word.
+            sync.StepDimmer(-1);
+            Assert.Equal(80, sync.DimmerLevel);
+            sync.SetBrightness(BrightnessLevels.Dim);
+            Assert.Equal(100, sync.DimmerLevel);
+            Assert.Throws<ConfigurationException>(() => sync.SetBrightness("blinding"));
+        }
     }
 }

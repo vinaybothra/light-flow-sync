@@ -34,7 +34,7 @@ namespace LightFlowSync.Panel
             string pictureShape = null, string activeFrom = null, string nightFrom = null, string darkScenes = null,
             string flashLimit = null, string lightLimits = null, bool? sunsetKnown = null, string shapeDetected = null,
             string syncStarts = null, bool nightActive = false, string latency = null,
-            string tv = null)
+            int dimmerLevel = 100, string switches = null, string tv = null)
         {
             add("version", Version);
             add("enabled", enabled ? "true" : "false");
@@ -68,6 +68,10 @@ namespace LightFlowSync.Panel
             // "HH:mm" when the active hours open, while state is scheduled or a start time is set.
             Optional(add, "sync_starts", syncStarts);
             if (nightActive) add("night_active", "true");
+            // The step the dimmer switches left sync's brightness at.
+            if (dimmerLevel != 100) add("dimmer_level", dimmerLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // JSON [{id, name, on, battery, low}]: the bridge's dimmer switches and whether each steers sync.
+            Optional(add, "switches", switches);
             // JSON {model, year, firmware, resolution, network, tizen}, for Diagnostics: no names, ids or addresses.
             Optional(add, "tv", tv);
             // Capture-to-light timings and counters, JSON, once a session has sent.

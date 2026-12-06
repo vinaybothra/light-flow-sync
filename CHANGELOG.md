@@ -8,12 +8,18 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Added
 
+- **Dimmer switches steer sync.** While sync runs, brighten and dim step its brightness
+  down to 10 % and back, and Off (or the power button) stops sync and turns the lights
+  off. The step is kept for next time. Every dimmer switch on the bridge does this, except
+  one set up in the Hue app only for other rooms; each can be turned on or off under
+  **Lights and accessories**. When sync is off, the switch works as usual.
 - **Diagnostics on one screen.** A line at the top says whether sync works or what is
   wrong, then the TV (model, year, Tizen version, picture size, network), the Hue Bridge
-  (model, software, updates), the area's lights with their signal and accessories,
-  capture-to-light timings and the settings changed from a fresh install. A photo of it
-  is enough for a report, and its QR code opens a new issue on a phone with the TV,
-  bridge and versions filled in. It shows no addresses, serial numbers or ids.
+  (model, software, updates), the area's lights with their signal, the dimmer switches
+  and accessories, capture-to-light timings and the settings changed from a fresh
+  install. A photo of it is enough for a report, and its QR code opens a new issue on a
+  phone with the TV, bridge and versions filled in. It shows no addresses, serial
+  numbers or ids.
 - **Supported devices** (`docs/supported-devices.md`): the supported Samsung TVs (Q60D
   2024, Q70B 2022), Hue Bridges (Pro and second generation) and lights, what a TV needs,
   and how to check yours. The README and the install guide link to it.

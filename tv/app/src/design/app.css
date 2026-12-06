@@ -346,6 +346,8 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .battery::after { content: ''; position: absolute; right: -6px; top: 5px; width: 3px; height: 8px; border-radius: 0 2px 2px 0; background: var(--muted); }
 .battery i { display: block; height: 100%; border-radius: 2px; background: var(--good); transform-origin: left; transform: scaleX(var(--level, 1)); }
 .battery.low i { background: var(--bad); }
+.battery.unknown i { transform: scaleX(0); }
+.option-desc.bad { color: var(--bad); }
 .skeleton { height: 104px; border-radius: var(--r-m); background: var(--surface); animation: shimmer 1.4s var(--ease-in-out) infinite alternate; }
 @keyframes shimmer { from { opacity: 0.45; } to { opacity: 1; } }
 .calm .skeleton { animation: none; }

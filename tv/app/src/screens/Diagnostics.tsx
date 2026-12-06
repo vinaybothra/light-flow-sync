@@ -52,6 +52,9 @@ export function Diagnostics({ snapshot, go }: { snapshot: Snapshot; go: (r: Rout
   const health = s.health;
   const area = s.areas.find((a) => a.id === s.areaId);
   const lights = health?.lights ?? [];
+  const switches = s.switches ?? [];
+  const steering = switches.filter((d) => d.on).length;
+  const lowSwitches = switches.filter((d) => d.low).length;
   const accessories = health?.accessories ?? [];
   const lowAccessories = accessories.filter((a) => a.low).length;
   const settings = settingsInUse(s);
@@ -105,9 +108,12 @@ export function Diagnostics({ snapshot, go }: { snapshot: Snapshot; go: (r: Rout
             {!health && s.areaId && <li className="muted">Reading your lights…</li>}
           </ul>
           <ul className="diag-lines small">
+            <li>{switches.length
+              ? <>Dimmer switches: {steering} of {switches.length} steer sync{s.dimmerLevel !== 100 ? ` · at ${s.dimmerLevel} %` : ''}{lowSwitches ? <span className="bad"> · {lowSwitches} battery low</span> : null}</>
+              : 'No dimmer switches'}</li>
             <li>{accessories.length
-              ? <>Accessories: {accessories.length}{lowAccessories ? <span className="bad"> · {lowAccessories} battery low</span> : ' · batteries fine'}</>
-              : 'No accessories'}</li>
+              ? <>Other accessories: {accessories.length}{lowAccessories ? <span className="bad"> · {lowAccessories} battery low</span> : ' · batteries fine'}</>
+              : 'No other accessories'}</li>
           </ul>
         </div>
 

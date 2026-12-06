@@ -105,6 +105,7 @@ namespace LightFlowSync.Core
             Control.SetWhenStill(config.Tv.WhenStill);
             Control.SetDarkScenes(config.Tv.DarkScenes);
             Control.SetFlashLimit(config.Tv.FlashLimit == Advanced.FlashLimit.On);
+            Control.SetDimmerLevel(config.Tv.DimmerLevel);
             ApplyLightLimits();
             UpdateSchedule(true);
         }
@@ -157,8 +158,19 @@ namespace LightFlowSync.Core
         public void SetBrightness(string level)
         {
             // Live change, like the colour mode: the sender reads it per packet.
+            if (!BrightnessLevels.IsValid(level)) throw new ConfigurationException("Choose a brightness from the list.");
             lock (_gate)
             {
+                // Choosing a brightness is the latest word: a dimmer switch step from before
+                // would otherwise keep the lights at a fraction of it, and the choice would
+                // seem to do nothing.
+                if (Control.DimmerLevel != Advanced.DimmerLevels.Default)
+                {
+                    Control.SetDimmerLevel(Advanced.DimmerLevels.Default);
+                    _config.Tv.DimmerLevel = Advanced.DimmerLevels.Default;
+                    _log("Dimmer switch: back to 100 % for the chosen brightness.");
+                    if (level == Control.Brightness) { _frames.Wake(); SaveChoice("dimmer level"); return; }
+                }
                 if (level == Control.Brightness) return;
                 Control.SetBrightness(level);
                 _config.Tv.Brightness = level;
@@ -395,7 +407,13 @@ namespace LightFlowSync.Core
                             if (!Control.Enabled || _tvStandby) session.Cancel();
                         }
                         try { RunSession(session.Token, areaId, token, areaRevision); attempt = 0; }
-                        finally { lock (_gate) _session = null; }
+                        finally
+                        {
+                            lock (_gate) _session = null;
+                            // Ends any work the session started in the background: disposing
+                            // the source below would leave its token uncancelled for ever.
+                            try { session.Cancel(); } catch (AggregateException) { }
+                        }
                     }
                 }
                 catch (OperationCanceledException) { if (token.IsCancellationRequested) break; }
@@ -595,12 +613,17 @@ namespace LightFlowSync.Core
             startup.Begin("DTLS");
             SenderStats stats = null;
             using (IDtlsSession transport = Connect(token))
+            // The switch watch ends with this stream. Disposing a token source does not
+            // cancel it, so without this the watch, and its connection to the bridge,
+            // outlived the session: watches piled up and filled the bridge's connections.
+            using (var switches = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
                 try
                 {
                     _error = "";
                     startup.Begin("first frame");
                     var watch = new TakeoverWatch(bridge, areaId, _background, token);
+                    SwitchWatch dimmer = StartSwitchWatch(bridge, lights.Ids, switches.Token);
                     Latency.Reset();
                     stats = new SenderLoop(_clock).Run(transport, _frames, lights.Channels, areaId,
                         _config.Output, Control, token, _log, () =>
@@ -611,10 +634,11 @@ namespace LightFlowSync.Core
                             RefreshHealth();
                         }, colours => _lightColours = new LightSnapshot(areaId, colours), now =>
                             // The active hours closing ends the session and gives the lights back.
-                            !UpdateSchedule(false) ? SessionEnd.Schedule : watch.Check(now), Latency);
+                            !UpdateSchedule(false) ? SessionEnd.Schedule : dimmer?.Check() ?? watch.Check(now), Latency);
                 }
                 finally
                 {
+                    try { switches.Cancel(); } catch (AggregateException) { }
                     _lightColours = null;
                     _streamingArea = null;
                     Control.ClearHighlight();
@@ -666,10 +690,13 @@ namespace LightFlowSync.Core
                 else
                 {
                     if (resting && extras != null) ClearEffects(extras, lights.Ids, cleanup.Token);
-                    bool tvOff = TvTurnedOff(shutdownToken, areaRevision);
-                    shutdown.Begin(tvOff ? "lights off" : "restore");
+                    bool switchOff = ended == SessionEnd.Switch;
+                    bool tvOff = !switchOff && TvTurnedOff(shutdownToken, areaRevision);
+                    shutdown.Begin(tvOff || switchOff ? "lights off" : "restore");
+                    // The dimmer switch's Off: the lights go off, as the switch asked, and sync stays off.
+                    if (switchOff) TurnOffFromSwitch();
                     // Not given back (the bridge is out of reach): keep the snapshot for the next session.
-                    if (!ApplyEnd(bridge, lights.Previous, tvOff, cleanup.Token))
+                    if (!(switchOff ? Restore(bridge, LightsOff(lights.Previous), false, cleanup.Token) : ApplyEnd(bridge, lights.Previous, tvOff, cleanup.Token)))
                         _custody.KeepUnrestored(new KeptLights(areaId, lights.Ids, lights.Previous, null, areaRevision));
                 }
                 shutdown.Complete();

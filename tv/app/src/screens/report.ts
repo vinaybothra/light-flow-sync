@@ -49,6 +49,7 @@ export function settingsInUse(s: Status): string[] {
   add(s.darkScenes !== 'glow', 'Dark scenes', DARK[s.darkScenes].short);
   add(s.flashLimit !== 'on', 'Flash limit', FLASH[s.flashLimit].short);
   add(s.lightLimits.length > 0, 'Light limits', `${s.lightLimits.length} light${s.lightLimits.length === 1 ? '' : 's'}`);
+  add(s.dimmerLevel !== 100, 'Dimmer level', `${s.dimmerLevel} %`);
   return parts;
 }
 

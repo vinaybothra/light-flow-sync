@@ -32,7 +32,7 @@ const RELEASE_TIMEOUT_MS = 1500;
 /** After asking the TV to close the launcher, how long before deciding it is still open. */
 const STILL_OPEN_MS = 600;
 // Settings the screens show as chosen at once, before the service confirms them.
-const SETTINGS = ['colour_mode', 'response_mode', 'brightness', 'when_tv_off', 'when_still', 'picture_shape', 'active_from', 'night_from', 'dark_scenes', 'flash_limit', 'tv_off_scene'];
+const SETTINGS = ['colour_mode', 'response_mode', 'brightness', 'when_tv_off', 'when_still', 'picture_shape', 'active_from', 'night_from', 'dark_scenes', 'flash_limit', 'tv_off_scene', 'dimmer_switch'];
 
 function samePairs(a: Pairs, b: Pairs): boolean {
   const keys = Object.keys(a);
@@ -124,6 +124,12 @@ export class ServiceClient {
 
   /** Settings and power. Sent once with the next request. */
   command(pairs: Pairs) {
+    // Dimmer switch changes add up: "<id>:on,<id>:off", the latest for each switch.
+    if (pairs.dimmer_switch && this.oneShot.dimmer_switch) {
+      const byId = new Map<string, string>();
+      for (const change of `${this.oneShot.dimmer_switch},${pairs.dimmer_switch}`.split(',')) byId.set(change.replace(/:(on|off)$/, ''), change);
+      pairs = { ...pairs, dimmer_switch: [...byId.values()].join(',') };
+    }
     this.oneShot = { ...this.oneShot, ...pairs };
     const shown = SETTINGS.filter((key) => pairs[key] !== undefined);
     if (!shown.length) return;
@@ -131,6 +137,19 @@ export class ServiceClient {
     if (pairs.tv_off_scene !== undefined) {
       const name = this.snapshot.status?.scenes?.find((s) => s.id === pairs.tv_off_scene)?.name;
       if (name) this.expected.tv_off_scene_name = name;
+    }
+    // The switch list shows each change before the service confirms it.
+    const switches = this.expected.switches ?? this.lastReply?.switches;
+    if (pairs.dimmer_switch && switches) {
+      const wanted = new Map(pairs.dimmer_switch.split(',').map((c) => [c.replace(/:(on|off)$/, ''), c.endsWith(':on')] as const));
+      try {
+        const list: unknown = JSON.parse(switches);
+        if (Array.isArray(list))
+          this.expected.switches = JSON.stringify(list.map((s: unknown) => {
+            const id = typeof s === 'object' && s !== null ? (s as { id?: unknown }).id : undefined;
+            return typeof id === 'string' && wanted.has(id) ? { ...(s as object), on: wanted.get(id) } : s;
+          }));
+      } catch { /* the reply will show it */ }
     }
     if (this.lastReply) this.set({ ...this.snapshot, status: parseStatus({ ...this.lastReply, ...this.expected }) });
   }
@@ -284,6 +303,7 @@ export class ServiceClient {
       if (key in this.expected && this.expected[key] === sent[key]) {
         delete this.expected[key];
         if (key === 'tv_off_scene') delete this.expected.tv_off_scene_name;
+        if (key === 'dimmer_switch') delete this.expected.switches;
         settled = true;
       }
     }

@@ -66,6 +66,8 @@ export type Health = { lights: LightHealth[]; accessories: Accessory[]; bridgeUp
 /** What Diagnostics shows about the TV. Empty or null where the TV does not say. */
 export type TvDetails = { model: string; year: number | null; firmware: string; resolution: string; network: '' | 'wired' | 'wireless'; tizen: string };
 export type Scene = { id: string; name: string; room: string };
+/** A Hue dimmer switch on the bridge, and whether it steers sync. Battery is null when the bridge does not say. */
+export type DimmerSwitch = { id: string; name: string; on: boolean; battery: number | null; low: boolean };
 
 export interface Setup {
   context: string;
@@ -122,6 +124,10 @@ export interface Status {
   /** "HH:mm" when the active hours open; empty when they never close. */
   syncStarts: string;
   nightActive: boolean;
+  /** The step the dimmer switches left sync's brightness at, 10 to 100 %. */
+  dimmerLevel: number;
+  /** The bridge's dimmer switches. Null until the service has read them. */
+  switches: DimmerSwitch[] | null;
   latency: Latency | null;
   /** Null until the service has read the TV's details. */
   tv: TvDetails | null;
@@ -231,6 +237,17 @@ function limit(item: unknown): LightLimit | null {
     : null;
 }
 
+function dimmerSwitch(item: unknown): DimmerSwitch | null {
+  if (!isRecord(item) || typeof item.id !== 'string' || !item.id) return null;
+  const battery = Number.isInteger(item.battery) ? Math.max(0, Math.min(100, item.battery as number)) : null;
+  return { id: item.id, name: text(item.name) || 'Dimmer switch', on: item.on !== false, battery, low: item.low === true };
+}
+
+function level(value: string | undefined): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 10 && n <= 100 ? n : 100;
+}
+
 function latency(json: string): Latency | null {
   const l: unknown = JSON.parse(json);
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -287,6 +304,8 @@ export function parseStatus(p: Pairs): Status {
     shapeDetected: p.shape_detected ? oneOf<DetectedShape | ''>(p.shape_detected, DETECTED_SHAPES, '') || null : null,
     syncStarts: p.sync_starts || '',
     nightActive: p.night_active === 'true',
+    dimmerLevel: level(p.dimmer_level),
+    switches: p.switches === undefined ? null : list('switches', p.switches, dimmerSwitch) ?? NONE,
     latency: cached('latency', p.latency, latency),
     tv: cached('tv', p.tv, tvDetails),
     setup: {

@@ -73,11 +73,18 @@ namespace LightFlowSync.Core
             return ScenesFor(scenes, groups, lights);
         }
 
+        /// <summary>
+        /// The health report, plus "switches": the dimmer switches with their ids
+        /// (<see cref="DimmerSwitch.ToJson"/>), which the caller takes out before showing it.
+        /// </summary>
         public JObject Health(IReadOnlyList<string> lights, CancellationToken token)
         {
-            return HealthReport(lights, Clip(HttpMethod.Get, "light", null, token), Clip(HttpMethod.Get, "device", null, token),
-                Clip(HttpMethod.Get, "zigbee_connectivity", null, token), Clip(HttpMethod.Get, "device_software_update", null, token),
-                Clip(HttpMethod.Get, "device_power", null, token));
+            JArray devices = Clip(HttpMethod.Get, "device", null, token), lightResources = Clip(HttpMethod.Get, "light", null, token),
+                power = Clip(HttpMethod.Get, "device_power", null, token);
+            JObject report = HealthReport(lights, lightResources, devices,
+                Clip(HttpMethod.Get, "zigbee_connectivity", null, token), Clip(HttpMethod.Get, "device_software_update", null, token), power);
+            report["switches"] = DimmerSwitch.ToJson(SwitchesFrom(lights, lightResources, devices, power, token, reuse: true));
+            return report;
         }
 
         public TimeSpan? SunsetToday(CancellationToken token) { return ParseSunset(Clip(HttpMethod.Get, "geolocation", null, token)); }
@@ -185,7 +192,8 @@ namespace LightFlowSync.Core
             var accessories = new JArray();
             foreach (var pair in battery)
             {
-                if (areaDevices.Contains(pair.Key) || !deviceById.TryGetValue(pair.Key, out JToken device)) continue;
+                // Dimmer switches are listed apart, where they can be turned on or off for sync.
+                if (areaDevices.Contains(pair.Key) || !deviceById.TryGetValue(pair.Key, out JToken device) || DimmerSwitch.IsDimmer(device)) continue;
                 JToken level = pair.Value["power_state"]?["battery_level"];
                 if (level == null || level.Type != JTokenType.Integer) continue;
                 string state = (string)pair.Value["power_state"]?["battery_state"];

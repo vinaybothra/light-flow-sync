@@ -18,6 +18,9 @@ from cryptography import x509  # noqa: E402
 from cryptography.hazmat.primitives.serialization import Encoding  # noqa: E402
 
 
+BUTTON_ID = "bbbbbbbb-0001-4000-8000-000000000002"
+
+
 def emit(value):
     print(json.dumps(value), flush=True)
 
@@ -54,6 +57,26 @@ class ObservedMockBridge(MockBridge):
 
         class Handler(reference_handler):
             def do_GET(self):
+                if self.path == "/eventstream/clip/v2":
+                    # The bridge's event stream: one Brighten press, sent in two pieces.
+                    if self.headers.get("hue-application-key") != USERNAME:
+                        return self._send(403, {"errors": [{"description": "unauthorized user"}]})
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    event = json.dumps([{"creationtime": "2026-12-05T20:00:00Z", "id": "e1", "type": "update", "data": [{
+                        "id": BUTTON_ID, "type": "button", "owner": {"rid": "aaaaaaaa-0000-4000-8000-000000000001", "rtype": "device"},
+                        "button": {"button_report": {"event": "initial_press", "updated": "2026-12-05T20:00:00Z"}}}]}])
+                    message = (": hi\n\nid: 1:0\ndata: " + event + "\n\n").encode("utf-8")
+                    try:
+                        self.wfile.write(message[:40]); self.wfile.flush()
+                        time.sleep(0.2)
+                        self.wfile.write(message[40:]); self.wfile.flush()
+                        time.sleep(5)
+                    except OSError:
+                        pass
+                    self.close_connection = True
+                    return None
                 if self.path == "/clip/v2/resource/light":
                     bridge.requests.append(("GET", self.path, None))
                     return self._send(200, {"errors": [], "data": list(bridge.lights.values())})

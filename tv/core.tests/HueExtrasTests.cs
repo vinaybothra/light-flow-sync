@@ -59,8 +59,14 @@ namespace LightFlowSync.Core.Tests
             }
             public JArray Scenes(IReadOnlyList<string> lights, CancellationToken token)
             { return new JArray(new JObject { ["id"] = SceneId, ["name"] = "Relax", ["room"] = "Living room" }); }
+            public JArray Switches;
             public JObject Health(IReadOnlyList<string> lights, CancellationToken token)
-            { Reach(); Trace.Add("health"); return new JObject { ["lights"] = new JArray(), ["accessories"] = new JArray(), ["bridge"] = new JObject { ["update"] = "none" } }; }
+            {
+                Reach(); Trace.Add("health");
+                var report = new JObject { ["lights"] = new JArray(), ["accessories"] = new JArray(), ["bridge"] = new JObject { ["update"] = "none" } };
+                if (Switches != null) report["switches"] = Switches.DeepClone();
+                return report;
+            }
             public TimeSpan? SunsetTime;
             public TimeSpan? SunsetToday(CancellationToken token) { return SunsetTime; }
             public void Dispose() { }
