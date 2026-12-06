@@ -117,11 +117,6 @@ namespace LightFlowSync.Service
                             // Like the brightness preview: sent only while the light's picker is open.
                             request.ExtraData.TryGet("light_limit_preview", out string limitPreview);
                             sync?.PreviewLightLimit(limitPreview);
-#if SELF_TEST
-                            if (request.ExtraData.TryGet("clock_offset_minutes", out string offset)
-                                && double.TryParse(offset, NumberStyles.Float, CultureInfo.InvariantCulture, out double minutes))
-                                sync?.SetClockOffset(minutes);
-#endif
                             if (request.ExtraData.TryGet("health_refresh", out string health) && health == "true") sync?.RefreshHealth();
                             if (request.ExtraData.TryGet("scenes_refresh", out string scenes) && scenes == "true") sync?.RefreshScenes();
                             // Sent only while the menu's brightness picker is open. A request

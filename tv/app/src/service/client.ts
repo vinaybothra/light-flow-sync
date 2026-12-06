@@ -49,7 +49,6 @@ export class ServiceClient {
   private lastReply: Pairs | null = null;
   private previewLevel = '';
   private previewLimit = '';
-  private holding = true;
   private findTimer = 0;
   private findRenew = 0;
   private finding = 'stop';
@@ -161,11 +160,6 @@ export class ServiceClient {
     this.previewLevel = level;
   }
 
-  /** Development test patterns: let the engine read the screen while the launcher is open. */
-  setHolding(holding: boolean) {
-    this.holding = holding;
-  }
-
   /** Show a light at a limit, "index:max:min", without saving it. Empty ends the preview. */
   previewLight(request: string) {
     this.previewLimit = request;
@@ -251,9 +245,9 @@ export class ServiceClient {
     this.listeners.forEach((listener) => listener());
   }
 
-  /** Hidden, borrowed by the test patterns, or cut off: the lights go back to the picture. */
+  /** Hidden or cut off: the lights go back to the picture. */
   private hold(): string {
-    return document.hidden || !this.holding || this.snapshot.connection === 'lost' ? '0' : HOLD_SECONDS;
+    return document.hidden || this.snapshot.connection === 'lost' ? '0' : HOLD_SECONDS;
   }
 
   private build(oneShot: Pairs, hold: string, leaving = false): Pairs {

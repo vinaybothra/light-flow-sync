@@ -14,6 +14,9 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Changed
 
+- The code holds release code only. The test-only tools (the measurement reports sent
+  to a computer, the effect probe, the test pictures and the test clock) are gone, and
+  `build.sh` makes only release packages.
 - The install guide gives the exact Developer Mode steps (open App Settings, then the
   code), sets out three install routes, updates from the command line with `install`,
   and explains removing the app's entry from the Hue Bridge when uninstalling.

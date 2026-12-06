@@ -27,10 +27,7 @@ export function Diagnostics({ snapshot, go }: { snapshot: Snapshot; go: (r: Rout
   const problems = messages(snapshot).filter((m) => m.from !== 'Engine start and capture' && m.from !== 'Engine stop');
   return (
     <section className="screen" aria-label="Diagnostics">
-      <header className="topbar"><div className="eyebrow">Diagnostics</div>
-        {/* Development builds only: test pictures for checking the lights from a desk. */}
-        {import.meta.env.VITE_REPORT_URL ? <Focusable focusId="pattern" className="btn quiet compact" onClick={() => go('pattern')}>Test patterns</Focusable> : null}
-      </header>
+      <header className="topbar"><div className="eyebrow">Diagnostics</div></header>
       <div className="facts">
         <div className="fact"><div className="fact-term">Sync</div><div className="fact-value big">{s.enabled ? (s.state === 'streaming' ? 'Streaming' : s.state) : 'Off'}</div></div>
         <div className="fact"><div className="fact-term">Room</div><div className="fact-value big">{s.area || 'None'}</div></div>

@@ -80,24 +80,18 @@ build has no mock: off a TV it shows "Not on a TV".
 
 The version comes from the top-level `VERSION` file. `build.sh` writes it into
 `config.xml`, `tizen-manifest.xml` and `package.json`, passes it to the launcher and the
-service, and `pack.py` refuses a package whose parts disagree. A development build
-(`REPORT_URL=… tv/packaging/build.sh`) is named `-dev.wgt` and shows `<version>-dev` in
-Help, so its reports can be told apart from a release.
+service, and `pack.py` refuses a package whose parts disagree.
 
 ### Measuring on the TV
 
 A TV is much slower than a computer, so effects are measured on the TV, not judged on
-a desk. A development build reports what it measures to a listener on your computer:
-
-```bash
-REPORT_URL=http://<computer-ip>:<port>/report tv/packaging/build.sh           # screen, focus, frame rate, service state
-PROBE=1 REPORT_URL=http://<computer-ip>:<port>/report tv/packaging/build.sh   # also switches effects off one at a time
-```
-
-Any small HTTP server that logs POST bodies will do as the listener.
+a desk. Diagnostics shows the launcher's frame rate and the capture-to-light time while
+sync runs.
 
 > [!NOTE]
-> Release builds contain no address and ask for no network access.
+> The repository holds release code only. Every package `build.sh` makes is a release:
+> it contains no address and asks for no network access, and `pack.py` refuses one that
+> carries development-only code.
 
 ## Bridge probe
 

@@ -15,11 +15,9 @@ import { Boot } from './screens/Boot';
 import { Diagnostics, Messages } from './screens/Diagnostics';
 import { ResetConfirm } from './screens/ResetConfirm';
 import { ActivePicker, Advanced, DarkPicker, FlashPicker, LightLimitPicker, LightLimits, NightPicker, ShapePicker } from './screens/Advanced';
-import { reportContext } from './dev/report';
-import { PatternScreen } from './dev/Pattern';
 
 export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics'
-  | 'messages' | 'reset' | 'advanced' | 'limits' | 'limit' | 'shape' | 'dark' | 'flash' | 'active' | 'night' | 'pattern';
+  | 'messages' | 'reset' | 'advanced' | 'limits' | 'limit' | 'shape' | 'dark' | 'flash' | 'active' | 'night';
 
 // The Back hint names the screen Back returns to: the one under the screen on show.
 const BACK_TO: Partial<Record<Route, string>> = {
@@ -74,8 +72,6 @@ const SCREENS: Partial<Record<Route, (c: Ctx) => ReactNode>> = {
   diagnostics: (c) => <Diagnostics key="diagnostics" snapshot={c.snapshot} go={c.go} />,
   messages: (c) => <Messages key="messages" snapshot={c.snapshot} />,
   reset: (c) => <ResetConfirm key="reset" client={c.client} back={c.back} pending={c.snapshot.setupPending} />,
-  // Development builds only: test pictures for checking the lights from a desk.
-  ...(import.meta.env.VITE_REPORT_URL ? { pattern: (c: Ctx) => <PatternScreen key="pattern" client={c.client} /> } : {}),
 };
 
 /** The screen for a route; each entry keys its own screen, so changing screens starts afresh. */
@@ -238,27 +234,6 @@ export function App({ client }: { client: ServiceClient }) {
     override.current = handler;
   }, []);
 
-  useEffect(() => reportContext(() => ({
-    view,
-    focus: ((el) => el?.dataset.focusId || el?.textContent?.slice(0, 30) || '')(root.current && focused(root.current)),
-    state: status?.state,
-    stage: status?.setup.stage,
-    connection: snapshot.connection,
-    connectionError: snapshot.connectionError,
-    engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff, status.whenStill].join(' '),
-    advanced: status && [status.pictureShape, status.activeFrom, status.nightFrom, status.darkScenes, status.flashLimit,
-      JSON.stringify(status.lightLimits), 'sunset=' + status.sunsetKnown, 'shape=' + status.shapeDetected, 'starts=' + status.syncStarts,
-      'night=' + status.nightActive].join(' '),
-    lightColours: status?.lightColours.join(','),
-    appearance: theme + ' calm=' + (readSetting(STORAGE.calm) ?? 'unset') + ' stored=' + (readSetting(STORAGE.theme) ?? 'unset'),
-    latency: status?.latency,
-    health: status?.health ? status.health.lights.map((l) => l.link).join(',') : '',
-    stats: status?.stats,
-    startup: status?.startup,
-    warning: status?.warning,
-    error: status?.error,
-    captureProblem: status?.captureProblem,
-  })));
 
   const screen = !status || offline
     ? <Boot key={view} lost={offline} error={snapshot.connectionError} leave={leave} />

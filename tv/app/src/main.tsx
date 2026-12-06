@@ -5,7 +5,6 @@ import { exitApp, onTv } from './platform';
 import { ServiceClient } from './service/client';
 import { MockTransport, scenarioFrom } from './service/mock';
 import { TizenTransport, type Transport } from './service/transport';
-import { startReport } from './dev/report';
 import './design/tokens.css';
 import './design/app.css';
 
@@ -38,7 +37,6 @@ else {
       client.resumeIfShown();
     });
   };
-  startReport(client);
   client.start();
   root.render(
     <ErrorBoundary onClose={close}>

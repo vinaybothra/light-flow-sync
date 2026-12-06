@@ -25,19 +25,7 @@ namespace LightFlowSync.Core
         private volatile bool _sunsetRead;
         private double _sunsetNext;
         private const double SunsetReadSeconds = 3600, ScheduleCheckSeconds = 1;
-        private double _offsetMinutes;
-        /// <summary>
-        /// Moves this service's wall clock, to try the schedule's edges. Only a
-        /// self-test build's service passes it on from the launcher.
-        /// </summary>
-        public void SetClockOffset(double minutes)
-        {
-            if (!SyncConfiguration.Finite(minutes) || Math.Abs(minutes) > 48 * 60) throw new ConfigurationException("Invalid clock offset.");
-            lock (_gate) _offsetMinutes = minutes;
-            UpdateSchedule(true);
-            _frames.Wake();
-        }
-        private DateTime LocalNow { get { double offset; lock (_gate) offset = _offsetMinutes; return _wall.LocalNow.AddMinutes(offset); } }
+        private DateTime LocalNow { get { return _wall.LocalNow; } }
 
         /// <summary>Capture-to-packet timings of the running session.</summary>
         public LatencyMeter Latency { get; } = new LatencyMeter();

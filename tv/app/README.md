@@ -67,7 +67,6 @@ To build the installable package, run `tv/packaging/build.sh` from the repositor
 | `src/design/` | Tokens, styles, shared components, the 3D bridge and the setting preview |
 | `src/focus/spatial.ts` | Moves focus to the nearest control in the pressed direction |
 | `src/service/` | The protocol with the service, the TV transport and the mock |
-| `src/dev/` | Development reporting, the effect probe and the test patterns; inert in release builds |
 | `*.test.ts(x)` | Unit tests next to the code they test |
 | `eslint.config.js`, `vitest.config.ts` | Lint and test settings |
 
@@ -87,8 +86,6 @@ To build the installable package, run `tv/packaging/build.sh` from the repositor
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `VITE_REPORT_URL` | build time | Development only. Where to post measurements |
-| `VITE_PROBE` | build time | Development only. Run the effect probe |
 | `light-flow-sync.reduce-motion` | local storage | The Reduce motion choice |
 | `light-flow-sync.theme` | local storage | Appearance: `auto` (light from 07:00 to 19:00, dark otherwise), `light` or `dark` |
 | `light-flow-sync.bridge-model` | local storage | Model id of the chosen bridge, for the drawing |

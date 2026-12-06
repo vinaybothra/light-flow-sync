@@ -13,11 +13,10 @@ Before writing anything it checks that:
     version, and the launcher and service DLL are stamped with it;
   - every production npm dependency and every bundled .NET assembly has its license
     text in the package, and the bundled license texts match the NuGet packages;
-  - a release contains no development-only code or settings.
+  - the package contains no development-only code or settings.
 
-A release package cannot open network connections from the launcher, and its content
-security policy allows no requests. --report-url makes a development package that may
-post measurements to that address, and to nowhere else.
+The package cannot open network connections from the launcher, and its content
+security policy allows no requests.
 """
 import argparse
 import html
@@ -26,7 +25,6 @@ import re
 import sys
 import zipfile
 from pathlib import Path
-from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 SIGNATURES = {"author-signature.xml", "signature1.xml"}
@@ -43,8 +41,8 @@ ASSEMBLY_LICENSES = {
 }
 # Bundled assemblies renamed at build time, by their name in the NuGet package.
 RENAMED = {"LightFlowSync.Json.dll": "Newtonsoft.Json.dll"}
-# Strings only development builds may contain: the self-test clock, the report
-# endpoint and its test patterns, build-time variables, and the browser mock's data.
+# Strings no package may contain: a test clock, a report endpoint or test patterns,
+# build-time variables, and the browser mock's data.
 DEV_ONLY = ["clock_offset_minutes", "/report", "/patterns/", "VITE_", "mockbridge"]
 PROJECT_LICENSE = "LightFlowSync-LICENSE.txt"
 
@@ -59,23 +57,6 @@ def merged_config(config_text, service_manifest):
     wanted = [p.text.strip() for p in ET.fromstring(service_manifest).iter("{%s}privilege" % PACKAGES)]
     extra = "".join('   <tizen:privilege name="%s"></tizen:privilege>\n' % p for p in wanted if p not in have)
     return config_text.replace("</widget>", extra + "</widget>")
-
-
-def development_config(config, report_url):
-    """Lets a development launcher reach the report address: network access and CSP."""
-    parts = urlsplit(report_url)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
-        fail("--report-url must be an http(s) address, not %r" % report_url)
-    origin = "%s://%s" % (parts.scheme, parts.netloc)
-    csp = re.search(r"<tizen:content-security-policy>([^<]*)</tizen:content-security-policy>", config)
-    if not csp:
-        fail("config.xml has no content security policy")
-    # Measurements are posted there and the test patterns are played from there.
-    policy = csp.group(1).replace("connect-src 'none'", "connect-src " + origin) + "; media-src " + origin
-    config = config.replace(csp.group(0), "<tizen:content-security-policy>%s</tizen:content-security-policy>" % policy)
-    return config.replace("</widget>", '   <access origin="%s" subdomains="false"></access>\n'
-                          '   <tizen:privilege name="http://tizen.org/privilege/internet"></tizen:privilege>\n</widget>'
-                          % origin)
 
 
 def check_release_config(config):
@@ -172,23 +153,17 @@ def main():
                     help="a NuGet project.assets.json (repeatable; default: the service's and the engine's)")
     ap.add_argument("--version", required=True, help="the contents of VERSION")
     ap.add_argument("--app-version", required=True, help="the version the launcher and service show")
-    ap.add_argument("--report-url", help="development only: the address measurements are posted to")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    release = not args.report_url
 
     version, app_version = args.version.strip(), args.app_version.strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         fail("VERSION must look like 1.2.3, not %r" % version)
-    if app_version != (version if release else version + "-dev"):
-        fail("app version %s does not fit VERSION %s for a %s build"
-             % (app_version, version, "release" if release else "development"))
+    if app_version != version:
+        fail("app version %s does not fit VERSION %s" % (app_version, version))
 
     config = args.config.read_text(encoding="utf-8")
-    if release:
-        check_release_config(config)
-    else:
-        config = development_config(config, args.report_url)
+    check_release_config(config)
     widget = ET.fromstring(config)
     app = widget.find("{%s}application" % TIZEN)
     package = app.get("package")
@@ -240,24 +215,20 @@ def main():
     # The bundler may quote the string with ", ' or `.
     if not any((q + app_version + q).encode("utf-8") in launcher for q in "\"'`"):
         fail("the launcher is not built with version %s" % app_version)
-    if release and (version + "-dev").encode("utf-8") in service + launcher:
-        fail("a release carries the development version %s-dev" % version)
+    if (version + "-dev").encode("utf-8") in service + launcher:
+        fail("the package carries the development version %s-dev" % version)
 
-    if release:
-        for name in (SERVICE_DLL, "res/wgt/assets/app.js", "res/wgt/index.html"):
-            found = [s for s in DEV_ONLY if s.encode("utf-8") in entries[name]
-                     or s.encode("utf-16-le") in entries[name]]
-            if found:
-                fail("%s contains development-only %s, which must not reach a release"
-                     % (name, ", ".join(found)))
+    for name in (SERVICE_DLL, "res/wgt/assets/app.js", "res/wgt/index.html"):
+        found = [s for s in DEV_ONLY if s.encode("utf-8") in entries[name]
+                 or s.encode("utf-16-le") in entries[name]]
+        if found:
+            fail("%s contains development-only %s, which must not reach a release"
+                 % (name, ", ".join(found)))
 
     texts = license_texts(args.licenses)
     missing = sorted(production_packages(args.lockfile) - covered_packages(texts))
     if missing:
-        message = "no license text in the licenses folders names npm package(s) " + ", ".join(missing)
-        if release:
-            fail(message)
-        print("pack.py: warning: " + message, file=sys.stderr)
+        fail("no license text in the licenses folders names npm package(s) " + ", ".join(missing))
     dlls = [name[len("bin/"):] for name in sorted(entries) if name.startswith("bin/") and name.endswith(".dll")]
     for dll in dlls:
         if dll in OWN_ASSEMBLIES:

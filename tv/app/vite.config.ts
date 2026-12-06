@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // The product version comes from VERSION at the repository root. tv/packaging/build.sh
-// passes APP_VERSION, which adds "-dev" for development packages.
+// passes APP_VERSION.
 const version = process.env.APP_VERSION || readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
 if (!version) throw new Error('VERSION is empty');
 
@@ -31,20 +31,16 @@ function tizenWidget(): Plugin {
 }
 
 // The launcher's content security policy, also written into the page itself. It matches
-// tv/packaging/config.xml; a development build that reports to a computer may reach that
-// computer only (posts and test-pattern videos), as pack.py allows in that build's
-// config.xml. Only built pages carry it: the dev server injects inline scripts it would block.
+// tv/packaging/config.xml. Only built pages carry it: the dev server injects inline
+// scripts it would block.
 function contentSecurityPolicy(): string {
-  const report = process.env.VITE_REPORT_URL;
-  const origin = report ? new URL(report).origin : '';
   return [
     "default-src 'self'",
     "img-src 'self'",
     "style-src 'self' 'unsafe-inline'", // React's style props
-    origin ? 'connect-src ' + origin : "connect-src 'none'",
+    "connect-src 'none'",
     "object-src 'none'",
     "base-uri 'none'",
-    ...(origin ? ['media-src ' + origin] : []),
   ].join('; ');
 }
 

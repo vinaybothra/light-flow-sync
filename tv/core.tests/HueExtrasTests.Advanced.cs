@@ -187,19 +187,6 @@ namespace LightFlowSync.Core.Tests
             Assert.False(sync.UpdateSchedule(true));
         }
 
-        [Fact]
-        public void TheSelfTestClockOffsetMovesTheSchedule()
-        {
-            var clock = new VirtualClock();
-            using var frames = new FrameMailbox();
-            var sync = Make(clock, frames, new FakeHue(), c => c.Tv.ActiveFrom = "20:00", wall: new FakeWall(clock, 12, 0));
-            Assert.False(sync.UpdateSchedule(true));
-            sync.SetClockOffset(9 * 60);
-            Assert.True(sync.UpdateSchedule(true));
-            Assert.Equal("21:00", sync.WallTime);
-            Assert.Throws<ConfigurationException>(() => sync.SetClockOffset(double.NaN));
-        }
-
         static JObject AreaWithIds()
         {
             var area = (JObject)NativeOracle.Data["parsed"][0]["area"].DeepClone();
