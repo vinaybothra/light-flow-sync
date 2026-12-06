@@ -26,6 +26,7 @@ namespace LightFlowSync.Service
         private static readonly Stopwatch StartupWatch = new Stopwatch();
         private volatile string _loadTiming = "";
         private int _areaRefresh;
+        private volatile string _tvInfo;
 
         protected override void OnCreate()
         {
@@ -47,6 +48,36 @@ namespace LightFlowSync.Service
                     AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName()).ToArray());
                 Log(_startupError);
             }
+            ThreadPool.QueueUserWorkItem(_ => ReadTvInfo());
+        }
+
+        /// <summary>
+        /// The TV's model, year and software for Diagnostics, from its own device API on
+        /// 127.0.0.1 (as the power state) and the platform version. Read once; the device
+        /// API may take a minute to answer after the TV starts.
+        /// </summary>
+        private void ReadTvInfo()
+        {
+            string tizen = null;
+            try { Tizen.System.Information.TryGetValue("http://tizen.org/feature/platform.version", out tizen); }
+            catch (Exception) { /* left out */ }
+            _tvInfo = TvInfo.ToJson(null, tizen);
+            using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(2) })
+                for (int attempt = 0; attempt < 20 && !_stop.IsCancellationRequested; attempt++)
+                {
+                    try
+                    {
+                        var device = TvInfo.Parse(http.GetStringAsync(TvPower.Url).Result);
+                        if (device != null)
+                        {
+                            _tvInfo = TvInfo.ToJson(device, tizen);
+                            Log("TV " + _tvInfo);
+                            return;
+                        }
+                    }
+                    catch (Exception) { /* not answering yet */ }
+                    if (_stop.Token.WaitHandle.WaitOne(5000)) return;
+                }
         }
 
         private void Log(string message)
@@ -182,7 +213,8 @@ namespace LightFlowSync.Service
                 darkScenes: sync?.DarkScenes, flashLimit: sync?.FlashLimit, lightLimits: sync?.LightLimitsJson,
                 sunsetKnown: sync != null && sync.SunsetRead ? sync.SunsetKnown : (bool?)null,
                 shapeDetected: sync != null && sync.PictureShape == Advanced.PictureShapes.Auto ? Sampler.ShapeDetected : null,
-                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive, latency: sync?.LatencyJson);
+                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive, latency: sync?.LatencyJson,
+                tv: _tvInfo);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);

@@ -288,7 +288,8 @@ namespace LightFlowSync.Core.Tests
             json["tv"]["tv_off_scene_name"] = "Relax\nnow";
             var tv = SyncConfiguration.Parse(json.ToString()).Tv;
             Assert.Equal(TvOffActions.Sunset, tv.WhenTvOff);
-            Assert.Equal(StillActions.Keep, tv.WhenStill);
+            Assert.Equal(StillActions.Default, tv.WhenStill);
+            Assert.Equal("fire", StillActions.Default);
             Assert.Null(tv.TvOffScene);
             Assert.Equal("Relax now", tv.TvOffSceneName);
             json["tv"]["when_still"] = "underwater";
@@ -463,7 +464,8 @@ namespace LightFlowSync.Core.Tests
                 {""id"":""d1"",""metadata"":{""name"":""Lamp left""},""product_data"":{""product_name"":""Hue Signe gradient floor""}},
                 {""id"":""d2"",""metadata"":{""name"":""Strip""},""product_data"":{""product_name"":""Hue Play gradient lightstrip""}},
                 {""id"":""d3"",""metadata"":{""name"":""Dimmer""}},
-                {""id"":""db"",""metadata"":{""name"":""Bridge""},""services"":[{""rid"":""x"",""rtype"":""bridge""}]}]");
+                {""id"":""db"",""metadata"":{""name"":""Bridge""},""services"":[{""rid"":""x"",""rtype"":""bridge""}],
+                 ""product_data"":{""model_id"":""BSB003"",""product_name"":""Hue Bridge Pro"",""software_version"":""1.71.2071030000""}}]");
             var zigbee = Parse(@"[{""owner"":{""rid"":""d1""},""status"":""connected""},{""owner"":{""rid"":""d2""},""status"":""disconnected""}]");
             var updates = Parse(@"[{""owner"":{""rid"":""d1""},""state"":""ready_to_install""},{""owner"":{""rid"":""db""},""state"":""installing""}]");
             var power = Parse(@"[{""owner"":{""rid"":""d3""},""power_state"":{""battery_level"":12,""battery_state"":""low""}}]");
@@ -475,7 +477,7 @@ namespace LightFlowSync.Core.Tests
                   {""index"":1,""name"":""Strip"",""product"":""Hue Play gradient lightstrip"",""link"":""lost"",""update"":""none""},
                   {""index"":2,""name"":""Light 3"",""product"":"""",""link"":""lost"",""update"":""none""}],
                 ""accessories"":[{""name"":""Dimmer"",""battery"":12,""low"":true}],
-                ""bridge"":{""update"":""installing""}}");
+                ""bridge"":{""update"":""installing"",""model"":""BSB003"",""product"":""Hue Bridge Pro"",""software"":""1.71.2071030000""}}");
             NativeOracle.EqualJson(expected, report);
         }
 

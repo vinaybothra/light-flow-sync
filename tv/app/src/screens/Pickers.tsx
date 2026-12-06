@@ -86,7 +86,7 @@ export function TvOffPicker({ status, client, back, chooseScene }: Props & { cho
   return (
     <Picker eyebrow="When the TV turns off" title="What your lights do next" text="When the TV goes off while sync is on. Stop sync always puts your lights back."
       choices={TV_OFF_ACTIONS.map((v) => ({
-        value: v, title: TV_OFF[v].title,
+        value: v, title: TV_OFF[v].title, tag: v === 'off' ? 'Default' : undefined,
         desc: v === 'scene' && status.tvOffSceneName ? `Now: ${status.tvOffSceneName}. A scene sets its whole room.` : TV_OFF[v].desc,
       }))} current={status.whenTvOff}
       onChoose={(v) => {
@@ -115,7 +115,7 @@ export function StillPicker({ status, client, back }: Props) {
   return (
     <Picker eyebrow="When the picture is still" title="What your lights do in a pause" text="After 30 seconds without movement, for example a paused film. Sync picks up as soon as the picture moves."
       note={<p className="note">Effects come from your Hue lights themselves.</p>}
-      choices={STILL_ACTIONS.map((v) => ({ value: v, title: STILL[v].title, desc: STILL[v].desc, tag: v === 'keep' ? 'Default' : undefined }))} current={status.whenStill}
+      choices={STILL_ACTIONS.map((v) => ({ value: v, title: STILL[v].title, desc: STILL[v].desc, tag: v === 'fire' ? 'Default' : undefined }))} current={status.whenStill}
       onChoose={(v) => { if (v !== status.whenStill) client.command({ when_still: v }); back(); }} />
   );
 }

@@ -9,13 +9,13 @@ describe('parseStatus', () => {
     expect(s.colourMode).toBe('average');
     expect(s.responseMode).toBe('output-clocked');
     expect(s.brightness).toBe('standard');
-    expect(s.whenTvOff).toBe('restore');
-    expect(s.whenStill).toBe('keep');
+    expect(s.whenTvOff).toBe('off');
+    expect(s.whenStill).toBe('fire');
     expect(s.pictureShape).toBe('full');
-    expect(s.activeFrom).toBe('always');
-    expect(s.nightFrom).toBe('off');
-    expect(s.darkScenes).toBe('follow');
-    expect(s.flashLimit).toBe('off');
+    expect(s.activeFrom).toBe('17:00');
+    expect(s.nightFrom).toBe('18:00');
+    expect(s.darkScenes).toBe('glow');
+    expect(s.flashLimit).toBe('on');
     expect(s.areas).toEqual([]);
     expect(s.health).toBeNull();
     expect(s.scenes).toBeNull();
@@ -36,13 +36,13 @@ describe('parseStatus', () => {
     expect(s.colourMode).toBe('average');
     expect(s.responseMode).toBe('output-clocked');
     expect(s.brightness).toBe('standard');
-    expect(s.whenTvOff).toBe('restore');
-    expect(s.whenStill).toBe('keep');
+    expect(s.whenTvOff).toBe('off');
+    expect(s.whenStill).toBe('fire');
     expect(s.pictureShape).toBe('full');
-    expect(s.activeFrom).toBe('always');
-    expect(s.nightFrom).toBe('off');
-    expect(s.darkScenes).toBe('follow');
-    expect(s.flashLimit).toBe('off');
+    expect(s.activeFrom).toBe('17:00');
+    expect(s.nightFrom).toBe('18:00');
+    expect(s.darkScenes).toBe('glow');
+    expect(s.flashLimit).toBe('on');
     expect(s.setup.stage).toBe('ready');
     expect(s.shapeDetected).toBeNull();
   });
@@ -55,6 +55,11 @@ describe('parseStatus', () => {
     expect(s.activeFrom).toBe('19:00');
     expect(s.setup.stage).toBe('bridges');
     expect(s.shapeDetected).toBe('cinema');
+  });
+
+  it('knows every night comfort start, from 18:00 to 00:00', () => {
+    for (const h of ['18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00']) expect(parseStatus({ night_from: h }).nightFrom).toBe(h);
+    expect(parseStatus({ night_from: '17:00' }).nightFrom).toBe('18:00');
   });
 
   it('reads bad JSON as empty instead of throwing', () => {

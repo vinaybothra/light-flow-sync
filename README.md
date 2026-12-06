@@ -160,7 +160,9 @@ running, the Brightness screen shows each level on your lights.
 ### 3. Start sync
 
 Choose **Start sync**. When the TV confirms, the menu closes and the lights follow the
-picture. Colours hold still while the menu is open.
+picture. Colours hold still while the menu is open. Out of the box sync runs from 17:00
+to 05:00; before 17:00, Home says when it starts. Set **Help → Advanced → Active hours**
+to **Always** to sync at any time.
 
 <img src="docs/images/home-idle.jpg" alt="Home screen when sync is off, with Start sync selected" width="720">
 
@@ -174,8 +176,8 @@ If you turn the TV off while sync is on, the lights follow your choice under
 
 | Choice | What the lights do |
 | --- | --- |
-| **Restore my lights** (default) | Go back to how they were before sync |
-| **Turn lights off** | Switch off with the TV |
+| **Restore my lights** | Go back to how they were before sync |
+| **Turn lights off** (default) | Switch off with the TV |
 | **Sunset** | Go back to how they were, then fade to off over 30 minutes, like a sunset |
 | **A scene** | Show a Hue scene you pick. A scene sets every light in its room |
 
@@ -187,7 +189,7 @@ the TV is back on.
 - **When the picture is still.** Choose a light effect under **Help → Advanced → When the
   picture is still** (Candle, Fireplace, Underwater, Cosmos or Enchant). After 30 seconds of a paused or
   unchanging picture, sync rests and the lights play that effect. They follow the picture
-  again within a few seconds of it moving. The default, **Keep the colours**, holds the last colours.
+  again within a few seconds of it moving. The default is **Fireplace**; **Keep the colours** holds the last colours instead.
 - **When another app takes the lights.** If the Hue app or another sync app starts on the
   same lights, this app steps aside without touching them. Home says another app is
   using your lights, and sync carries on by itself once they are free.
@@ -196,9 +198,9 @@ the TV is back on.
 
 | Item | What it does |
 | --- | --- |
-| **Diagnostics** | Connection, capture, capture-to-light latency and dropped frames, and engine messages, each of which opens in full |
+| **Diagnostics** | One screen to photograph for a report: whether sync is working, the TV (model, year, Tizen), the bridge (model, software), the area's lights and accessories, capture-to-light timings, the settings you changed, and messages that open in full. A QR code opens a new issue on your phone with these details filled in. It shows no addresses, serial numbers or ids |
 | **Lights and accessories** | Each light of the area and whether it answers, plus the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
-| **Advanced** | The settings below. Left alone, sync works exactly as it always has |
+| **Advanced** | The settings below, each already set for an evening at home |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
 
 <img src="docs/images/help.jpg" alt="Help screen with Diagnostics, Lights and accessories, Advanced and Reset pairing" width="720">
@@ -214,19 +216,20 @@ too.
 
 ### 7. Advanced
 
-Ten settings on one screen. Each default is how sync has always behaved. Back on any
+Ten settings on one screen. Each starts at the choice that suits most evenings at home, so
+a new install already sleeps through the day, softens flashes and dims at night. Back on any
 screen names where it goes.
 
 | Setting | Default | Choices |
 | --- | --- | --- |
-| **When the TV turns off** | Restore my lights | Restore, turn off, fade out over 30 minutes, or recall a scene |
-| **When the picture is still** | Keep the colours | Keep, or play Candle, Fireplace, Underwater, Cosmos or Enchant |
+| **When the TV turns off** | Turn lights off | Turn off, restore, fade out over 30 minutes, or recall a scene |
+| **When the picture is still** | Fireplace | Keep the colours, or play Candle, Fireplace, Underwater, Cosmos or Enchant |
 | **Brightness per light** | Full range | For each light, a most (100, 80, 60, 40 or 20 %) and a least (off, 5, 10 or 20 %). The least keeps the light in the colour it last showed. Moving through the values shows them on that light |
-| **Dark scenes** | Follow the picture | **Go dark**: a light switches off when its part of the picture is nearly black. **Warm glow**: when the whole picture is dark, every light keeps a soft 2700 K glow |
-| **Flash limiter** | Off | **On**: a sudden full-screen flash brightens over about 400 ms instead of at once. Colour still changes at once, and nothing slows a fall to dark |
-| **Picture shape** | Full screen | **Cinema** reads inside bars above and below (up to 2.76:1). **4:3** reads inside bars at the sides. **Auto** finds the bars itself, and a dark scene is never taken for bars |
-| **Active hours** | Always | **After sunset** (from the bridge's location) or **from 17:00, 18:00, 19:00 or 20:00**, until 05:00. Outside them, sync waits and leaves your lights alone, and Home says when it starts. At 05:00 the lights are restored, even while a still-picture effect plays |
-| **Night comfort** | Off | **From 22:00, 23:00 or 00:00** until 06:00: 40 % dimmer, with the flash limiter on |
+| **Dark scenes** | Warm glow | **Follow the picture**. **Go dark**: a light switches off when its part of the picture is nearly black. **Warm glow**: when the whole picture is dark, every light keeps a soft 2700 K glow |
+| **Flash limiter** | On | **On**: a sudden full-screen flash brightens over about 400 ms instead of at once. Colour still changes at once, and nothing slows a fall to dark |
+| **Picture shape** | Full screen | **Full screen** reads the whole picture. **Cinema** reads inside bars above and below (up to 2.76:1). **4:3** reads inside bars at the sides. **Auto** finds the bars itself, and a dark scene is never taken for bars |
+| **Active hours** | From 17:00 until 05:00 | **Always**, **after sunset** (from the bridge's location) or **from 17:00, 18:00, 19:00 or 20:00**, until 05:00. Outside them, sync waits and leaves your lights alone, and Home says when it starts. At 05:00 the lights are restored, even while a still-picture effect plays |
+| **Night comfort** | From 18:00 | **Off**, or **from 18:00, 19:00, 20:00, 21:00, 22:00, 23:00 or 00:00** until 06:00: 40 % dimmer, white and pale light turned warm (2700 K) while strong colours keep their hue, and the flash limiter on. It fades in and out over a minute |
 | **Appearance** | Auto | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
 | **Reduce motion** | Off | **On**: screens change without animation |
 
@@ -356,6 +359,9 @@ settles more slowly and the app waits a little longer between readings.
 Not on the same lights at the same moment: a Hue entertainment area takes one stream at
 a time. If you start the other app, this one steps aside, leaves the lights alone and
 starts again by itself when the other app stops.
+
+For how the two apps compare on accounts, data, the pairing key and updates, see
+[privacy and security compared](docs/privacy-comparison.md).
 
 </details>
 

@@ -27,7 +27,19 @@ namespace LightFlowSync.Core.Tests
             json["area"]["id"] = (string)Data["parsed"][0]["area"]["id"];
             var config = SyncConfiguration.Parse(json.ToString());
             config.Tv.ResponseMode = ResponseModes.Current; // the Python oracle models Current
+            Plain(config.Tv);
             return config;
+        }
+        /// <summary>
+        /// Every behaviour setting at its neutral value, so a test sees only what
+        /// it sets itself. The product's defaults are tested on their own.
+        /// </summary>
+        public static TvSettings Plain(TvSettings tv)
+        {
+            tv.WhenTvOff = TvOffActions.Restore; tv.WhenStill = StillActions.Keep;
+            tv.PictureShape = Advanced.PictureShapes.Full; tv.ActiveFrom = Advanced.ActiveHours.Always;
+            tv.NightFrom = Advanced.NightComfort.Off; tv.DarkScenes = Advanced.DarkScenes.Follow; tv.FlashLimit = Advanced.FlashLimit.Off;
+            return tv;
         }
         public static byte[] Rgb(JToken zones)
         { return zones.SelectMany(rgb => rgb.Select(v => (byte)v)).ToArray(); }

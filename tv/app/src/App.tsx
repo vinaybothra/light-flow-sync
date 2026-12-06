@@ -258,6 +258,8 @@ export function App({ client }: { client: ServiceClient }) {
     warning: status?.warning,
     error: status?.error,
     captureProblem: status?.captureProblem,
+    tv: status?.tv,
+    bridge: status?.health?.bridge,
   })));
 
   const screen = !status || offline

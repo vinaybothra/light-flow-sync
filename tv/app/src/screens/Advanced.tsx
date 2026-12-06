@@ -6,8 +6,8 @@ import type { Route, Theme } from '../App';
 import { Picker } from './Pickers';
 import { DARK, DETECTED, FLASH, SHAPE, STILL, TV_OFF, activeLabel, limitLabel, nightLabel } from './labels';
 
-// Settings most people never need. Every default here is how sync behaved before
-// these existed, so leaving this screen alone changes nothing.
+// Settings to fine-tune sync. Each starts at the choice that suits most homes in the
+// evening; the Default tag in each list marks it.
 
 type Props = { status: Status; client: ServiceClient; back: () => void };
 
@@ -44,7 +44,7 @@ export function Advanced({ status, go, calm, setCalm, theme, setTheme }: {
         <div className="split-text">
           <div className="eyebrow">Advanced</div>
           <h2 id={ids.title}>Fine-tune your lights</h2>
-          <p className="lead" id={ids.lead}>All of this is optional. Left as they are, these settings keep sync working the way it always has.</p>
+          <p className="lead" id={ids.lead}>All of this is optional. Each setting starts at the choice that suits most evenings at home.</p>
           {status.nightActive && <p className="note">Night comfort is on now, until 6:00.</p>}
         </div>
         <div className="cards" role="group" aria-labelledby={ids.title} aria-describedby={ids.lead}>
@@ -64,7 +64,7 @@ export function Advanced({ status, go, calm, setCalm, theme, setTheme }: {
             tone={status.pictureShape === 'full' ? 'plain' : ''} onClick={() => go('shape')} />
           <Card id="active" title="Active hours" desc="When sync may run."
             value={activeLabel(status.activeFrom).short} tone={status.activeFrom === 'always' ? 'plain' : ''} onClick={() => go('active')} />
-          <Card id="night" title="Night comfort" desc="Dimmer and calmer late at night."
+          <Card id="night" title="Night comfort" desc="Dimmer, warmer and calmer at night."
             value={status.nightActive ? 'On now' : nightLabel(status.nightFrom).short} tone={status.nightFrom === 'off' ? 'plain' : ''} onClick={() => go('night')} />
           <Card id="theme" title="Appearance" desc={THEME_DESC[theme]} onClick={() => setTheme(NEXT_THEME[theme])}
             control={<span className="chip plain cycle"><Icon name="cycle" />{THEME_LABEL[theme]}</span>} />
@@ -104,7 +104,7 @@ export function DarkPicker({ status, client, back }: Props) {
   return (
     <Picker eyebrow="Dark scenes" title="What your lights do in the dark"
       text="When the picture goes nearly black, as at night or between scenes."
-      choices={DARK_SCENES.map((v) => ({ value: v, ...DARK[v], tag: v === 'follow' ? 'Default' : undefined }))} current={status.darkScenes}
+      choices={DARK_SCENES.map((v) => ({ value: v, ...DARK[v], tag: v === 'glow' ? 'Default' : undefined }))} current={status.darkScenes}
       onChoose={(v) => { if (v !== status.darkScenes) client.command({ dark_scenes: v }); back(); }} />
   );
 }
@@ -113,8 +113,8 @@ export function FlashPicker({ status, client, back }: Props) {
   return (
     <Picker eyebrow="Flash limiter" title="Soften sudden flashes"
       text="Explosions and cuts to white can light the room in an instant. The limiter takes the edge off."
-      note={status.nightFrom !== 'off' ? <p className="note">Night comfort turns it on by itself late at night.</p> : undefined}
-      choices={FLASH_LIMITS.map((v) => ({ value: v, ...FLASH[v], tag: v === 'off' ? 'Default' : undefined }))} current={status.flashLimit}
+      note={status.nightFrom !== 'off' ? <p className="note">Night comfort turns it on by itself at night.</p> : undefined}
+      choices={FLASH_LIMITS.map((v) => ({ value: v, ...FLASH[v], tag: v === 'on' ? 'Default' : undefined }))} current={status.flashLimit}
       onChoose={(v) => { if (v !== status.flashLimit) client.command({ flash_limit: v }); back(); }} />
   );
 }
@@ -130,7 +130,7 @@ export function ActivePicker({ status, client, back }: Props) {
         ...(v === 'sunset' && sunset !== true
           ? { desc: sunset === false ? 'Set your location in the Hue app to use sunset.' : 'Checking your bridge for its location…', disabled: v !== status.activeFrom }
           : {}),
-        tag: v === 'always' ? 'Default' : undefined,
+        tag: v === '17:00' ? 'Default' : undefined,
       }))} current={status.activeFrom}
       onChoose={(v) => { if (v !== status.activeFrom) client.command({ active_from: v }); back(); }} />
   );
@@ -138,9 +138,9 @@ export function ActivePicker({ status, client, back }: Props) {
 
 export function NightPicker({ status, client, back }: Props) {
   return (
-    <Picker eyebrow="Night comfort" title="Calmer late at night"
-      text="Lights are 40 % dimmer and sudden flashes are softened, until 6:00."
-      choices={NIGHT_FROM.map((v) => ({ value: v, ...nightLabel(v), tag: v === 'off' ? 'Default' : undefined }))} current={status.nightFrom}
+    <Picker eyebrow="Night comfort" title="Easier on the eyes at night"
+      text="Lights are 40 % dimmer, white turns warm, and sudden flashes are softened, until 6:00."
+      choices={NIGHT_FROM.map((v) => ({ value: v, ...nightLabel(v), tag: v === '18:00' ? 'Default' : undefined }))} current={status.nightFrom}
       onChoose={(v) => { if (v !== status.nightFrom) client.command({ night_from: v }); back(); }} />
   );
 }
