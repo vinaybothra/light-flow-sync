@@ -411,6 +411,19 @@ whether it works or not.
 </details>
 
 <details>
+<summary><b>Does it work on LG TVs?</b></summary>
+
+<br>
+
+No, and there is no plan to build an LG version. LG gives apps no way to read the picture,
+so every ambient-light app on LG needs a rooted TV. If yours is rooted,
+[lg-hue-sync](https://github.com/adeze/lg-hue-sync) is a free, open-source app that syncs
+Hue lights on it. It follows HDMI inputs only, not the TV's built-in apps such as Netflix.
+Rooting is at your own risk and can void the warranty.
+
+</details>
+
+<details>
 <summary><b>Why is it not in the Samsung app store?</b></summary>
 
 <br>
@@ -460,7 +473,7 @@ helps decide which comes first.
 | --- | --- | --- |
 | 📺 | **More Samsung TVs** | Support for more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
 | ⚡ | **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
-| 🌐 | **Other TV brands** | Sync on LG (webOS), Google TV, Android TV and Philips TVs, which people keep asking for |
+| 🌐 | **Other TV brands** | Sync on Google TV, Android TV and Philips TVs, which people keep asking for. LG owners: see the [FAQ](#faq) |
 | 💡 | **More lights** | Other light strips and lamps besides Hue, such as WLED |
 
 > [!NOTE]

@@ -49,6 +49,7 @@ Entertainment areas are made in the Hue app.
 
 | | Device | Status |
 | --- | --- | --- |
-| 🌐 | LG (webOS), Google TV and Android TV | Not supported. Whether the same idea can work there is on the [list of next ideas](../README.md#whats-next) |
+| 🌐 | LG (webOS) | Not supported, and no LG version is planned. On a rooted LG TV, the free [lg-hue-sync](https://github.com/adeze/lg-hue-sync) syncs Hue lights from HDMI inputs |
+| 🌐 | Google TV and Android TV | Not supported. Whether the same idea can work there is on the [list of next ideas](../README.md#whats-next) |
 | 📺 | Samsung TVs without Tizen | Not supported |
 | 🌉 | Hue Bridge, first generation (`BSB001`) | Not supported |
