@@ -40,6 +40,13 @@ All notable changes to Light Flow Sync are listed here. The format follows
   screen picture shape, active hours from 17:00 to 05:00, and night comfort from 18:00. Settings
   you already chose are kept.
 
+### Fixed
+
+- **The app opens on TVs from 2019 to 2021 again.** On Tizen 5.0, 5.5 and 6.0 the screen
+  stayed blank: the launcher used JavaScript newer than those TVs' web engine. It is now
+  built for the oldest one, the build fails if newer code slips in, and the spacing that
+  those engines do not support is drawn another way.
+
 ### Removed
 
 - The earlier Python implementation under `hue/` is gone from the repository. The mock

@@ -49,7 +49,8 @@ export function pointAt(s: number): [number, number] {
 
 /** The SVG path along the TV's edge from a to b (a < b), passing through the corners. */
 export function edgePath(a: number, b: number): string {
-  const corners = [0, W, W + H, 2 * W + H].flatMap((c) => [c - PERIMETER, c, c + PERIMETER]);
+  const corners: number[] = [];
+  for (const c of [0, W, W + H, 2 * W + H]) corners.push(c - PERIMETER, c, c + PERIMETER);
   const stops = [a, ...corners.filter((c) => c > a && c < b).sort((m, n) => m - n), b];
   return stops.map((s, i) => `${i ? 'L' : 'M'}${pointAt(s).map((v) => v.toFixed(1)).join(' ')}`).join(' ');
 }

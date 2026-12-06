@@ -364,11 +364,11 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .steps { display: flex; gap: var(--s-2); align-items: center; }
 .step-wrap { display: flex; align-items: center; gap: var(--s-2); }
 .step { display: flex; align-items: center; gap: 12px; font: 600 var(--t-caption)/1 var(--font-body); color: var(--faint); }
-.step span { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; }
+.step-num { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; }
 .step.done { color: var(--muted); }
-.step.done span { background: var(--surface-strong); border-color: transparent; color: var(--good); }
+.step.done .step-num { background: var(--surface-strong); border-color: transparent; color: var(--good); }
 .step.now { color: var(--text); }
-.step.now span { background: var(--text); color: var(--bg); border-color: var(--text); }
+.step.now .step-num { background: var(--text); color: var(--bg); border-color: var(--text); }
 .step-line { width: 56px; height: 2px; background: var(--line); }
 
 
