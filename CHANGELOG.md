@@ -6,6 +6,8 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - **Hold, then fade**, a new Dark scenes choice. The lights follow the picture, but a
@@ -168,7 +170,8 @@ First public pre-release. Tested on one 2024 TV (Tizen 9.0) with a Hue Bridge Pr
 - Engine tests against a mock bridge with real HTTPS and DTLS, and a command-line bridge
   probe for checking a bridge from a computer.
 
-[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/vinaybothra/light-flow-sync/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vinaybothra/light-flow-sync/releases/tag/v0.1.0
