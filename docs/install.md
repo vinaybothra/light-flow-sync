@@ -136,6 +136,10 @@ Find **Light Flow Sync** in the TV's Apps and open it. The
 [How to use](../README.md#how-to-use) section of the README walks through pairing the
 bridge and picking an area.
 
+> [!TIP]
+> Sync runs from 17:00 to 05:00 at first (**Help → Advanced → Active hours**). To try it
+> during the day, set Active hours to **Always**.
+
 ## Updating
 
 When a new version is out, Apps2Samsung shows it next to the installed one. Pick your TV,

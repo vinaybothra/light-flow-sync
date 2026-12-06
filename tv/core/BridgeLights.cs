@@ -204,8 +204,21 @@ namespace LightFlowSync.Core
             {
                 ["lights"] = lightList,
                 ["accessories"] = accessories,
-                ["bridge"] = new JObject { ["update"] = bridgeOwner != null && update.TryGetValue(bridgeOwner, out JToken b) ? Update((string)b["state"]) : "none" }
+                ["bridge"] = Bridge(bridgeDevice, bridgeOwner != null && update.TryGetValue(bridgeOwner, out JToken b) ? Update((string)b["state"]) : "none")
             };
+        }
+
+        /// <summary>The bridge's update state, model and software version, for Diagnostics. No id or serial.</summary>
+        private static JObject Bridge(JToken device, string update)
+        {
+            var bridge = new JObject { ["update"] = update };
+            JToken product = device?["product_data"];
+            string model = (string)product?["model_id"], name = TvSettings.CleanName((string)product?["product_name"]),
+                software = (string)product?["software_version"];
+            if (model != null && System.Text.RegularExpressions.Regex.IsMatch(model, "^[A-Za-z0-9_-]{1,24}$")) bridge["model"] = model;
+            if (name != null) bridge["product"] = name;
+            if (software != null && System.Text.RegularExpressions.Regex.IsMatch(software, "^[0-9.]{1,32}$")) bridge["software"] = software;
+            return bridge;
         }
 
         private static string Link(string status)

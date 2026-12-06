@@ -50,7 +50,7 @@ namespace LightFlowSync.Core
         public double HoldUntil { get { lock (_gate) return _holdUntil; } }
         public void SetEnabled(bool enabled) { lock (_gate) _enabled = enabled; }
 
-        private string _whenStill = StillActions.Default;
+        private string _whenStill = StillActions.Keep;
         /// <summary>A StillActions name: what happens once the picture has been still for a while.</summary>
         public string WhenStill { get { lock (_gate) return _whenStill; } }
         public void SetWhenStill(string action)
@@ -61,7 +61,7 @@ namespace LightFlowSync.Core
 
         // The Advanced output passes (see OutputShaper). Every change bumps the
         // version, so a scene the menu holds is drawn again with it.
-        private string _darkScenes = Advanced.DarkScenes.Default;
+        private string _darkScenes = Advanced.DarkScenes.Follow;
         private bool _flashLimit, _night;
         private Dictionary<string, LightLimit> _limits = new Dictionary<string, LightLimit>(StringComparer.OrdinalIgnoreCase);
         private string _previewLight;

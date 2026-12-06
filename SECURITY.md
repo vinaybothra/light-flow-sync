@@ -45,6 +45,9 @@ the advisory is published, with credit to you unless you prefer otherwise.
 | 🛠️ **Is Developer Mode a risk?** | Developer Mode accepts installs only from the one computer address you typed in. The app keeps working after you turn it off and restart, so you can switch it off after installing and back on to update. See the [install guide](docs/install.md) |
 | 📦 **Why trust a package from outside the Samsung store?** | Samsung has not reviewed it, so you are trusting the publisher. The code is public, every change goes through a pull request with tests, and the repository runs CodeQL, secret scanning and Dependabot |
 
+For the same questions answered side by side with the official Hue Sync TV app, see
+[privacy and security compared](docs/privacy-comparison.md).
+
 ## What the TV app sends outside your home network
 
 Only a lookup of the bridge's address. Setup looks for the bridge on your network first

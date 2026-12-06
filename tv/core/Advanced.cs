@@ -5,8 +5,10 @@ using System.Globalization;
 namespace LightFlowSync.Core
 {
     /// <summary>
-    /// The Advanced settings. Every default is what the app did before they
-    /// existed, and a name this version does not know reads as the default.
+    /// The Advanced settings. Each default is the choice recommended for an
+    /// evening at home (full-screen shape, warm glow, flash limiter on, active from
+    /// 17:00, night comfort from 18:00), and a name this version does not know
+    /// reads as the default.
     /// </summary>
     public static class Advanced
     {
@@ -23,21 +25,21 @@ namespace LightFlowSync.Core
         {
             /// <summary>Follow: as before. Dark: a nearly black light goes off. Glow: a dark picture leaves a warm glow.</summary>
             public const string Follow = "follow", Dark = "dark", Glow = "glow";
-            public const string Default = Follow;
+            public const string Default = Glow;
             public static bool IsValid(string s) { return s == Follow || s == Dark || s == Glow; }
         }
 
         public static class FlashLimit
         {
             public const string Off = "off", On = "on";
-            public const string Default = Off;
+            public const string Default = On;
             public static bool IsValid(string s) { return s == Off || s == On; }
         }
 
         public static class ActiveHours
         {
             public const string Always = "always", Sunset = "sunset";
-            public const string Default = Always;
+            public const string Default = "17:00";
             public static readonly int[] StartHours = { 17, 18, 19, 20 };
             /// <summary>The window always closes at this hour the next morning.</summary>
             public const int EndHour = 5;
@@ -47,11 +49,13 @@ namespace LightFlowSync.Core
         public static class NightComfort
         {
             public const string Off = "off";
-            public const string Default = Off;
-            public static readonly int[] StartHours = { 22, 23, 0 };
+            public const string Default = "18:00";
+            public static readonly int[] StartHours = { 18, 19, 20, 21, 22, 23, 0 };
             public const int EndHour = 6;
             /// <summary>Output while it is active, in linear light, on top of the Brightness level.</summary>
             public const double Scale = 0.6;
+            /// <summary>How long it takes to come on or go off while the lights are streaming.</summary>
+            public const double FadeSeconds = 60;
             public static bool IsValid(string s) { return s == Off || Array.IndexOf(StartHours, HourOf(s)) >= 0; }
         }
 
@@ -120,8 +124,9 @@ namespace LightFlowSync.Core
 
     /// <summary>
     /// The last passes before a picture is packed, in this order: dark scenes,
-    /// flash limiter, night comfort, then each light's max and floor. Works in
-    /// linear light on sRGB in and out, and keeps each colour's hue. One
+    /// flash limiter, night comfort's dimming, each light's max and floor, then
+    /// night comfort's warm whites. Works in linear light on sRGB in and out, and
+    /// keeps each colour's hue, except that night comfort turns whites warm. One
     /// instance per session; the time-based passes keep their own state.
     /// </summary>
     public sealed class OutputShaper
@@ -138,6 +143,8 @@ namespace LightFlowSync.Core
         private double _lastNow = double.NaN, _shownMean;
         private bool _limiting;
         private double _flashFrom;
+        /// <summary>How far night comfort has faded in (0 to 1); NaN until the first picture.</summary>
+        private double _night = double.NaN;
         private readonly Queue<KeyValuePair<double, double>> _recent = new Queue<KeyValuePair<double, double>>();
 
         public void Reset()
@@ -165,7 +172,8 @@ namespace LightFlowSync.Core
             LightLimit[] limits, bool timed = true, double[][] source = null)
         {
             if (srgb == null) return null;
-            if (!Shapes(dark, flash, night, limits)) { if (timed) Reset(); return srgb; }
+            bool fading = timed && _night > 0;
+            if (!Shapes(dark, flash, night || fading, limits)) { if (timed) { Reset(); _night = 0; } return srgb; }
             int n = srgb.Length;
             var c = new double[n][];
             for (int i = 0; i < n; i++)
@@ -173,15 +181,21 @@ namespace LightFlowSync.Core
             if (_lastHue == null || _lastHue.Length != n) { _lastHue = new double[n][]; _off = null; }
             for (int i = 0; i < n; i++) if (Peak(c[i]) > 0.004) _lastHue[i] = Normalised(c[i]);
 
+            double nightK = night ? 1 : 0;
             if (timed)
             {
                 double dt = double.IsNaN(_lastNow) ? 0 : Math.Max(0, now - _lastNow);
                 _lastNow = now;
+                // Already on when the lights start: at once. Coming on or going off while they stream: a slow fade.
+                if (double.IsNaN(_night)) _night = nightK;
+                else _night = night ? Math.Min(1, _night + dt / Advanced.NightComfort.FadeSeconds)
+                                    : Math.Max(0, _night - dt / Advanced.NightComfort.FadeSeconds);
+                nightK = _night;
                 if (dark == Advanced.DarkScenes.Dark) GoDark(c, gain, lift); else _off = null;
                 if (dark == Advanced.DarkScenes.Glow) Glow(c, now, gain, lift); else { _darkSince = double.NaN; _glowFrom = double.NaN; }
                 if (flash || night) LimitFlash(c, now, dt, source); else { _limiting = false; _recent.Clear(); _shownMean = Mean(c); }
             }
-            if (night) foreach (double[] x in c) Scale(x, Advanced.NightComfort.Scale);
+            if (nightK > 0) foreach (double[] x in c) Scale(x, 1 - (1 - Advanced.NightComfort.Scale) * nightK);
             if (limits != null)
                 for (int i = 0; i < n && i < limits.Length; i++)
                 {
@@ -196,6 +210,7 @@ namespace LightFlowSync.Core
                         else { double[] hue = _lastHue[i] ?? WarmWhite; c[i] = new[] { hue[0] * min, hue[1] * min, hue[2] * min }; }
                     }
                 }
+            if (nightK > 0) foreach (double[] x in c) WarmWhites(x, nightK);
             var result = new double[n][];
             for (int i = 0; i < n; i++)
                 result[i] = new[] { Colour.LinearToSrgb(Clamp01(c[i][0])), Colour.LinearToSrgb(Clamp01(c[i][1])), Colour.LinearToSrgb(Clamp01(c[i][2])) };
@@ -208,6 +223,19 @@ namespace LightFlowSync.Core
             if (!(gain > 1e-6)) return 0;
             double p = Math.Min(1, shownPeak / gain);
             return lift > 1 ? p / (lift - (lift - 1) * p) : p;
+        }
+
+        /// <summary>
+        /// Moves a white or pale colour toward 2700 K at the same peak, by how
+        /// white it is (its smallest channel over its largest), so a strong
+        /// colour keeps its hue and a white wall turns warm.
+        /// </summary>
+        internal static void WarmWhites(double[] x, double amount)
+        {
+            double peak = Peak(x);
+            if (peak < 0.004) return;
+            double w = Math.Min(x[0], Math.Min(x[1], x[2])) / peak * amount;
+            for (int k = 0; k < 3; k++) x[k] += (WarmWhite[k] * peak - x[k]) * w;
         }
 
         private void GoDark(double[][] c, double gain, double lift)

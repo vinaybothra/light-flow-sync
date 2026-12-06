@@ -41,9 +41,9 @@ Entertainment areas are made in the Hue app.
 
 1. Install Light Flow Sync with the [install guide](install.md).
 2. Open the app and go to **Help → Diagnostics**. It shows whether the TV gives a
-   picture to sync from.
+   picture to sync from, and the TV's model, year and Tizen version.
 3. [Send a compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)
-   with your model, year and what Diagnostics shows.
+   with a photo of Diagnostics.
 
 ## Not supported
 

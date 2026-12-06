@@ -32,7 +32,7 @@ namespace LightFlowSync.Core.Tests
                 start.ArgumentList.Add(Path.Combine(root.FullName, "tv", "core.tests", "mock_bridge_process.py"));
                 _process = Process.Start(start);
                 _errors = _process.StandardError.ReadToEndAsync();
-                try { Config = SyncConfiguration.Parse(Read()); }
+                try { Config = SyncConfiguration.Parse(Read()); NativeOracle.Plain(Config.Tv); }
                 catch { Dispose(); throw; }
             }
 
