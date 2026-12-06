@@ -12,7 +12,7 @@ export default defineConfig([
     languageOptions: { ecmaVersion: 2022, globals: globals.browser },
   },
   {
-    files: ['*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'scripts/*.mjs'],
     languageOptions: { globals: globals.node },
   },
 ]);

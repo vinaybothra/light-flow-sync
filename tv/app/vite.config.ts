@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { withFlexGapFallback } from './src/design/flexGap';
 
 // The product version comes from VERSION at the repository root. tv/packaging/build.sh
 // passes APP_VERSION, which adds "-dev" for development packages.
@@ -62,17 +63,33 @@ function csp(): Plugin {
   };
 }
 
+// TVs from before 2022 run an older Chromium: Tizen 5.0 has 63, 5.5 has 69 and 6.0 has 76.
+// The bundle is built for the oldest, and flex gaps get a margin fallback (src/design/flexGap.ts).
+function flexGapFallback(): Plugin {
+  return {
+    name: 'flex-gap-fallback',
+    enforce: 'post',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type === 'asset' && file.fileName.endsWith('.css') && typeof file.source === 'string')
+          file.source = withFlexGapFallback(file.source);
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   // A folder with no .env files in it, so none are read for a release.
   envDir: release ? fileURLToPath(new URL('./node_modules/.no-env/', import.meta.url)) : undefined,
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [react(), tizenWidget(), csp()],
+  plugins: [react(), tizenWidget(), csp(), flexGapFallback()],
   server: { host: '127.0.0.1' },
   build: {
     outDir: 'dist',
-    target: 'chrome108',
-    cssTarget: 'chrome108',
+    target: 'chrome63',
+    cssTarget: 'chrome63',
     modulePreload: false,
     cssCodeSplit: false,
     assetsInlineLimit: 0,
