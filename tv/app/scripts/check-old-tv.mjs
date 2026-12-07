@@ -14,4 +14,13 @@ try {
   console.error('  ' + error.message + ' near ' + JSON.stringify(source.slice(Math.max(0, at - 60), at + 20)));
   process.exit(1);
 }
+// The build lowers newer CSS in stylesheets only, not in React style props. Chromium
+// before 87 (Tizen 6.5 and older) has no `inset`: an inline one leaves the box unsized.
+const inset = /[{,]\s*inset\s*:/.exec(source);
+if (inset) {
+  console.error('dist/assets/app.js sets `inset` in an inline style, which Chromium before 87 ignores:');
+  console.error('  near ' + JSON.stringify(source.slice(Math.max(0, inset.index - 60), inset.index + 20)));
+  console.error('  Put it in a stylesheet, or use top, right, bottom and left.');
+  process.exit(1);
+}
 console.log('dist/assets/app.js runs on Chromium 63 (Tizen 5.0) and newer.');

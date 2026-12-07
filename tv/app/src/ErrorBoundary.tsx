@@ -36,7 +36,7 @@ function Failed({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div ref={root} className="stage" style={{ position: 'absolute', inset: 0 }}>
+    <div ref={root} className="stage">
       <div className="ambient" aria-hidden />
       <section className="screen" role="alert">
         <div className="centre">
@@ -54,7 +54,7 @@ function Failed({ onClose }: { onClose: () => void }) {
 /** A release build opened anywhere but on a TV: there is no service to talk to. */
 export function NotOnTv() {
   return (
-    <div className="stage" style={{ position: 'absolute', inset: 0 }}>
+    <div className="stage">
       <div className="ambient" aria-hidden />
       <section className="screen" role="alert">
         <div className="centre">

@@ -245,7 +245,7 @@ export function App({ client }: { client: ServiceClient }) {
     <Announce.Provider value={setAnnouncement}>
     <BackOverride.Provider value={registerBack}>
     <BackTo.Provider value={(under && BACK_TO[under]) || 'Back'}>
-      <div ref={root} className={'stage' + (calm ? ' calm' : '') + (asleep ? ' asleep' : '')} style={{ position: 'absolute', inset: 0 }}>
+      <div ref={root} className={'stage' + (calm ? ' calm' : '') + (asleep ? ' asleep' : '')}>
         <div className="ambient" aria-hidden />
         {screen}
         <div className="sr-only" aria-live="polite">{announcement}</div>
