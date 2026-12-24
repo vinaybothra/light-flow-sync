@@ -20,7 +20,6 @@ const inset = /[{,]\s*inset\s*:/.exec(source);
 if (inset) {
   console.error('dist/assets/app.js sets `inset` in an inline style, which Chromium before 87 ignores:');
   console.error('  near ' + JSON.stringify(source.slice(Math.max(0, inset.index - 60), inset.index + 20)));
-  console.error('  Put it in a stylesheet, or use top, right, bottom and left.');
   process.exit(1);
 }
 console.log('dist/assets/app.js runs on Chromium 63 (Tizen 5.0) and newer.');
