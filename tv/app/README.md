@@ -90,4 +90,12 @@ To build the installable package, run `tv/packaging/build.sh` from the repositor
 | `light-flow-sync.theme` | local storage | Appearance: `auto` (light from 07:00 to 19:00, dark otherwise), `light` or `dark` |
 | `light-flow-sync.bridge-model` | local storage | Model id of the chosen bridge, for the drawing |
 
-Fonts and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Icons
+
+Every icon is drawn by `Icon` in `src/design/icons.tsx`: inline SVG from
+[Lucide](https://lucide.dev), with only the shapes the launcher uses copied in. Sizes
+(`s` 24 px, `m` 30 px, `l` 34 px) and the line weight are the `--icon-*` tokens in
+`src/design/tokens.css`. To add an icon, copy its shapes from Lucide into `icons.tsx`
+under a name that says what it means here.
+
+Fonts, icons and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

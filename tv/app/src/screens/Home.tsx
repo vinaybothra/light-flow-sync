@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { Focusable, Hints, Icon, Logo, RoomMap, useScreenIds } from '../design/components';
+import type { IconName } from '../design/icons';
 import type { ServiceClient } from '../service/client';
 import type { Status } from '../service/protocol';
 import { BRIGHTNESS, COLOUR, RESPONSE, STILL, areaLine, healthLine, sentence } from './labels';
@@ -105,19 +106,19 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
           <div className="actions">
             {on && !starting && !confirmed && (
               <Focusable focusId="watch" autoFocusHere className="btn primary" onClick={leave}>
-                <Icon name="play" />Back to the picture
+                <Icon name="play" size="s" solid />Back to the picture
               </Focusable>
             )}
             <Focusable focusId="power" autoFocusHere={!on} className={'btn ' + (on ? 'quiet' : 'primary')} onClick={toggle}
               aria-disabled={(blocked && !on) || starting || confirmed}>
-              {starting ? <i className="spinner" /> : <Icon name={on ? 'stop' : 'play'} />}
+              {starting ? <i className="spinner" /> : <Icon name={on ? 'stop' : 'play'} size="s" solid />}
               {starting ? 'Starting…' : on ? 'Stop sync' : 'Start sync'}
             </Focusable>
           </div>
           {problem && !starting && !confirmed && (
             <Focusable focusId="lights" className="notice" onClick={() => go('lights')}>
               <i className={'dot ' + (lost.length ? 'bad' : 'warn')} /><span>{sentence(problem)}</span>
-              <Icon name="chevron" className="chevron" />
+              <Icon name="chevron" size="s" className="chevron" />
             </Focusable>
           )}
         </div>
@@ -147,11 +148,13 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
   );
 }
 
-function Tile({ id, label, icon, value, onClick }: { id: string; label: string; icon: string; value: string; onClick: () => void }) {
+function Tile({ id, label, icon, value, onClick }: { id: string; label: string; icon: IconName; value: string; onClick: () => void }) {
   return (
     <Focusable focusId={id} className="tile" onClick={onClick} aria-label={`${label}: ${value}`}>
-      <span className="tile-top">{label}<Icon name={icon} /></span>
-      <span className="tile-value">{value}</span>
+      <span className="tile-body">
+        <span className="tile-top"><span className="tile-label">{label}</span><span className="tile-icon"><Icon name={icon} /></span></span>
+        <span className="tile-value">{value}</span>
+      </span>
     </Focusable>
   );
 }

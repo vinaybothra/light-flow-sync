@@ -7,6 +7,15 @@
 | Sora | SIL Open Font License 1.1 | [licenses/Sora-OFL.txt](licenses/Sora-OFL.txt) |
 | Instrument Sans | SIL Open Font License 1.1 | [licenses/InstrumentSans-OFL.txt](licenses/InstrumentSans-OFL.txt) |
 
+## Icons (copied into the script)
+
+| Icons | Version | License | Text |
+| --- | --- | --- | --- |
+| Lucide (14 icons in `src/design/icons.tsx`) | 1.96.0 | ISC, and MIT for the shapes that come from Feather | [licenses/Lucide-ISC.txt](licenses/Lucide-ISC.txt) |
+
+Only the shapes the launcher draws are copied in, so Lucide is not an npm dependency and
+nothing is loaded at run time.
+
 ## Libraries (bundled into the script)
 
 | Library | Version | License | Text |
