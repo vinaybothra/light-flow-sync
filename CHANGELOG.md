@@ -14,7 +14,8 @@ All notable changes to Light Flow Sync are listed here. The format follows
   The arrows in the key hints, the tick on a finished setup step and the arrow keys named
   on the bridge address screen are icons too, where they were text characters that each
   TV drew in its own font, and the up and down marks on a bridge address number match
-  them. All icons share three sizes and one line weight.
+  them. The key hints show the remote's own return arrow in place of the word Back. All
+  icons share three sizes and one line weight.
 - **Roomier Home cards.** Area, Colour, Response, Brightness and Help have more space
   inside, and each icon sits in its own round badge, clear of the label and the card's
   edge. The five cards are always the same width, and a long area name is shortened with

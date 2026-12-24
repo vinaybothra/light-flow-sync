@@ -3,7 +3,7 @@ import { FOCUS_EVENT, focused } from '../focus/spatial';
 import type { Area } from '../service/protocol';
 import logoUrl from './logo.png';
 import { TV_BOX, edgePath, ringSpans, shapesOf } from './fixtures';
-import { Keys } from './icons';
+import { Icon, Keys } from './icons';
 
 export { Icon, Keys } from './icons';
 
@@ -59,7 +59,7 @@ export function Hints({ back }: { back?: string }) {
     <footer className="hints">
       <span aria-hidden><b><Keys of={['left', 'up', 'down', 'chevron']} /></b>Move</span>
       <span aria-hidden><b>OK</b>Select</span>
-      <span aria-hidden><b>Back</b>{label}</span>
+      <span aria-hidden><b className="keys"><Icon name="back" size="s" /></b>{label}</span>
       <span className="sr-only">Back: {label}</span>
     </footer>
   );

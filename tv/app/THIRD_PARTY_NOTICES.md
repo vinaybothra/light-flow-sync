@@ -11,7 +11,7 @@
 
 | Icons | Version | License | Text |
 | --- | --- | --- | --- |
-| Lucide (13 icons in `src/design/icons.tsx`) | 1.96.0 | ISC, and MIT for the shapes that come from Feather | [licenses/Lucide-ISC.txt](licenses/Lucide-ISC.txt) |
+| Lucide (14 icons in `src/design/icons.tsx`) | 1.96.0 | ISC, and MIT for the shapes that come from Feather | [licenses/Lucide-ISC.txt](licenses/Lucide-ISC.txt) |
 
 Only the shapes the launcher draws are copied in, so Lucide is not an npm dependency and
 nothing is loaded at run time.
