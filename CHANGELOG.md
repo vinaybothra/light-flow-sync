@@ -13,6 +13,13 @@ All notable changes to Light Flow Sync are listed here. The format follows
   could not be reached. The full-screen layer was sized with an inline `inset`, which
   those engines ignore; it is now in the stylesheet, and the build fails if an inline
   `inset` comes back.
+- **A crash while reading the picture no longer repeats on every start.** On TVs that read
+  the whole picture (2019 to 2022 models), a fault inside the TV's own capture library
+  ended the service, and it ended again each time the app was opened, so Start and Stop
+  both seemed to crash. The service now notices that the capture ended it, leaves the
+  capture alone for the next few starts and follows the picture through the TV's colour
+  sampler instead; Help → Diagnostics says so. The capture is also given more room than
+  it should need, in case an older TV writes back more than it was asked for.
 
 ## [0.3.0] - 2026-12-07
 

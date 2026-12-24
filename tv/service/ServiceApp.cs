@@ -189,7 +189,7 @@ namespace LightFlowSync.Service
             var runtime = _runtime;
             var sync = runtime?.Sync;
             string effectiveError = error != "" ? error : _startupError != "" ? _startupError : sync?.Error;
-            string sampler = Sampler.SamplerReport, edge = Sampler.CaptureEdgeReport;
+            string sampler = Sampler.SamplerReport, edge = Sampler.CaptureEdgeReport, guard = Sampler.CaptureGuardReport;
             PanelProtocol.WriteStatus((key, value) => reply.ExtraData.Add(key, value),
                 sync != null && sync.Control.Enabled, sync != null && sync.Receiving,
                 error != "" || _startupError != "" ? "error" : sync?.State ?? "setup", sync?.AreaName,
@@ -197,6 +197,7 @@ namespace LightFlowSync.Service
                 _loadTiming + (runtime == null ? "" : "; " + runtime.CaptureTiming)
                     + (string.IsNullOrEmpty(sync?.StartupReport) ? "" : "\n" + sync.StartupReport)
                     + (edge.Length == 0 ? "" : "\n" + edge)
+                    + (guard.Length == 0 ? "" : "\n" + guard)
                     + (sampler.Length == 0 ? "" : "\n" + sampler), sync?.ShutdownReport,
                 sync?.Control.ColourMode, sync?.AreaId, sync?.AreasJson, sync?.AreasError,
                 Volatile.Read(ref _areaRefresh) != 0, sync?.Control.ResponseMode,
