@@ -1,6 +1,6 @@
 ## What changed
 
-<!-- What this pull request does and why. Link the issue it closes: "Closes #123". -->
+<!-- What this pull request does and why. Link the issue it relates to: "Refs #123". The issue is closed once its reporter confirms the fix. -->
 
 ## How it was tested
 
