@@ -6,6 +6,14 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The layout draws correctly on 2022 and older TVs.** On Tizen 6.5 and older (Chromium
+  before 87) text wrapped word by word and the screens overlapped, so settings in Help
+  could not be reached. The full-screen layer was sized with an inline `inset`, which
+  those engines ignore; it is now in the stylesheet, and the build fails if an inline
+  `inset` comes back.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
