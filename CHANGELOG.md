@@ -6,6 +6,8 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
 ### Changed
 
 - **New icons.** The launcher's icons now come from [Lucide](https://lucide.dev), one of
@@ -201,7 +203,8 @@ First public pre-release. Tested on one 2024 TV (Tizen 9.0) with a Hue Bridge Pr
 - Engine tests against a mock bridge with real HTTPS and DTLS, and a command-line bridge
   probe for checking a bridge from a computer.
 
-[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/vinaybothra/light-flow-sync/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/vinaybothra/light-flow-sync/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/vinaybothra/light-flow-sync/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/vinaybothra/light-flow-sync/compare/v0.1.0...v0.2.0
