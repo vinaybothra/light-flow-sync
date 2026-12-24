@@ -87,6 +87,7 @@ Chromium 63. TVs up to 2022 have Chromium 63, 69, 76 or 85. So:
 | Browser APIs | `tsconfig.json` lists only the ES2018 library, so TypeScript rejects newer calls such as `flatMap` or `Object.fromEntries` |
 | Inline styles | The build lowers newer CSS only in stylesheets, not in React `style` props, which ship as written. Keep layout in the stylesheets. `check-old-tv.mjs` also fails the build on an inline `inset`, which Chromium before 87 ignores |
 | Flex `gap` | Chromium before 84 ignores it in flex layouts. The build adds margin rules for those engines (`src/design/flexGap.ts`), and `main.tsx` switches them on only where `gap` does nothing. Put text that sits next to another element in its own `<span>` |
+| Drawing | `tv/app/scripts/check-old-engines.mjs` opens every screen in real Chromium 63, 69, 76 and 85 and fails on script errors or a broken layout. GitHub runs it every Monday on `main` (`.github/workflows/old-engines.yml`); start it by hand from the Actions tab before merging a layout change |
 
 The version comes from the top-level `VERSION` file. `build.sh` writes it into
 `config.xml`, `tizen-manifest.xml` and `package.json`, passes it to the launcher and the

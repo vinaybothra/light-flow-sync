@@ -1,0 +1,69 @@
+name: Old TV browsers
+
+# Draws every launcher screen in the browser engines of 2019 to 2022 TVs. It runs once a
+# week on main, when started by hand, and on a pull request that changes this check.
+# It is not a required check: run it before merging a change to the launcher's layout.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/old-engines.yml
+      - tv/app/scripts/check-old-engines.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: old-engines-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    name: Chromium ${{ matrix.version }} (Tizen ${{ matrix.tizen }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # build: the Linux snapshot at, or next to, the branch point of that version.
+        include:
+          - { version: "63", tizen: "5.0", build: "508578" }
+          - { version: "69", tizen: "5.5", build: "576753" }
+          - { version: "76", tizen: "6.0", build: "665006" }
+          - { version: "85", tizen: "6.5", build: "782783" }
+    defaults:
+      run:
+        working-directory: tv/app
+    env:
+      LFS_CHROMIUM_DIR: ${{ github.workspace }}/.chromium
+      VERSION: ${{ matrix.version }}
+      BUILD: ${{ matrix.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tv/app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:demo
+      - name: Get Chromium from Google's snapshot storage
+        run: |
+          mkdir -p "$LFS_CHROMIUM_DIR/$VERSION"
+          cd "$LFS_CHROMIUM_DIR/$VERSION"
+          curl -fsSL --retry 3 -o chrome.zip "https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/$BUILD/chrome-linux.zip"
+          unzip -q chrome.zip
+          ldd chrome-linux/chrome | grep 'not found' || true
+          chrome-linux/chrome --version
+      - name: Draw every screen
+        run: node scripts/check-old-engines.mjs dist --versions "$VERSION" --out "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-chromium-${{ matrix.version }}
+          path: ${{ runner.temp }}/screens
+          retention-days: 14
