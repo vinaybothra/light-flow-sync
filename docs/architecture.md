@@ -150,6 +150,15 @@ flowchart LR
 
 Each pass asks for a 640×360 frame, at most every 33 ms.
 
+The call runs inside the TV's own library, where a fault ends the service and no error
+handling can stop it. So the service names the call in its preference store while the
+first calls of a start run, and clears the name when each returns. A start that finds the
+name still there knows the capture ended the service: it leaves the capture alone for the
+next 3 starts (3 more for each crash in a row, at most 12) and uses the colour sampler,
+and Help → Diagnostics says "Screen capture not in use" with the reason. An update tries
+the capture again at once. The frame buffers hold a full HD frame and the info block is
+4 KB, more than the call should ever write.
+
 1. **Check the result.** A native error, or a returned size or format that does not
    match the request, is rejected before anything is copied, and the next try waits a
    full 33 ms.
@@ -318,6 +327,7 @@ TV's own device interface on `127.0.0.1` to notice standby.
 | Area already streaming from another client | Do not start; state `busy`, retry every 10 s |
 | Another client takes the area mid-session | End without stopping or restoring; state `busy` until it is free |
 | A light stops answering | Health marks it `lost`; Home shows a note and the map draws it dashed |
+| A capture call ends the service | The next 3 starts leave the full-frame capture alone and use the colour sampler, so the service does not end again each time it starts; Diagnostics says why. An update tries the capture again |
 | Capture stalls or returns errors | Fade the lights rather than hold a stale colour; report capture health |
 | Bridge unreachable during a session | After 20 s of failed reads the session ends (`lost`) and the service reconnects with backoff, finding a moved bridge by mDNS on each attempt and by the public lookup at most once an hour. If the lights could not be restored then, the next session keeps the first snapshot instead of saving sync's own colours |
 | Certificate does not match | Stop before sending; ask for pairing again |

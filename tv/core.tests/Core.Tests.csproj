@@ -42,6 +42,7 @@
          the TV's color sampler; see ProtectedFallbackTests. -->
     <Compile Include="..\service\Sampler.Protected.cs" Link="Sampler.Protected.cs" />
     <Compile Include="..\service\ColourSampler.cs" Link="ColourSampler.cs" />
+    <Compile Include="..\service\CrashGuard.cs" Link="CrashGuard.cs" />
     <Compile Include="..\service\CaptureResultGate.cs" Link="CaptureResultGate.cs" />
     <Compile Include="..\service\FullFrameCapture.cs" Link="FullFrameCapture.cs" />
     <!-- Compile the real capture/publication binding without starting workers. -->

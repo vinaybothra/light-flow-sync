@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using LightFlowSync.Core;
+using LightFlowSync.Panel;
 
 namespace LightFlowSync.Service
 {
@@ -97,7 +98,19 @@ namespace LightFlowSync.Service
         {
             Start(needsBottom, pictureShape);
             if (_captureMissing) { status?.MarkUnavailable(); return; }
-            NativeFrameCapture capture = NativeFrameCapture.Load(Config.CaptureWidth, Config.CaptureHeight, out string source);
+            if (!CaptureAllowed())
+            {
+                log("Sampler", "full-frame capture left alone: " + _captureHeld);
+                RunSamplerOnly(publish, log, token, shouldCapture, status);
+                return;
+            }
+            NativeFrameCapture capture = null;
+            string source = "its crash marker could not be written";
+            if (CaptureGuard.Enter("load", PanelProtocol.Version))
+            {
+                try { capture = NativeFrameCapture.Load(Config.CaptureWidth, Config.CaptureHeight, out source); }
+                finally { CaptureGuard.Leave(); }
+            }
             if (capture == null)
             {
                 log("Sampler", "no full-frame capture: " + source);
@@ -109,6 +122,38 @@ namespace LightFlowSync.Service
                 log("Sampler", "using " + source + " at " + Config.CaptureWidth + "x" + Config.CaptureHeight);
                 RunFullFrame(capture, publish, log, token, shouldCapture, gatherPalette, status);
             }
+        }
+
+        /// <summary>
+        /// The full-frame capture call runs inside the TV's own library, where a
+        /// fault ends the service and no catch can stop it. The guard remembers such
+        /// an end across starts, so the next starts use the colour sampler instead
+        /// of ending again.
+        /// </summary>
+        static readonly CrashGuard CaptureGuard = new CrashGuard("lightflow.capture");
+        /// Capture calls that are named in the guard before the call is trusted.
+        const int GuardedCaptureCalls = 50;
+        /// Accepted frames after which the capture has proved itself in this start.
+        const int FramesThatProveCapture = 5;
+        static bool? _captureAllowed;
+        static string _captureHeld = "";
+        static int _guardedCalls, _provingFrames;
+        static bool _captureProven;
+
+        /// Decided once per start of the service: each ask would count as a start.
+        static bool CaptureAllowed()
+        {
+            if (_captureAllowed == null) _captureAllowed = CaptureGuard.MayTry(PanelProtocol.Version, out _captureHeld);
+            return _captureAllowed.Value;
+        }
+
+        /// <summary>
+        /// One line for Technical details → Timings while the full-frame capture
+        /// is left alone after it ended the service. Empty otherwise.
+        /// </summary>
+        internal static string CaptureGuardReport
+        {
+            get { return _captureHeld.Length == 0 ? "" : "Screen capture not in use: " + _captureHeld; }
         }
 
         /// The settings one run of the sampler reads.
@@ -152,9 +197,22 @@ namespace LightFlowSync.Service
                     }
                     frameClock.Restart();
                     long publishedBefore = health.Published;
-                    if (!CaptureOneFrame(capture, w, h, y, uv, hc, vc, packet, health, publish, log, token, gatherPalette,
-                        out int ret, out bool accepted, out double returnedAt))
-                        break;
+                    // The first calls of a start are named in the guard: see CaptureGuard.
+                    bool guarded = !_captureProven && _guardedCalls < GuardedCaptureCalls
+                        && CaptureGuard.Enter("capture", PanelProtocol.Version);
+                    int ret; bool accepted; double returnedAt; bool went;
+                    try
+                    {
+                        went = CaptureOneFrame(capture, w, h, y, uv, hc, vc, packet, health, publish, log, token, gatherPalette,
+                            out ret, out accepted, out returnedAt);
+                    }
+                    finally { if (guarded) CaptureGuard.Leave(); }
+                    if (guarded)
+                    {
+                        _guardedCalls++;
+                        if (accepted && ++_provingFrames >= FramesThatProveCapture) { _captureProven = true; CaptureGuard.Proven(); }
+                    }
+                    if (!went) break;
                     // A stop during the call is not a capture fault.
                     if (_running && !token.IsCancellationRequested)
                         status?.Attempt(accepted, health.Published != publishedBefore, returnedAt);
