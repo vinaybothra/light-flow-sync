@@ -13,7 +13,13 @@ All notable changes to Light Flow Sync are listed here. The format follows
   gauge for Response, and matching house, sun, help, play, stop, check and arrow shapes.
   The arrows in the key hints, the tick on a finished setup step and the arrow keys named
   on the bridge address screen are icons too, where they were text characters that each
-  TV drew in its own font. All icons share three sizes and one line weight.
+  TV drew in its own font, and the up and down marks on a bridge address number match
+  them. All icons share three sizes and one line weight.
+- **Roomier Home cards.** Area, Colour, Response, Brightness and Help have more space
+  inside, and each icon sits in its own round badge, clear of the label and the card's
+  edge. The five cards are always the same width, and a long area name is shortened with
+  an ellipsis. On TVs from 2019 to 2021 the icon used to sit right against the label and
+  a long name made the cards uneven; they now look the same as on newer TVs.
 
 ## [0.3.0] - 2026-12-07
 

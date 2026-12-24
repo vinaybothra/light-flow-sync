@@ -274,7 +274,7 @@ function BridgeAddress({ status, client, busy, close, ids }: {
         <div className="split-text">
           <div className="eyebrow">{busy && <i className="spinner" />}{busy ? 'Connecting' : 'Bridge address'}</div>
           <h2 id={ids.title}>{busy ? 'Looking for your bridge…' : "Enter your bridge's IP address."}</h2>
-          <p className="lead" id={ids.lead}>The Hue app shows it in the bridge's settings. <Keys of={['up', 'down']} /> change a number, <Keys of={['left', 'chevron']} /> move between them, and the number keys type.</p>
+          <p className="lead" id={ids.lead}>The Hue app shows it in the bridge's settings. <Keys of={['up', 'down']} size="m" /> change a number, <Keys of={['left', 'chevron']} size="m" /> move between them, and the number keys type.</p>
           {!busy && setup.message ? <p className="note warn">{setup.message}</p> : null}
         </div>
         <div className="ip-entry">
@@ -285,7 +285,7 @@ function BridgeAddress({ status, client, busy, close, ids }: {
                 <Focusable focusId={'ip-' + i} data-field={i} autoFocusHere={!busy && i === 0} className="segment ip-field"
                   aria-label={`Number ${i + 1} of 4: ${n}`} aria-disabled={busy}
                   onRemoteFocus={() => (typed.current = { field: i, count: 0 })} onClick={() => focusField(i + 1)}>
-                  <i className="ip-caret up" aria-hidden />{n}<i className="ip-caret down" aria-hidden />
+                  <Icon name="up" size="s" className="ip-caret up" />{n}<Icon name="down" size="s" className="ip-caret down" />
                 </Focusable>
               </Fragment>
             ))}

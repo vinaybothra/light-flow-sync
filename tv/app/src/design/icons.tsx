@@ -70,10 +70,10 @@ const KEY_WORDS: Record<'left' | 'up' | 'down' | 'chevron', string> = { left: 'L
 const words = (keys: Array<keyof typeof KEY_WORDS>) => keys.map((k, i) => (i ? KEY_WORDS[k].toLowerCase() : KEY_WORDS[k])).join(' and ');
 
 /** Arrow keys of the remote, drawn as icons and spoken as words. */
-export function Keys({ of }: { of: Array<keyof typeof KEY_WORDS> }): ReactNode {
+export function Keys({ of, size = 's' }: { of: Array<keyof typeof KEY_WORDS>; size?: IconSize }): ReactNode {
   return (
     <span className="keys">
-      {of.map((k) => <Icon key={k} name={k} size="s" />)}
+      {of.map((k) => <Icon key={k} name={k} size={size} />)}
       <span className="sr-only">{words(of)}</span>
     </span>
   );

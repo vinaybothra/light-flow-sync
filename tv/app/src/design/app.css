@@ -172,20 +172,23 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .hero > *:nth-child(4) { animation-delay: 120ms; }
 @keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
 
-.tiles { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-3); margin-top: var(--s-4); }
+.tiles { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); margin-top: var(--s-4); }
 .tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 164px;
-  padding: 24px 28px;
+  display: block;
+  height: 184px;
+  min-width: 0;
   border-radius: var(--r-m);
   background: var(--surface);
   border: 1px solid var(--line);
 }
+/* What a card holds sits in a box pinned a step inside the card, because a button
+   lays its own children out as a flex box only from Chromium 83. The label and its icon
+   share a row: the label at the left edge, the icon in a round badge at the right. */
+.tile-body { position: absolute; left: var(--s-4); right: var(--s-4); top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .tile-top { display: flex; align-items: center; justify-content: space-between; font: 600 var(--t-caption)/1 var(--font-body); letter-spacing: 2.4px; text-transform: uppercase; color: var(--muted); }
-.tile-top .icon { color: var(--text); opacity: 0.8; }
-.tile-value { font: 500 var(--t-lead)/1.15 var(--font-display); letter-spacing: -0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-label { flex: 1; min-width: 0; margin-right: var(--s-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-icon { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--surface-strong); color: var(--text); display: flex; align-items: center; justify-content: center; }
+.tile-value { display: block; margin-top: 20px; font: 500 var(--t-lead)/1.15 var(--font-display); letter-spacing: -0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Room preview: the room from above, lights in the colours they are sent ---------- */
 
@@ -505,9 +508,9 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .ip-fields { display: flex; align-items: center; gap: var(--s-3); }
 .ip-dot { font: 600 var(--t-title)/1 var(--font-display); color: var(--muted); }
 .ip-field { position: relative; min-width: 148px; font-size: var(--t-title); }
-.ip-caret { position: absolute; left: 50%; width: 0; height: 0; margin-left: -9px; border: 9px solid transparent; opacity: 0; transition: opacity var(--d-fast) linear; }
-.ip-caret.up { top: 6px; border-top: 0; border-bottom-color: var(--muted); }
-.ip-caret.down { bottom: 6px; border-bottom: 0; border-top-color: var(--muted); }
+.ip-field .ip-caret { position: absolute; left: 50%; transform: translateX(-50%); color: var(--muted); opacity: 0; transition: opacity var(--d-fast) linear; }
+.ip-caret.up { top: 0; }
+.ip-caret.down { bottom: 0; }
 .ip-field[data-focus] .ip-caret { opacity: 1; }
 
 /* Picture shape: a 16:9 picture, its bars, and the points the lights read. */

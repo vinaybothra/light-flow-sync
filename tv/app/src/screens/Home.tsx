@@ -151,8 +151,10 @@ export function Home({ status, client, go, leave }: { status: Status; client: Se
 function Tile({ id, label, icon, value, onClick }: { id: string; label: string; icon: IconName; value: string; onClick: () => void }) {
   return (
     <Focusable focusId={id} className="tile" onClick={onClick} aria-label={`${label}: ${value}`}>
-      <span className="tile-top">{label}<Icon name={icon} size="l" /></span>
-      <span className="tile-value">{value}</span>
+      <span className="tile-body">
+        <span className="tile-top"><span className="tile-label">{label}</span><span className="tile-icon"><Icon name={icon} /></span></span>
+        <span className="tile-value">{value}</span>
+      </span>
     </Focusable>
   );
 }
