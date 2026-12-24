@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { BridgeScene, bridgeModel } from '../design/BridgeScene';
-import { Focusable, Hints, Icon, Logo, Options, RoomMap, useScreenIds } from '../design/components';
+import { Focusable, Hints, Icon, Keys, Logo, Options, RoomMap, useScreenIds } from '../design/components';
 import { focusDefault, focused } from '../focus/spatial';
 import { KEY, registerNumberKeys } from '../platform';
 import type { ServiceClient } from '../service/client';
@@ -32,7 +32,7 @@ function Frame({ step, children, back, ids, screenRef }: {
             <div key={name} className="step-wrap" aria-hidden>
               {i > 0 && <i className="step-line" />}
               <div className={'step ' + (i < step ? 'done' : i === step ? 'now' : '')}>
-                <span className="step-num">{i < step ? '✓' : i + 1}</span><span>{name}</span>
+                <span className="step-num">{i < step ? <Icon name="check" size="s" /> : i + 1}</span><span>{name}</span>
               </div>
             </div>
           ))}
@@ -274,7 +274,7 @@ function BridgeAddress({ status, client, busy, close, ids }: {
         <div className="split-text">
           <div className="eyebrow">{busy && <i className="spinner" />}{busy ? 'Connecting' : 'Bridge address'}</div>
           <h2 id={ids.title}>{busy ? 'Looking for your bridge…' : "Enter your bridge's IP address."}</h2>
-          <p className="lead" id={ids.lead}>The Hue app shows it in the bridge's settings. ▲ ▼ change a number, ◀ ▶ move between them, and the number keys type.</p>
+          <p className="lead" id={ids.lead}>The Hue app shows it in the bridge's settings. <Keys of={['up', 'down']} /> change a number, <Keys of={['left', 'chevron']} /> move between them, and the number keys type.</p>
           {!busy && setup.message ? <p className="note warn">{setup.message}</p> : null}
         </div>
         <div className="ip-entry">

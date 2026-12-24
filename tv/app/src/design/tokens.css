@@ -18,6 +18,13 @@
   --t-headline: 60px;
   --t-display: 80px;
 
+  /* Icons: three sizes on the set's 24 unit grid, and one line weight in those units
+     (2 is 2.5 px at 30 px), heavy enough to hold from the sofa. */
+  --icon-s: 24px;
+  --icon-m: 30px;
+  --icon-l: 34px;
+  --icon-stroke: 2;
+
   /* Space: one 8 px scale. */
   --s-1: 8px;
   --s-2: 16px;

@@ -6,6 +6,15 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **New icons.** The launcher's icons now come from [Lucide](https://lucide.dev), one of
+  the most used open icon sets, in place of the hand-drawn ones: a palette for Colour, a
+  gauge for Response, and matching house, sun, help, play, stop, check and arrow shapes.
+  The arrows in the key hints, the tick on a finished setup step and the arrow keys named
+  on the bridge address screen are icons too, where they were text characters that each
+  TV drew in its own font. All icons share three sizes and one line weight.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
