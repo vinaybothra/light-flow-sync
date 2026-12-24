@@ -88,6 +88,11 @@ button:focus { outline: none; }
 
 /* Kept a full step clear of the content above, so nothing, focused or not, runs into it. */
 .hints { flex: none; height: 32px; margin-top: var(--s-4); display: flex; align-items: center; gap: var(--s-4); color: var(--faint); font-size: var(--t-caption); }
+/* The icons are centred on the capitals, which sit 1 px above the middle of the line, and
+   the first arrow starts at the edge of the content above it. */
+.hints > span { display: flex; align-items: center; line-height: 1; }
+.hints .icon { position: relative; top: -1px; }
+.hints > span:first-child { margin-left: -6px; }
 .hints b { color: var(--muted); font-weight: 600; margin-right: 8px; }
 
 .eyebrow { font: 600 var(--t-label)/1 var(--font-body); letter-spacing: 3px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 14px; }
