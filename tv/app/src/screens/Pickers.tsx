@@ -37,7 +37,7 @@ export function Picker<T extends string>(props: {
                 <span className="option-title">{c.title}</span>
                 {c.desc && <span className="option-desc">{c.desc}</span>}
               </span>
-              {c.value === props.current ? <span className="chip"><Icon name="check" className="chevron" />Current</span> : c.tag ? <span className="chip plain">{c.tag}</span> : null}
+              {c.value === props.current ? <span className="chip"><Icon name="check" size="s" />Current</span> : c.tag ? <span className="chip plain">{c.tag}</span> : null}
             </Focusable>
           ))}
         </Options>

@@ -3,6 +3,9 @@ import { FOCUS_EVENT, focused } from '../focus/spatial';
 import type { Area } from '../service/protocol';
 import logoUrl from './logo.png';
 import { TV_BOX, edgePath, ringSpans, shapesOf } from './fixtures';
+import { Icon, Keys } from './icons';
+
+export { Icon, Keys } from './icons';
 
 type FocusProps = ButtonHTMLAttributes<HTMLButtonElement> & { focusId?: string; autoFocusHere?: boolean; onRemoteFocus?: () => void };
 
@@ -54,9 +57,9 @@ export function Hints({ back }: { back?: string }) {
   const label = back ?? to;
   return (
     <footer className="hints">
-      <span aria-hidden><b>◀ ▲ ▼ ▶</b>Move</span>
+      <span aria-hidden><b><Keys of={['left', 'up', 'down', 'chevron']} /></b>Move</span>
       <span aria-hidden><b>OK</b>Select</span>
-      <span aria-hidden><b>Back</b>{label}</span>
+      <span aria-hidden><b className="keys"><Icon name="back" size="s" /></b>{label}</span>
       <span className="sr-only">Back: {label}</span>
     </footer>
   );
@@ -126,27 +129,6 @@ export function Options({ children, className = '', labelledBy, describedBy }: {
 
 export function Logo() {
   return <img className="logo" src={logoUrl} alt="" />;
-}
-
-const ICONS: Record<string, ReactNode> = {
-  room: <path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6" />,
-  colour: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17M3.5 12h17" /></>,
-  response: <path d="M3 16c3 0 3-8 6-8s3 8 6 8 3-8 6-8" />,
-  brightness: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" /></>,
-  help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.5-1.2 1-1.2 2M12 16.8v.2" /></>,
-  play: <path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none" />,
-  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none" />,
-  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  chevron: <path d="M9 5l7 7-7 7" />,
-  cycle: <path d="M19 8.5A7.5 7.5 0 0 0 5.6 7M5 15.5A7.5 7.5 0 0 0 18.4 17M5 3.5V7h3.5M19 20.5V17h-3.5" />,
-};
-
-export function Icon({ name, className }: { name: keyof typeof ICONS; className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      {ICONS[name]}
-    </svg>
-  );
 }
 
 /** The lights as you see them from the sofa: the TV in the middle of the wall and each

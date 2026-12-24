@@ -75,8 +75,24 @@ button:focus { outline: none; }
 .dot.live { animation: pulse 1.8s var(--ease-in-out) infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
+/* ---------- Icons ---------- */
+
+/* Every icon is one of three token sizes and takes the colour of the text around it. */
+.icon { width: var(--icon-m); height: var(--icon-m); flex: none; stroke-width: var(--icon-stroke); }
+.icon.s { width: var(--icon-s); height: var(--icon-s); }
+.icon.l { width: var(--icon-l); height: var(--icon-l); }
+.icon.solid { fill: currentColor; }
+/* The remote's arrow keys, in the key hints and inside a sentence. */
+.keys { display: inline-flex; align-items: center; vertical-align: middle; }
+.keys .icon { margin: 0 -2px; }
+
 /* Kept a full step clear of the content above, so nothing, focused or not, runs into it. */
 .hints { flex: none; height: 32px; margin-top: var(--s-4); display: flex; align-items: center; gap: var(--s-4); color: var(--faint); font-size: var(--t-caption); }
+/* The icons are centred on the capitals, which sit 1 px above the middle of the line, and
+   the first arrow starts at the edge of the content above it. */
+.hints > span { display: flex; align-items: center; line-height: 1; }
+.hints .icon { position: relative; top: -1px; }
+.hints > span:first-child { margin-left: -6px; }
 .hints b { color: var(--muted); font-weight: 600; margin-right: 8px; }
 
 .eyebrow { font: 600 var(--t-label)/1 var(--font-body); letter-spacing: 3px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 14px; }
@@ -137,7 +153,6 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .btn.primary { background: var(--brand); color: var(--ink); }
 .btn.quiet { background: var(--surface-strong); border: 1px solid var(--line); }
 .btn.danger { background: rgba(255, 133, 133, 0.16); border: 1px solid rgba(255, 133, 133, 0.5); color: var(--danger-text); }
-.btn svg { width: 34px; height: 34px; }
 .btn.compact { height: 64px; padding: 0 32px; }
 /* Wide enough that a focused button's ring stays clear of the next button. */
 .actions { display: flex; gap: var(--s-4); align-items: center; }
@@ -166,20 +181,23 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .hero > *:nth-child(4) { animation-delay: 120ms; }
 @keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
 
-.tiles { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-3); margin-top: var(--s-4); }
+.tiles { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); margin-top: var(--s-4); }
 .tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 164px;
-  padding: 24px 28px;
+  display: block;
+  height: 184px;
+  min-width: 0;
   border-radius: var(--r-m);
   background: var(--surface);
   border: 1px solid var(--line);
 }
+/* What a card holds sits in a box pinned a step inside the card, because a button
+   lays its own children out as a flex box only from Chromium 83. The label and its icon
+   share a row: the label at the left edge, the icon in a round badge at the right. */
+.tile-body { position: absolute; left: var(--s-4); right: var(--s-4); top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .tile-top { display: flex; align-items: center; justify-content: space-between; font: 600 var(--t-caption)/1 var(--font-body); letter-spacing: 2.4px; text-transform: uppercase; color: var(--muted); }
-.tile-top svg { width: 34px; height: 34px; color: var(--text); opacity: 0.8; }
-.tile-value { font: 500 var(--t-lead)/1.15 var(--font-display); letter-spacing: -0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-label { flex: 1; min-width: 0; margin-right: var(--s-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-icon { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--surface-strong); color: var(--text); display: flex; align-items: center; justify-content: center; }
+.tile-value { display: block; margin-top: 20px; font: 500 var(--t-lead)/1.15 var(--font-display); letter-spacing: -0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Room preview: the room from above, lights in the colours they are sent ---------- */
 
@@ -356,8 +374,7 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 /* A small link under Home's buttons when a light needs a look. */
 .notice { --focus-r: var(--r-pill); display: inline-flex; align-items: center; gap: 14px; height: 60px; padding: 0 18px 0 26px; border-radius: var(--r-pill);
   background: var(--surface); border: 1px solid var(--line); font: 500 var(--t-label)/1 var(--font-body); color: var(--text); }
-.notice .chevron { width: 24px; height: 24px; }
-.chevron { width: 30px; height: 30px; color: var(--faint); flex: none; }
+.chevron { color: var(--faint); }
 
 .level { display: flex; gap: 6px; align-items: flex-end; height: 44px; flex: none; }
 .level i { width: 10px; border-radius: 3px; background: var(--track); }
@@ -387,7 +404,6 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 /* Messages open in full. A wide card grows as little as a wide option. */
 .fact.focusable { --focus-r: var(--r-m); }
 .fact.focusable[data-focus] { transform: scale(1.02); border-color: transparent; }
-.fact-term .chevron { width: 26px; height: 26px; }
 /* The one-photo layout: verdict, then the setup in three columns. */
 .verdict { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); margin: var(--s-2) 0 var(--s-3); flex: none; }
 .verdict-text { display: flex; align-items: center; gap: 16px; font: 600 var(--t-title)/1.1 var(--font-display); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -467,7 +483,6 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .card-desc { display: block; margin-top: 4px; font-size: var(--t-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* Cards that change in place: Appearance cycles (its chip has a cycle mark), Reduce
    motion switches. Neither has a picker behind it, so neither looks like one. */
-.chip.cycle svg { width: 24px; height: 24px; }
 .switch { position: relative; flex: none; width: 72px; height: 40px; border-radius: var(--r-pill); background: var(--track); transition: background-color var(--d-base) linear; }
 .switch i { position: absolute; left: 4px; top: 4px; width: 32px; height: 32px; border-radius: 50%; background: var(--text); transition: transform var(--d-base) var(--ease-out); }
 .switch.on { background: var(--good); }
@@ -492,7 +507,7 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
   font: 500 var(--t-lead)/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
-.segment svg { width: 30px; height: 30px; color: var(--good); }
+.segment .icon { color: var(--good); }
 .segment.current { background: var(--surface-strong); border-color: var(--good); }
 .segment[data-focus] { border-color: transparent; }
 .lights-map.small { height: 260px; }
@@ -502,9 +517,9 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .ip-fields { display: flex; align-items: center; gap: var(--s-3); }
 .ip-dot { font: 600 var(--t-title)/1 var(--font-display); color: var(--muted); }
 .ip-field { position: relative; min-width: 148px; font-size: var(--t-title); }
-.ip-caret { position: absolute; left: 50%; width: 0; height: 0; margin-left: -9px; border: 9px solid transparent; opacity: 0; transition: opacity var(--d-fast) linear; }
-.ip-caret.up { top: 6px; border-top: 0; border-bottom-color: var(--muted); }
-.ip-caret.down { bottom: 6px; border-bottom: 0; border-top-color: var(--muted); }
+.ip-field .ip-caret { position: absolute; left: 50%; transform: translateX(-50%); color: var(--muted); opacity: 0; transition: opacity var(--d-fast) linear; }
+.ip-caret.up { top: 0; }
+.ip-caret.down { bottom: 0; }
 .ip-field[data-focus] .ip-caret { opacity: 1; }
 
 /* Picture shape: a 16:9 picture, its bars, and the points the lights read. */

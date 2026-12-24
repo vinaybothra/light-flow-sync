@@ -142,7 +142,7 @@ export function Diagnostics({ snapshot, go }: { snapshot: Snapshot; go: (r: Rout
 
         {/* Messages can be long: OK opens them in full. */}
         <Focusable focusId="messages" autoFocusHere className="fact diag-messages" onClick={() => go('messages')}>
-          <span className="fact-term">Messages<Icon name="chevron" className="chevron" /></span>
+          <span className="fact-term">Messages<Icon name="chevron" size="s" className="chevron" /></span>
           <span className={'diag-clamp' + (problems.length ? '' : ' muted')}>{problems.map((m) => m.text).join(' · ') || 'No warnings or errors.'}</span>
         </Focusable>
       </div>
